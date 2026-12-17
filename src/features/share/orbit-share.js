@@ -6,7 +6,7 @@ const orbitShare=(()=>{
   orbitFlight(()=>{
    if(myOrbit.active)myOrbit.close();
    myOrbit.open(data.view,null,{songs,albums,source:'orbit',id:code,card:{alias:data.alias,points:data.points}});
-  },false);
+  },'visit');
  }
  // Freeze the map before opening the panel. Match groups to the music
  // already in the link, never to unrelated suggestions or private IDs.

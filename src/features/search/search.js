@@ -1,6 +1,6 @@
 const query=$('query'),results=$('results'),matches=$('matches');
 const searchPageSize=20,recentSearchLimit=10;
-let options=[],index=-1,job=0,later,pending=false,enterAfterSearch=false,displayedJob=-1;
+let options=[],index=-1,job=0,later,pending=false,enterAfterSearch=false,displayedJob=-1,lastRows='';
 // El historial del mapa incluye el inicio automático y la navegación.
 // Aquí solo cuentan las canciones elegidas tras escribir una consulta.
 let recentSearches;
@@ -36,7 +36,7 @@ function syncInput(){
  query.setAttribute('aria-expanded',String(!results.hidden));query.removeAttribute('aria-activedescendant');
 }
 function closeSearch(clear=false){
- job++;clearTimeout(later);pending=false;enterAfterSearch=false;results.hidden=true;
+ job++;clearTimeout(later);lastRows='';pending=false;enterAfterSearch=false;results.hidden=true;
  document.querySelector('header').classList.remove('finding','shortSearch');
  if(clear)query.value='';index=-1;syncInput();
 }
@@ -74,7 +74,13 @@ function display(vs,caption,info='',extra='',mode='music'){
  const count=mode==='network'?all.length:Math.min(all.length,Math.max(searchPageSize,refresh?options.length:0));
  options=all.slice(0,count);index=-1;results.hidden=false;syncInput();
  const renderOption=(v,i)=>searchOption(v,i,mode==='chart'?i+1:0);
- matches.innerHTML=(options.length?'<div class="sectionTitle">'+esc(caption)+'</div>'+options.map(renderOption).join(''):'<div class="empty">'+esc(caption)+'</div>');
+ const markup=options.map(renderOption).join('');
+ // Una respuesta remota idéntica solo cambia el encabezado. Conservar las
+ // portadas ya decodificadas, el foco y el desplazamiento de la lista.
+ const reuse=refresh&&mode==='music'&&markup&&markup===lastRows&&matches.firstElementChild;
+ lastRows=mode==='music'?markup:'';
+ if(reuse)matches.firstElementChild.textContent=caption;
+ else matches.innerHTML=options.length?'<div class="sectionTitle">'+esc(caption)+'</div>'+markup:'<div class="empty">'+esc(caption)+'</div>';
  matches.scrollTop=scroll;
  // Con el teclado horizontal se desplaza el panel entero, incluido el pie.
  if(!refresh)results.scrollTop=0;
@@ -83,6 +89,7 @@ function display(vs,caption,info='',extra='',mode='music'){
  $('searchMsg').innerHTML=(more?'<button class="smallLink" id="moreResults">'+tr('Ver más','Show more')+' ('+(all.length-count)+')</button>':esc(info))+(extra?'<button class="smallLink" id="otherSource">'+esc(extra)+'</button>':'');
  if(more)$('moreResults').onclick=()=>{
   const start=options.length,rows=all.slice(start,start+searchPageSize);
+  lastRows='';
   options.push(...rows);
   matches.insertAdjacentHTML('beforeend',rows.map((v,i)=>renderOption(v,start+i)).join(''));
   loadArt(matches);
@@ -94,7 +101,7 @@ function display(vs,caption,info='',extra='',mode='music'){
    $('searchMsg').hidden=!info&&!extra;
   }
  };
- loadArt(matches);
+ if(!reuse)loadArt(matches);
  if(previous){const idx=options.findIndex(x=>x.id===previous);if(idx!==-1)highlight(idx)}
 }
 function highlight(n){
@@ -111,13 +118,18 @@ function highlight(n){
 }
 function orderByQuery(vs,term,external=[]){
  const q=musicQuery(term),positions=new Map();
- external.forEach((v,i)=>{if(v&&!positions.has(searchKey(v)))positions.set(searchKey(v),i)});
+ external.forEach((v,i)=>{
+  if(!v)return;
+  const key=searchKey(v);
+  if(!positions.has(key))positions.set(key,i);
+ });
  // Preferir fichas completas a las provisionales del informe de escuchas.
  const rows=chart([...vs.filter(v=>v.a.origin!=='kworb'),...vs.filter(v=>v.a.origin==='kworb')]);
  return rows.map(v=>({v,score:searchScore(v,q,positions.get(searchKey(v)))})).sort((a,b)=>b.score-a.score).map(r=>r.v);
 }
 // Compartir sólo los IDs necesarios. Los Mix parten de un video concreto.
 function youtubePlaylistLink(value){
+ if(!/youtube\.com|youtu\.be/i.test(value))return null;
  try{
   const raw=value.trim().replace(/\\&/g,'&').replace(/&amp;/gi,'&');
   const url=new URL(/^(?:(?:(?:www|m|music)\.)?youtube\.com|youtu\.be)\//i.test(raw)?'https://'+raw:raw);
@@ -312,6 +324,7 @@ matches.addEventListener('click',ev=>{
  const el=ev.target.closest('[data-num],[data-search-like]');if(!el)return;
  if(el.dataset.searchLike!=null){
   cancelClick();enterAfterSearch=false;
+  lastRows='';
   myOrbit.toggle(options[+el.dataset.searchLike]);
   // Distintas ediciones de una grabación pueden compartir el corazón.
   if(!results.hidden)for(const button of matches.querySelectorAll('[data-search-like]')){

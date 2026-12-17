@@ -182,12 +182,12 @@ const motion=(()=>{
  const pulses=[],byRoute=new Map();
  const active=()=>allowed&&!reduced.matches;
  let deferred=false,covered=false,paced=false,orbiting=false;
- let timer=0,frame=0,last=0;
+ let timer=0,frame=0,last=0,slowTicks=0,flying=false,calmSky=false,skyArea=0;
  // Safari puede enviar pagehide antes de visibilitychange. Volver de la
  // caché o descongelar el documento tampoco implica que la pestaña se vea.
  let away=false,frozen=false,backgrounded=!!document.hidden;
  const offscreen=()=>backgrounded||document.hidden;
- const asleep=()=>offscreen()||covered;
+ const asleep=()=>offscreen()||covered||flying;
  // En móvil, mover todos los destellos juntos. Mientras la cámara gira
  // aprovechamos su propio fotograma en vez de despertar otra vez la pantalla.
  function advanceLights(now){
@@ -210,6 +210,7 @@ const motion=(()=>{
    if(timer)clearTimeout(timer);
    if(frame)cancelAnimationFrame(frame);
    timer=frame=0;
+   slowTicks=0;
    if(!paced||asleep())last=0;
    return;
   }
@@ -218,6 +219,12 @@ const motion=(()=>{
    timer=0;
    frame=requestAnimationFrame(now=>{
     frame=0;
+    // Usar el reloj existente para detectar retrasos sostenidos en el mapa.
+    // Conservar la textura en su sitio sin animar dos superficies completas.
+    if(!calmSky&&!compact()){
+     slowTicks=last&&now-last>90?slowTicks+1:0;
+     if(slowTicks===3){calmSky=true;app.classList.toggle('calmSky',true)}
+    }
     advanceLights(now);
     scheduleLights();
    });
@@ -233,6 +240,13 @@ const motion=(()=>{
   app.classList.toggle('songPulse',animate&&!limited);
   app.classList.toggle('meteorEnabled',animate);
   app.classList.toggle('drifting',animate&&!lightweight);
+  const area=(window.innerWidth||0)*(window.innerHeight||0);
+  if(area!==skyArea||limited){
+   skyArea=area;
+   slowTicks=0;
+   calmSky=area>1600000||limited;
+   app.classList.toggle('calmSky',calmSky);
+  }
   paced=animate&&typeof requestAnimationFrame==='function';
   app.classList.toggle('pacedLights',paced);
   if(!active())sky.style.transform=stars.style.transform='';
@@ -375,6 +389,10 @@ const motion=(()=>{
  let lastX=0,lastY=0;
  return {
   orient,advanceLights,surface,
+  setFlight(on){
+   flying=on;
+   visibility();
+  },
   cover(on){
    if(on===covered)return;
    covered=on;

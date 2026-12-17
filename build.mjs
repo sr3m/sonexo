@@ -221,9 +221,9 @@ const textures=drawSolarLayers((w,h)=>new OffscreenCanvas(w,h)).map(layer=>layer
 self.postMessage(textures,textures);`);
   new Script(solarWorker, {filename:'solar-worker.js'});
   const flight = compact([
-    'export default function run(arrive,returning,{$,motion,tr,ic,myOrbit,idleOrbit,solarCanvas,solarLayers}){',
+    'export default function run(arrive,route,{$,motion,tr,ic,myOrbit,idleOrbit,solarCanvas,solarLayers}){',
     bundle(['features/share/solar-lens.js','features/share/flight-sky.js','features/share/orbit-flight.js']),
-    'return orbitFlight(arrive,returning);}'
+    'return orbitFlight(arrive,route);}'
   ].join('\n'));
   const config = serviceConfig();
   const js = compact([

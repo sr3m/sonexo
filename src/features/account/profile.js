@@ -202,7 +202,7 @@ function libraryPanel(){
   if(profileSession.signIn==='unavailable')$('authMsg').textContent=profileFailure(503);
   googleAccount();
   $('profileMusic').onclick=accountPanel;
-  $('openOrbit').onclick=myOrbit.open;
+  $('openOrbit').onclick=myOrbit.enter;
   $('clearOrbit').onclick=()=>{
    if(confirm(tr('¿Borrar todos los recuentos de búsquedas y reproducciones de Mi Órbita?','Clear all My Orbit search and play counts?'))){
     profileSession.record({kind:'clear'});myOrbit.refresh();libraryPanel();

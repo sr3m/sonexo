@@ -101,7 +101,7 @@ function setup({auto,spotifyEmbed,compare,fetchTracks,idleOrbit,myOrbit,connecte
  const api=spanishModule(...Object.keys(env),source+`
  function go(v,_,start,disc,origin){moves.push([v.id,origin?.id]);cur=v}
  function accountPanel(){notify(fullProblem)}
- return {playFromService,playAt,loopMotion,playQueue,playSample,followServiceSelection,toggleQueuedNext,loopCandidate,
+ return {syncPlayer,playFromService,playAt,loopMotion,playQueue,playSample,followServiceSelection,toggleQueuedNext,loopCandidate,
   samples,audio,activeDeck:()=>audio,isRunning,current:()=>currentSample,choosePreview:()=>playAt(position,1,true)};
  `)(...Object.values(env));
  if(!mobile)for(const v of tracks)api.samples.set(v.id,{url:'https://audio.example/'+v.t,link:album.url});
@@ -1267,4 +1267,20 @@ test('Compact credits keep the artist visible when Loop is active and restore de
  const video=create({matchMedia:()=>media},()=>by,(es,en)=>es,false,[1,2],0,true,{youtube:'YouTube'},()=>'youtube',false);
  video({artist:'Loathe'});
  assert.equal(by.textContent,'Loathe · 1/2');
+});
+
+test('Repeated playback events preserve the button icons until playback or the playlist changes',()=>{
+ const {syncPlayer,$,audio}=setup();
+ const toggle=$('toggleAudio'),mix=$('playMix');
+ let toggles=0,mixes=0;
+ Object.defineProperty(toggle,'innerHTML',{set(){toggles++}});
+ Object.defineProperty(mix,'innerHTML',{set(value){mixes++;this.textContent=value.replace(/^(play|pause)/,'')}});
+ syncPlayer();syncPlayer();
+ assert.deepEqual([toggles,mixes],[1,1]);
+ audio.paused=false;syncPlayer();syncPlayer();
+ assert.equal(toggle.dataset.icon,'pause');
+ assert.deepEqual([toggles,mixes],[2,1]);
+ mix.dataset.personal='true';syncPlayer();syncPlayer();
+ assert.equal(mix.textContent,'Reproducir playlist');
+ assert.deepEqual([toggles,mixes],[2,2]);
 });

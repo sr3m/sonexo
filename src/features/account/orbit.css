@@ -623,6 +623,11 @@ body.inFlight main :is(.sky > img,.starSheet,.shootingStar,.signalLight,#orbitSu
  #orbit.visiting .orbitBar,#orbit.visiting .orbitModes { --tap: 35px; gap: 1px }
  #orbit.visiting #orbitClose .ic { display: none }
 }
+#stage.landing {
+ opacity: var(--flight-focus,0);
+ scale: calc(.96 + .04 * var(--flight-focus,0));
+}
+body.inFlight :is(#orbitReturn,#trace,#noMatch) { visibility: hidden }
 body.inFlight :is(header,#player,#youtubeDock,#lyricDock,.bottom,.orbitBar,.orbitEmpty,#toast) {
  opacity: 0 !important; transition: opacity .26s;
 }

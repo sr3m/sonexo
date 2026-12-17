@@ -150,12 +150,21 @@ function syncPlayer({startingPreview=false}={}){
  const mix=$('playMix');
  if(mix){
   const on=running&&queueId===mix.dataset.queue;
-  mix.innerHTML=ic(on?'pause':'play')+(on?tr('Pausar','Pause'):mix.dataset.personal?tr('Reproducir playlist','Play playlist'):tr('Reproducir similares','Play similar songs'));
+  const label=on?tr('Pausar','Pause'):mix.dataset.personal?tr('Reproducir playlist','Play playlist'):tr('Reproducir similares','Play similar songs');
+  const icon=on?'pause':'play';
+  if(mix.dataset.icon!==icon||mix.textContent!==label){
+   mix.dataset.icon=icon;
+   mix.innerHTML=ic(icon)+label;
+  }
  }
- $('toggleAudio').innerHTML=ic(running?'pause':'play');
- $('toggleAudio').setAttribute('aria-label',loadingSample?tr('Cargando…','Loading…'):awaitingVideo?tr('Elegir video','Choose video'):running?tr('Pausar','Pause'):tr('Reproducir','Play'));
- $('toggleAudio').setAttribute('aria-busy',String(loadingSample));
- $('toggleAudio').disabled=loadingSample;
+ const toggle=$('toggleAudio'),icon=running?'pause':'play';
+ if(toggle.dataset.icon!==icon){
+  toggle.dataset.icon=icon;
+  toggle.innerHTML=ic(icon);
+ }
+ toggle.setAttribute('aria-label',loadingSample?tr('Cargando…','Loading…'):awaitingVideo?tr('Elegir video','Choose video'):running?tr('Pausar','Pause'):tr('Reproducir','Play'));
+ toggle.setAttribute('aria-busy',String(loadingSample));
+ toggle.disabled=loadingSample;
  $('prevAudio').disabled=position<=0;
  $('nextAudio').disabled=position>=queue.length-1;
  $('prevAudio').hidden=queue.length<2;syncLoop();loopMotion.sync();nextSongPeek.sync();

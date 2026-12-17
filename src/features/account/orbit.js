@@ -226,11 +226,16 @@ const myOrbit=(()=>{
   }
   const next=personal&&loopSeed?.id===currentSample?.id&&loopCandidate();
   const to=next&&(entry(next)?.key||keyOf(next));
-  if(loopFrom!==now||loopTo!==to)schedule();
+  const changed=loopFrom!==now||loopTo!==to;
+  if(changed)schedule();
   loopFrom=now;
   loopTo=to;
-  markRoute($('orbitWires'));
-  for(const node of root.querySelectorAll('[data-point]'))syncPoint(node);
+  const wires=$('orbitWires'),playing=camera.playing?currentSample:null;
+  if(changed||wires&&wires.playingTrack!==playing){
+   if(wires)wires.playingTrack=playing;
+   markRoute(wires);
+   for(const node of root.querySelectorAll('[data-point]'))syncPoint(node);
+  }
   if(system)syncSystemPlay();
   for(const [id,mode] of [['orbitPlay','rank'],['orbitShuffle','path']]){
    const el=$(id);
@@ -272,14 +277,41 @@ const myOrbit=(()=>{
    openHome();
   });
  }
+ // Only explicit entries fly. Restores, playlists and shared visits already
+ // have a destination and must never trigger a second trip.
+ let preparing=false;
+ async function mapFlight(leaving){
+  if(preparing||$('orbitFlight'))return;
+  const arrive=leaving?close:()=>open();
+  if(!motion.enabled||document.hidden)return arrive();
+  dismiss();closeSearch(true);query.blur();
+  preparing=true;
+  const initial=renderId,sky=$('orbitSky');
+  try{
+   await prepareFlight(450);
+   // Ignore a late download after navigation, another trip or a new search.
+   if(active()!==leaving||$('orbitFlight')||$('orbitSky')!==sky||renderId!==initial||
+      !overlay.hidden||!results.hidden||query.value)return;
+   orbitFlight(arrive,leaving?'exit':'enter');
+  }finally{preparing=false}
+ }
+ function enter(){
+  if(active())return visiting()?ownOrbit():dismiss();
+  return mapFlight(false);
+ }
+ function leave(){
+  if(visiting())return ownOrbit();
+  if(playlist)return close();
+  return mapFlight(true);
+ }
  home.onclick=()=>{
   if(visiting())return ownOrbit();
-  if(originView?.playlist?.source==='orbit')return open();
+  if(originView?.playlist?.source==='orbit')return enter();
   return back.onclick();
  };
  back.onclick=()=>{
-  if(active())return close();
-  if(back.hidden)return open();
+  if(active())return leave();
+  if(back.hidden)return enter();
   open(originView?.kind||'songs',originView);
  };
  function importPlaylist(songs,source='playlist'){
@@ -295,7 +327,7 @@ const myOrbit=(()=>{
   back.hidden=true;
   kind=orbitTabs.includes(preferred)?preferred:orbitTabs.find(id=>$(id).getAttribute('aria-pressed')==='true')||'songs';
   dismiss();closeSearch(true);query.blur();
-  previousFocus=document.activeElement===back?home:document.activeElement;
+  previousFocus=document.activeElement===back||$('orbitFlight')?home:document.activeElement;
   root.hidden=false;app.classList.add('orbitMode');
   home.setAttribute('aria-expanded','true');
   $('stage').inert=true;
@@ -382,7 +414,7 @@ const myOrbit=(()=>{
    (total?'':
     '<div class="orbitEmpty"><p>'+(profileSession.name?empty:tr('Inicia sesión para crear tu órbita con tus Me gusta y tus canciones más escuchadas.','Sign in to build your orbit from your likes and most played songs.'))+
     '</p><div>'+(profileSession.name?button('orbitSearch','search',tr('Buscar música','Find music'),tr('Buscar música','Find music')):login)+'</div></div>');
-  $('orbitClose').onclick=visiting()?ownOrbit:close;
+  $('orbitClose').onclick=leave;
   $('orbitSun').onclick=reset;
   paintSun($('orbitSun').firstChild);
   if(ranked.length){
@@ -1507,7 +1539,7 @@ const myOrbit=(()=>{
  });
  document.addEventListener('keydown',e=>{
   if(!active()||!overlay.hidden||!results.hidden||e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||e.target.matches('input,textarea,select'))return;
-  if(e.key==='Escape')system?leaveSystem():close();
+  if(e.key==='Escape')system?leaveSystem():leave();
   else if(e.key==='0')reset();
   else if(e.key==='+'||e.key==='=')step(1);
   else if(e.key==='-')step(-1);
@@ -1523,5 +1555,5 @@ const myOrbit=(()=>{
   else return;
   activity();e.preventDefault();e.stopImmediatePropagation();
  });
- return {open,openHome,close,importPlaylist,get imported(){return !!playlist},get visiting(){return visiting()},exploreSong,showTab,played,record,liked,toggle,refresh,sync,ready,snapshot,beforeLogin,songRoute,translate:()=>{links=null;refresh()},get active(){return active()}};
+ return {open,enter,openHome,close,importPlaylist,get imported(){return !!playlist},get visiting(){return visiting()},exploreSong,showTab,played,record,liked,toggle,refresh,sync,ready,snapshot,beforeLogin,songRoute,translate:()=>{links=null;refresh()},get active(){return active()}};
 })();

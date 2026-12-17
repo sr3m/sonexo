@@ -11,6 +11,8 @@
 - **Minor** Load flights on demand and reduce repeated work across maps, mobile displays and paired TVs.
 - **Minor** Open shared links in the current Sonexo tab and reuse compatible installed app windows.
 - **Minor** Move the Discover map as one layer and reuse the last projection during small pinch gestures.
+- **Minor** Fly from the music map to My Orbit and return through a black hole.
+- **Minor** Reduce background rendering and reuse unchanged search results and playback controls.
 
 ## 1.1.4 · 2026-12-17
 

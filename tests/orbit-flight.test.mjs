@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
 const source=readFileSync(new URL('../src/features/share/orbit-flight.js',import.meta.url),'utf8');
-function fixture({enabled=true,hidden=false,launch=false}={}){
+function fixture({enabled=true,hidden=false,launch=false,enter=false,exit=false}={}){
  const classes=new Set(),events=new Map(),calls=[],crossings=[],jets=[],bursts=[],disks=[];
  const classList={add:name=>classes.add(name),contains:name=>classes.has(name),
   remove:(...names)=>names.forEach(name=>classes.delete(name))};
@@ -16,14 +16,15 @@ function fixture({enabled=true,hidden=false,launch=false}={}){
  const document={...hooks,body:{classList,append(){}},hidden,createElement:()=>scene};
  let frame,waiting=true;
  const point={getBoundingClientRect:()=>({width:42,height:42,left:30,top:100}),style:{},querySelector:()=>waiting};
- const nodes={orbitSun:point,orbitWorld:{classList,style},orbitPlanets:{querySelectorAll:()=>[point]},orbitClose:button};
- const env={document,window:hooks,$:key=>nodes[key],Path2D:class{},myOrbit:{active:!launch,openHome(){this.active=true;calls.push('origin')}},tr:es=>es,ic:()=>'',
+ const stage={classList,style:{...style}};
+ const nodes={stage,nodes:{querySelector:()=>point,querySelectorAll:()=>[point]},orbitSun:point,orbitWorld:{classList,style},orbitPlanets:{querySelectorAll:()=>[point]},orbitClose:button};
+ const env={document,window:hooks,$:key=>nodes[key],Path2D:class{},myOrbit:{active:!launch&&!enter,openHome(){this.active=true;calls.push('origin')}},tr:es=>es,ic:()=>'',
   innerWidth:390,innerHeight:844,devicePixelRatio:2,motion:{enabled},
   flightSky:()=>({glow(){},impulse(x,y,power,phase){bursts.push({x,y,power,phase})},field(){},galaxy(x,y,r,tilt,spin){disks.push({x,y,r,spin})},passage(x,y,u){crossings.push({x,y,u})},lens(){},blackHole(){calls.push('hole')}}),
   requestAnimationFrame:f=>{frame=f},cancelAnimationFrame:()=>{frame=null}};
  const run=Function(...Object.keys(env),source+';return orbitFlight')(...Object.values(env));
- run(()=>calls.push(launch?'destination':'home'),!launch);
- return {events,scene,calls,classes,crossings,jets,bursts,disks,step:t=>frame(t),loaded(){waiting=false},style};
+ run(()=>{env.myOrbit.active=!exit;calls.push(exit?'map':launch?'destination':'home')},enter?'enter':exit?'exit':launch?'visit':'return');
+ return {stage,events,scene,calls,classes,crossings,jets,bursts,disks,step:t=>frame(t),loaded(){waiting=false},style};
 }
 
 test('Return switches collections once at the horizon and reveals covers when ready',()=>{
@@ -178,4 +179,46 @@ test('A failed flight download still opens the visit. Reduced motion never loads
  motion.enabled=true;
  await loader.prepareFlight();loader.orbitFlight(()=>arrivals++);
  assert.equal(downloads,1);assert.equal(arrivals,2);
+});
+
+test('Map launch moves the stage aside, fires the ship and lands without waiting on artwork',()=>{
+ const trip=fixture({enter:true});
+ trip.step(0);trip.step(450);
+ assert.ok(trip.jets.length>0);
+ assert.match(trip.stage.style.translate,/^-/);
+ trip.step(780);
+ assert.deepEqual(trip.calls,['open','home']);
+ assert(!trip.stage.style.scale&&!trip.stage.style.translate&&!trip.stage.style.opacity);
+ trip.step(1720);trip.step(2190);
+ assert.deepEqual(trip.calls,['open','home','closed']);
+ assert.equal(trip.events.size+trip.classes.size,0);
+});
+test('The black hole resolves into the existing music map and clears its focus effect',()=>{
+ const trip=fixture({exit:true});
+ trip.step(0);trip.step(540);
+ assert.deepEqual(trip.calls,['open','hole','hole']);
+ trip.step(1480);trip.step(1920);
+ const focus=+trip.stage.style['--flight-focus'];
+ assert(focus>0&&focus<1);
+ trip.step(2050);trip.step(2520);
+ assert.deepEqual(trip.calls.slice(-2),['map','closed']);
+ assert.equal(trip.stage.style['--flight-focus'],undefined);
+ assert.equal(trip.events.size+trip.classes.size,0);
+});
+test('Local travel handles interruptions exactly once before and after switching maps',()=>{
+ for(const [route,goal] of [['enter','home'],['exit','map']]){
+  for(const config of [{enabled:false},{hidden:true}])
+   assert.deepEqual(fixture({...config,[route]:true}).calls,[goal]);
+  for(const t of [350,1600])for(const action of ['skip','cancel','resize','visibilitychange']){
+   const trip=fixture({[route]:true});
+   trip.step(0);trip.step(t);
+   if(action==='skip')trip.scene.lastChild.onclick();
+   else if(action==='cancel')trip.scene.oncancel({preventDefault(){}});
+   else trip.events.get(action)();
+   assert.deepEqual(trip.calls.slice(-2),[goal,'closed']);
+   assert.equal(trip.calls.filter(v=>v===goal).length,1);
+   assert(!trip.stage.style.scale&&!trip.stage.style.translate&&!trip.stage.style.opacity);
+   assert.equal(trip.classes.size+trip.events.size,0);
+  }
+ }
 });

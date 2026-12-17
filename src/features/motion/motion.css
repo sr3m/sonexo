@@ -56,6 +56,9 @@
 .drifting .sky > img {
   animation: skyDrift 42s linear infinite alternate;
 }
+main.calmSky .soundscape :is(svg,.starSheet,.sky > img),
+main.calmSky #plane.wide ~ .galacticMist > img { animation: none }
+main.calmSky .sky::after { content: none }
 .audible .soundscape { color: #e1e5f2 }
 @keyframes distantLight {
   from { opacity: calc(var(--starlight, .64) * .74); translate: -.6% -.4% }

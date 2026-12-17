@@ -53,10 +53,10 @@ test('Only the public music selection reaches the visitor, in order, without aut
  const source=readFileSync(new URL('../src/features/share/orbit-share.js',import.meta.url),'utf8');
  const events=[];
  const share=Function('galaxies','myOrbit','go','orbitFlight','currentSample',source+';return orbitShare')(
-  {decodeTrack:t=>t},{open:(...args)=>events.push(args)},song=>events.push(song),(arrive,returning)=>{events.push(['flight',returning]);arrive()},null);
+  {decodeTrack:t=>t},{open:(...args)=>events.push(args)},song=>events.push(song),(arrive,route)=>{events.push(['flight',route]);arrive()},null);
  assert.ok(validSharedOrbit(orbit,()=>true));
  share.visit(orbit,'g123456789012');
- assert.deepEqual(events,[track,['flight',false],['songs',null,{songs:[track],albums:[album],source:'orbit',id:'g123456789012',card:{alias:undefined,points:undefined}}]]);
+ assert.deepEqual(events,[track,['flight','visit'],['songs',null,{songs:[track],albums:[album],source:'orbit',id:'g123456789012',card:{alias:undefined,points:undefined}}]]);
 });
 test('The public label and captured arrangement determine the URL, HTML, Open Graph and Twitter cards',async()=>{
  const data={...orbit,alias:"Luna O’Neill",points:[[0,180,56,12]]};

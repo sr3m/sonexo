@@ -373,3 +373,19 @@ test('Un artista hallado en línea abre su mapa al hacer clic y una canción má
  assert.equal(other.api.options[0].title,'Hello');
  assert.equal(other.api.options[0].artist,'Adele');
 });
+
+test('An identical remote result keeps the existing options and a new query replaces them',async()=>{
+ const {$,find,run}=setup();
+ find('Blinding Lights');
+ const matches=$('matches');
+ let markup=matches.innerHTML,writes=0;
+ assert.match(markup,/Blinding Lights/);
+ matches.firstElementChild={};
+ Object.defineProperty(matches,'innerHTML',{get:()=>markup,set(v){markup=v;writes++}});
+ await run();
+ assert.equal(writes,0);
+ assert.ok(matches.firstElementChild.textContent);
+ find('Daft Punk');
+ assert.equal(writes,1);
+ assert.notEqual(markup,'');
+});

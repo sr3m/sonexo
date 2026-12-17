@@ -121,22 +121,27 @@ function chaseRocket(ctx,glow,x,y,heading,k,pitch,boost,t){
  exhaust(12.8,station(-20,3.3),.5,2.3);
  ctx.restore();
 }
-// A visit and a return share the same landing. Use the live Sun and the
-// mounted album positions so that neither has to be replaced at handoff.
-function orbitFlight(arrive,returning=true){
+// The ship flies to a personal or shared orbit. The black hole leads back
+// to the actual Sun or the current map, including its original camera pose.
+function orbitFlight(arrive,route='return'){
+ const entering=route==='enter',leaving=route==='exit';
+ const local=entering||leaving,returning=leaving||route==='return';
  if(!motion.enabled||document.hidden)return arrive();
  const scene=document.createElement('dialog');
  scene.id='orbitFlight';
- const title=returning?tr('Regresando a Mi Órbita','Returning to My Orbit'):tr('Viajando a otra órbita','Traveling to another orbit');
+ const title=entering?tr('Viajando a Mi Órbita','Traveling to My Orbit'):
+  leaving?tr('Regresando al mapa','Returning to the map'):
+  returning?tr('Regresando a Mi Órbita','Returning to My Orbit'):tr('Viajando a otra órbita','Traveling to another orbit');
  scene.setAttribute('aria-label',title);
  scene.innerHTML='<canvas aria-hidden="true"></canvas><div><small>SONEXO</small><strong>'+title+
   '</strong></div><button class="chip">'+tr('Omitir','Skip')+ic('next')+'</button>';
  const canvas=scene.firstChild,ctx=canvas.getContext('2d');
  if(!ctx||!scene.showModal)return arrive();
  const w=innerWidth,h=innerHeight,size=Math.min(w,h);
- const scale=Math.min(devicePixelRatio,1.7,4096/Math.max(w,h),Math.sqrt((motion.limited?720000:motion.lightweight?960000:1600000)/(w*h)));
+ const compact=motion.lightweight||local&&w*h>1600000;
+ const scale=Math.min(devicePixelRatio,1.7,4096/Math.max(w,h),Math.sqrt((motion.limited?720000:compact?960000:1600000)/(w*h)));
  canvas.width=w*scale;canvas.height=h*scale;ctx.scale(scale,scale);
- const {field,galaxy,glow,blackHole,lens,passage,impulse}=flightSky(ctx,w,h,motion.lightweight);
+ const {field,galaxy,glow,blackHole,lens,passage,impulse}=flightSky(ctx,w,h,compact);
  const span=(t,a,b)=>Math.max(0,Math.min(1,(t-a)/(b-a)));
  const ease=(t,a,b)=>{const u=span(t,a,b);return u*u*(3-2*u)};
  const mix=(a,b,u)=>a+(b-a)*u;
@@ -150,33 +155,54 @@ function orbitFlight(arrive,returning=true){
  }
  // A fresh link starts in the visitor's own library. Keep it local and
  // change collections only after the camera has pulled out of the disk.
- if(!returning&&!myOrbit.active)myOrbit.openHome();
- const departure=$('orbitWorld'),origin=center($('orbitSun'));
+ if(route==='visit'&&!myOrbit.active)myOrbit.openHome();
+ // The regular map stays mounted behind My Orbit. Animate its parent so
+ // the zoom, tilt and selected song on the plane survive the trip.
+ const departure=entering?$('stage'):$('orbitWorld');
+ const origin=returning?center($('orbitSun')):null;
  const outgoing=returning?covers():[];
- const interval=1000/(motion.limited?30:60);
+ const interval=1000/(motion.limited||local&&compact?30:60);
+ const duration=entering?1980:leaving?2400:returning?4100:3540;
+ const settleTime=local?420:660;
  let nextFrame=0;
- let frame,start,done=false,landed=false,target,points,readyAt;
+ let frame,start,done=false,landed=false,destination,target,points,readyAt;
  function transfer(){
   if(landed)return;
   landed=true;
   arrive();
-  target=center($('orbitSun'));
-  points=covers();
-  $('orbitWorld').classList.add('landing');
+  if(entering){
+   for(const key of ['translate','scale','opacity'])departure.style.removeProperty(key);
+  }
+  destination=$(leaving?'stage':'orbitWorld');
+  if(leaving){
+   // A panned map may have no visible cover at its center. In that case
+   // emerge at the viewport midpoint without moving the listener's map.
+   const nodes=$('nodes'),art=nodes.querySelector('.center .art');
+   const focus=art&&center(art);
+   target=focus?.r&&focus.x>0&&focus.x<w&&focus.y>0&&focus.y<h?
+    {...focus,r:Math.min(focus.r,size*.18)}:{x:w/2,y:h/2,r:size*.07};
+   points=Array.from(nodes.querySelectorAll('.node:not(.center) .art')).slice(0,32)
+    .map(center).filter(p=>p.r&&p.x>0&&p.x<w&&p.y>0&&p.y<h);
+  }else{
+   target=center($('orbitSun'));
+   points=covers();
+  }
+  destination.classList.add('landing');
  }
  function finish(){
   if(done)return;
   done=true;cancelAnimationFrame(frame);
   document.removeEventListener('visibilitychange',finish);
   window.removeEventListener('resize',finish);
-  if(myOrbit.active&&!landed)transfer();
-  const world=$('orbitWorld');
-  world?.classList.remove('landing','falling');
-  world?.style.removeProperty('--flight-focus');
+  if(!landed&&(entering||myOrbit.active))transfer();
+  destination?.classList.remove('landing');
+  destination?.style.removeProperty('--flight-focus');
+  departure.classList.remove('falling','launching');
   document.body.classList.remove('inFlight','flightArrived');
+  motion.setFlight?.(false);
   scene.close();scene.remove();canvas.width=canvas.height=0;
   if(typeof idleOrbit!=='undefined')idleOrbit.sync();
-  $('orbitClose')?.focus({preventScroll:true});
+  $(leaving?'saved':'orbitClose')?.focus({preventScroll:true});
  }
  function outbound(t){
   // Clear the center before ignition. Keep the ship on the optical axis.
@@ -244,7 +270,7 @@ function orbitFlight(arrive,returning=true){
   passage(x,y,u);
   if(!target)return;
   // As the lens relaxes the inverted arc folds into the destination Sun.
-  const light=ease(t,.60,.717);
+  const light=ease(t,.60,.717)*(leaving?1-ease(t,.716,.83):1);
   glow(x,y,size*.61,'#ff9e55',light*.70);
   ctx.globalAlpha=light;
   lens(x,y,target.r*(.51+.49*exit),target.r*.31*(1-exit),-target.r*.2*(1-exit),
@@ -259,8 +285,8 @@ function orbitFlight(arrive,returning=true){
   if(!returning)glow(x,y,target.r*(1+reveal*5),'#ffffff',ease(t,.64,.74));
   ctx.globalAlpha=reveal;ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);ctx.restore();
   if(t<.70)return;
-  const settled=readyAt===undefined?0:ease(now-readyAt,0,660);
-  $('orbitWorld').style.setProperty('--flight-focus',String(settled));
+  const settled=readyAt===undefined?0:ease(now-readyAt,0,settleTime);
+  destination.style.setProperty('--flight-focus',String(leaving?ease(t,.74,.86):settled));
   ctx.save();ctx.globalCompositeOperation='lighter';
   for(const [i,p] of points.entries()){
    const appear=ease(t,.70+(i%6)*.009,.845);
@@ -277,22 +303,22 @@ function orbitFlight(arrive,returning=true){
   ctx.restore();
  }
  function draw(now){
-  if(!myOrbit.active||!motion.enabled)return finish();
+  const onMap=entering&&!landed||leaving&&landed;
+  if(!motion.enabled||!myOrbit.active&&!onMap)return finish();
   if(nextFrame&&now<nextFrame-1){
    frame=requestAnimationFrame(draw);return;
   }
   nextFrame=(!nextFrame||now-nextFrame>interval?now:nextFrame)+interval;
   start??=now;
-  const duration=returning?4100:3540;
   const t=Math.min(1,(now-start)/duration);
   if(t>=.85&&readyAt===undefined&&points){
-   const waiting=points.some(p=>p.el.querySelector('img:not(.ready)'));
+   const waiting=!local&&points.some(p=>p.el.querySelector('img:not(.ready)'));
    if(!waiting||now-start>=duration+200){
     readyAt=now;
     document.body.classList.add('flightArrived');
    }
   }
-  if(readyAt!==undefined&&now-readyAt>=660)return finish();
+  if(readyAt!==undefined&&now-readyAt>=settleTime)return finish();
   ctx.clearRect(0,0,w,h);
   if(!returning&&t<.84)outbound(t);
   else if(returning&&t<.60)inward(t);
@@ -314,9 +340,10 @@ function orbitFlight(arrive,returning=true){
  document.addEventListener('visibilitychange',finish);
  window.addEventListener('resize',finish);
  document.body.classList.add('inFlight');
+ motion.setFlight?.(true);
  if(typeof idleOrbit!=='undefined')idleOrbit.sync();
  document.body.append(scene);scene.showModal();
  if(returning)$('orbitWorld').classList.add('falling');
- else departure.classList.add('launching');
+ else if(!entering)departure.classList.add('launching');
  frame=requestAnimationFrame(draw);
 }
