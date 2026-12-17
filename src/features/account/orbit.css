@@ -572,14 +572,41 @@ main:is(.sleeping,.backgrounded) #orbitSun canvas { animation-play-state: paused
 .orbitPreview .art { width: min(17vw,76px); border-radius: 50%; outline: 3px solid #171724 }
 .orbitPreview .art + .art { margin-left: -12px }
 #orbitStatus:empty { display: none }
-@container (max-width: 470px) {
+#orbit.visiting #orbitClose {
+ padding: 0 13px 0 9px; gap: 4px; background: #38291b; border: 1px solid #ffd88355;
+}
+#orbit.visiting #orbitClose:hover { background: #513520 }
+#orbitWorld.landing :is(#orbitPlanets,#orbitWires,#orbitSun b,.signalLight) { opacity: var(--flight-focus,0) !important }
+#orbitWorld.falling :is(.moonSlot,.orbitLabel,#orbitWires,.signalLight,#orbitSun,.orbitEllipse,.systemInfo,#systemPlay,#systemExplore,#systemSave) {
+ opacity: 0 !important; transition: opacity .46s;
+}
+@container (max-width: 960px) {
+ #orbit.visiting .orbitModes button { padding-inline: 0; font-size: 0; gap: 0 }
+}
+@container (max-width: 625px) {
  #orbit.visiting .orbitTitle { display: none }
  #orbit.visiting .orbitBar { padding-inline: 4px }
+}
+@container (max-width: 465px) {
+ #orbit.visiting .orbitBar,#orbit.visiting .orbitModes { gap: 2px; --tap: 40px }
+ #orbit.visiting .orbitModes::after { display: none }
+ #orbit.visiting #orbitClose { padding-inline: 6px 9px; font-size: 12px; line-height: 1.12; white-space: normal }
+ #orbit.visiting #orbitClose span { width: 74px; text-wrap: balance }
+}
+@container (max-width: 348px) {
+ #orbit.visiting .orbitBar,#orbit.visiting .orbitModes { --tap: 35px; gap: 1px }
+ #orbit.visiting #orbitClose .ic { display: none }
+}
+body.inFlight :is(header,#player,#youtubeDock,#lyricDock,.bottom,.orbitBar,.orbitEmpty,#toast) {
+ opacity: 0 !important; transition: opacity .26s;
+}
+body.inFlight.flightArrived :is(header,#player,#youtubeDock,#lyricDock,.bottom,.orbitBar,.orbitEmpty,#toast) {
+ opacity: 1 !important; transition: opacity .48s;
 }
 #orbitFlight {
  position: fixed; inset: 0; margin: 0; padding: 0; border: 0; width: 100%; height: 100%;
  max-width: none; max-height: none; overflow: hidden; color: #fff;
- background: radial-gradient(ellipse at 30% 70%,#30172c55,#090a18ad),#060711 url(/assets/nebula-soft.webp) center/cover;
+ background: transparent;
 }
 #orbitFlight::backdrop { background: transparent }
 #orbitFlight canvas { position: absolute; inset: 0; width: 100%; height: 100% }
@@ -589,4 +616,4 @@ main:is(.sleeping,.backgrounded) #orbitSun canvas { animation-play-state: paused
 }
 #orbitFlight small { font-size: 11px; letter-spacing: .34em; color: #ffce84; font-weight: 700 }
 #orbitFlight strong { font-size: clamp(19px,4vw,30px); letter-spacing: -.04em }
-#orbitFlight button { position: absolute; right: 18px; top: max(18px,env(safe-area-inset-top)); background: #181929cc }
+#orbitFlight button { position: absolute; right: 18px; top: max(18px,env(safe-area-inset-top)); background: #181929ed }

@@ -175,7 +175,7 @@ Select the gold person beside the 3D cube on desktop or the three-dot menu on mo
 
 **Share a visit.** In My Orbit, select the share icon beside the list, then **Copy link** or **Share link**. Anyone with the link can open this snapshot, including songs that qualified through frequent plays. It includes the current tab, ranked songs and saved albums. Your account, playback counts and search counts stay private. Share again after making changes to create an updated snapshot.
 
-**Visit a friend.** Skip the rocket flight at any time or use reduced motion to go straight to the map. Select a song planet or open the Songs or Albums list and tap the bookmark to save an item in your own library. Guests can save in their browser. Select the gold My Orbit icon to return home.
+**Visit a friend.** Follow the rocket between spiral galaxies. The Sun appears first, then points of light resolve into covers. Select a song planet or open the Songs or Albums list and tap the bookmark to save an item in your own library. Guests can save in their browser. Select **Back to My Orbit** to watch the visited planets spiral into a black hole and emerge in your own orbit. Skip either flight or use reduced motion for instant navigation.
 
 The [personal score](src/core/orbit.js) is **base + 2 × log₂(1 + plays) + log₂(1 + search selections)**. A like gives 6 base points, a save alone 3 and other tracks 0. Likes and saves do not stack. Removing the heart can leave a saved or frequently played song in orbit. Clear activity under **My profile** to remove counts while retaining likes.
 

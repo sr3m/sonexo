@@ -262,8 +262,12 @@ const myOrbit=(()=>{
   if(canReturn)back.focus({preventScroll:true});
  }
  function ownOrbit(){
-  close();
-  open(!saved.some(v=>v.t)&&saved.length&&!profileSession.orbit.length?'albums':'songs');
+  if($('orbitFlight'))return;
+  dismiss();
+  orbitFlight(()=>{
+   close();
+   open(!saved.some(v=>v.t)&&saved.length&&!profileSession.orbit.length?'albums':'songs');
+  });
  }
  home.onclick=()=>{
   if(visiting())return ownOrbit();
@@ -359,13 +363,14 @@ const myOrbit=(()=>{
   const login=button('orbitLogin','account',tr('Iniciar sesión','Sign in'),tr('Iniciar sesión','Sign in'));
   const empty=kind==='songs'?tr('Guarda una canción, dale Me gusta o escúchala 21 veces para verla en tu órbita.','Save a song, like it or play it 21 times to see it in your orbit.'):
    tr('Guarda música para empezar a explorar esta vista.','Save music to start exploring this view.');
+  const returnLabel=tr('Regresar a Mi Órbita','Back to My Orbit');
   root.innerHTML='<div class="orbitBar" role="group" aria-label="'+title()+'"><div class="orbitTitle"><h2>'+title()+'</h2><small>'+tabName()+' · '+total+'</small></div>'+
    (ranked.length?'<div class="orbitModes">'+button('orbitPlay','play',modeLabel(false),modeLabel(false))+
    button('orbitShuffle','affinityPath',modeLabel(true),modeLabel(true))+
    button('orbitLoop','infinity','Affinity Loop · '+title())+'</div>':'')+
    (total?button('orbitList','list',tr('Ver lista','View list')+' · '+tabName())+
     button('orbitStory','share',visiting()?tr('Compartir órbita','Share orbit'):tr('Compartir Mi Órbita','Share My Orbit')):'')+
-   button('orbitClose',visiting()?'myOrbit':'x',visiting()?tr('Ir a Mi Órbita','Go to My Orbit'):tr('Volver al mapa','Back to map'))+'</div>'+
+   button('orbitClose',visiting()?'prev':'x',visiting()?returnLabel:tr('Volver al mapa','Back to map'),visiting()?'<span>'+returnLabel+'</span>':'')+'</div>'+
    '<div id="orbitSky"><div id="orbitWorld"><svg id="orbitWires" aria-hidden="true"></svg>'+
    '<button id="orbitSun" aria-label="'+sunLabel()+'"><span></span><b>'+sunTitle()+'</b></button>'+
    '<div id="orbitPlanets" data-depth="1"></div></div></div>'+

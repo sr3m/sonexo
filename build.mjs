@@ -108,6 +108,7 @@ const scripts = [
   'features/library/galaxy-layout.js',
   'features/share/orbit-data.js',
   'features/share/orbit-share.js',
+  'features/share/flight-sky.js',
   'features/share/orbit-flight.js',
   'features/library/galaxies.js',
   'features/library/galaxy-cards.js',

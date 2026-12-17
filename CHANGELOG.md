@@ -6,6 +6,7 @@
 
 - **Important** Link Spotify playback to an eligible Sonexo profile with encrypted renewal and a separate unlink control.
 - **Important** Share My Orbit by link with a skippable rocket flight and let visitors save individual songs and albums.
+- **Minor** Fly between spiral galaxies, reveal the live Sun and album covers, and return to My Orbit through a black hole.
 
 ## 1.1.3 · 2026-12-17
 
