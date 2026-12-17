@@ -8,13 +8,13 @@ const galaxies=(()=>{
   return [a.id.slice(0,120),v.t.slice(0,200),v.artist.slice(0,160),a.title.slice(0,180),
    releaseYear(a,v.t),artwork,a.storeIds?.[clean(v.t)]||0,musicalGenres(a,v.t).slice(0,4)];
  }
- function validTrack(track){
+ function validTrack(track,album=false){
   if(!Array.isArray(track))return false;
-  const [id,t,artist,album,year,art,store,genres]=track;
+  const [id,t,artist,albumName,year,art,store,genres]=track;
   const text=(value,n)=>typeof value==='string'&&value.length<=n&&!/[\x00-\x1f]/.test(value);
-  if(!text(id,120)||!text(t,200)||!t.trim())return false;
-  if(track.length===2)return byId.get(id)?.i!=null&&byId.get(id).tracks.includes(t);
-  return track.length===8&&text(artist,160)&&artist.trim()&&text(album,180)&&Number.isInteger(year)&&year>=0&&year<=2200&&
+  if(!text(id,120)||!text(t,200)||(album?t!=='':!t.trim()))return false;
+  if(track.length===2)return byId.get(id)?.i!=null&&(album||byId.get(id).tracks.includes(t));
+  return track.length===8&&text(artist,160)&&artist.trim()&&text(albumName,180)&&(!album||!!albumName.trim())&&Number.isInteger(year)&&year>=0&&year<=2200&&
    text(art,320)&&(!art||/^is\d+[-a-z]*\.mzstatic\.com\/image\/thumb\/[\w./%-]+$/.test(art)&&!art.includes('..'))&&
    Number.isSafeInteger(store)&&store>=0&&Array.isArray(genres)&&genres.length<=4&&genres.every(s=>text(s,60));
  }
@@ -28,10 +28,11 @@ const galaxies=(()=>{
   const numeric=/^[1-9]\d{0,14}$/.test(source);
   const id=numeric?source:'shared-'+clean(artist)+'-'+clean(title);
   const known=byId.get(id);
-  if(known?.tracks.includes(t))return item(known,t);
+  if(known&&(!t||known.tracks.includes(t)))return item(known,t);
   const a=known||addAlbum({id,title:title||t,artist,tags:genres,profileGenres:genres,
    origin:numeric?'apple':'shared',complete:false,tracks:[],cover:art?'https://'+art:'',
    url:numeric?'https://music.apple.com/us/album/'+id:''});
+  if(!t)return item(a);
   if(known?.complete) return item({...a,artist},t);
   a.tracks.push(t);
   if(year)(a.releaseDates??=Object.create(null))[clean(t)]=String(year);
@@ -63,8 +64,11 @@ const galaxies=(()=>{
   const accent=getComputedStyle(document.documentElement).getPropertyValue('--red').trim();
   const color=['#44d9ff','#1ed760'].includes(accent)?accent:'#fa2848';
   const card={...galaxyLayout(data,layout),color};
+  return publish({data,card});
+ }
+ async function publish(payload){
   const response=await fetch('/api/galaxy',{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({data,card}),signal:AbortSignal.timeout(10000)});
+   body:JSON.stringify(payload),signal:AbortSignal.timeout(10000)});
   if(!response.ok)throw Error();
   const {id}=await response.json();
   if(typeof id!=='string'||!/^g[A-Za-z0-9_-]{12}$/.test(id))throw Error();
@@ -84,7 +88,12 @@ const galaxies=(()=>{
     ({data}=await response.json());
    }
    if(renderId!==initial||request!==sampleRequest||!overlay.hidden||!results.hidden||query.value)return false;
-   if(open(data,true))return true;
+   if(data?.orbit){
+    if(!myOrbit.active&&validSharedOrbit(data,validTrack)){
+     orbitShare.visit(data,code);
+     return true;
+    }
+   }else if(open(data,true))return true;
   }catch{}
   notify(tr('No se pudo abrir la galaxia compartida.','Could not open the shared galaxy.'),5000);
   return false;
@@ -134,6 +143,13 @@ const galaxies=(()=>{
   }
   return {data,edges,layout,existing,suggested,store};
  }
+ async function copyUrl(ready){
+   try{
+    if(navigator.clipboard?.write&&typeof ClipboardItem!=='undefined'){
+     await navigator.clipboard.write([new ClipboardItem({'text/plain':ready.then(href=>new Blob([href],{type:'text/plain'}))})]);
+    }else await navigator.clipboard.writeText(await ready);
+   }catch{return ready}
+  }
  function panelView(v=cur,song=null,map=draft(v)){
   if(!map)return notify(tr('No se pudo preparar este mapa.','Could not prepare this map.'));
   const {data,layout,existing,suggested}=map;
@@ -177,14 +193,7 @@ const galaxies=(()=>{
   }
   // El enlace público solo se crea si se pide expresamente, incluso
   // cuando se quiere pegar en el sticker de una historia.
-  async function copyLink(){
-   const ready=url();
-   try{
-    if(navigator.clipboard?.write&&typeof ClipboardItem!=='undefined'){
-     await navigator.clipboard.write([new ClipboardItem({'text/plain':ready.then(href=>new Blob([href],{type:'text/plain'}))})]);
-    }else await navigator.clipboard.writeText(await ready);
-   }catch{return ready}
-  }
+  const copyLink=()=>copyUrl(url());
   if(song)$('saveOnlySong').onclick=()=>{
    dismiss();toggleSave(song);
   };
@@ -230,5 +239,5 @@ const galaxies=(()=>{
   };
   $('myGalaxies').onclick=()=>libraryPanel();
  }
- return {panelView,draft,saveChoice,visibleRoot,fromUrl,open,valid,encodeTrack,decodeTrack,validTrack,snapshot,link,fromShortLink};
+ return {publish,copyUrl,panelView,draft,saveChoice,visibleRoot,fromUrl,open,valid,encodeTrack,decodeTrack,validTrack,snapshot,link,fromShortLink};
 })();

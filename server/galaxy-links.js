@@ -1,6 +1,7 @@
 // Mapas públicos inmutables. El esquema excluye perfil, título privado y ajustes.
 import {readFileSync} from 'node:fs';
-import {galaxyPage} from './galaxy-page.js';
+import {validSharedOrbit} from '../src/features/share/orbit-data.js';
+import {galaxyPage,catalogTrack} from './galaxy-page.js';
 import {galaxyLayout} from '../src/features/library/galaxy-layout.js';
 import {createHash} from 'node:crypto';
 import {put} from '@vercel/blob';
@@ -8,7 +9,7 @@ import {readPrivateJson} from './private-json.js';
 const validId=/^g[A-Za-z0-9_-]{12}$/;
 const criteria=new Set(['style','genre','tempo','lyrics','era','chords','progression','structure']);
 const text=(x,n)=>typeof x==='string'&&x.length<=n&&!/[\x00-\x1f]/.test(x);
-const track=t=>Array.isArray(t)&&text(t[0],120)&&text(t[1],200)&&!!t[1].trim()&&
+const track=(t,album=false)=>Array.isArray(t)&&text(t[0],120)&&text(t[1],200)&&(album?t[1]==='':!!t[1].trim())&&
  (t.length===2||t.length===8&&text(t[2],160)&&!!t[2].trim()&&text(t[3],180)&&
  Number.isInteger(t[4])&&t[4]>=0&&t[4]<=2200&&text(t[5],320)&&
  (!t[5]||/^is\d+[-a-z]*\.mzstatic\.com\/image\/thumb\/[\w./%-]+$/.test(t[5])&&!t[5].includes('..'))&&
@@ -32,7 +33,7 @@ const store={
  }
 };
 async function parse(req){
- const max=24576;
+ const max=512*1024;
  if(+req.headers['content-length']>max)throw Error();
  if(req.body!=null){
   const data=typeof req.body==='string'?JSON.parse(req.body):req.body;
@@ -49,6 +50,7 @@ async function parse(req){
 }
 // Original array-only links are immutable. New cards add only bounded geometry.
 function selection(value){
+ if(validSharedOrbit(value,(t,album)=>track(t,album)&&(t.length===2?!!catalogTrack(t):!album||!!t[3].trim())))return {data:value};
  if(validMap(value))return {data:value};
  if(!value||Object.keys(value).length!==2||!validMap(value.data))return;
  const {data,card}=value;
@@ -111,8 +113,9 @@ export function galaxyHandler(db=store,html=template){
    writers.set(sender,{minute,count:record?.minute===minute?record.count+1:1});
    let data;
    try{data=await parse(req)}catch{return send(400)}
-   if(!selection(data))return send(400);
-   const json=JSON.stringify(data),id=codeOf(json);
+   const json=JSON.stringify(data);
+   if(!selection(data)||(!data.orbit&&Buffer.byteLength(json)>24576))return send(400);
+   const id=codeOf(json);
    const existing=await db.load(id);
    if(existing&&existing!==json)return send(409);
    if(!existing){

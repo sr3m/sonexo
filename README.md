@@ -173,6 +173,10 @@ In [My Orbit](https://github.com/sr3m/sonexo/wiki/My-Orbit), **you are the Sun**
 
 Select the gold person beside the 3D cube on desktop or the three-dot menu on mobile. Tap the Sun to recenter. Exit to restore your previous map. Like a search result or save a track to add it immediately. When signed in, starting play **21** adds a track automatically without liking or saving it. Pausing and resuming count as a single play. Search selections influence ranking.
 
+**Share a visit.** In My Orbit, select the share icon beside the list, then **Copy link** or **Share link**. Anyone with the link can open this snapshot, including songs that qualified through frequent plays. It includes the current tab, ranked songs and saved albums. Your account, playback counts and search counts stay private. Share again after making changes to create an updated snapshot.
+
+**Visit a friend.** Skip the rocket flight at any time or use reduced motion to go straight to the map. Select a song planet or open the Songs or Albums list and tap the bookmark to save an item in your own library. Guests can save in their browser. Select the gold My Orbit icon to return home.
+
 The [personal score](src/core/orbit.js) is **base + 2 × log₂(1 + plays) + log₂(1 + search selections)**. A like gives 6 base points, a save alone 3 and other tracks 0. Likes and saves do not stack. Removing the heart can leave a saved or frequently played song in orbit. Clear activity under **My profile** to remove counts while retaining likes.
 
 Songs have elliptical moon orbits. When enough candidates exist, each planet starts with five moons and gains one each at 5 plays, 21 plays and a best match of at least 80%. Personal songs and repeated versions are excluded. With connectivity and data saver off, related artists can supply additional tracks. Select a moon to inspect its parent, play it, like it or explore its map.

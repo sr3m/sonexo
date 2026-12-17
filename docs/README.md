@@ -420,6 +420,14 @@ The first field encodes the track. The second stores thousandths of the internal
 
 Legacy links serialize UTF-8 JSON using URL-safe Base64 after `#g=`. The [link handler](../server/galaxy-links.js) accepts the original array or a new `{data, card}` object. The card stores bounded positions in a 240 × 152 frame, the highlighted index and one of three accent colors. These values come from the same [layout](../src/features/library/galaxy-layout.js) as the Share panel. The private library name stays out of the request. A thirteen-character path token identifies the selection and its layout.
 
+### Shared orbits
+
+[My Orbit sharing](../src/features/share/orbit-share.js) creates a public link only when the listener requests one. The [schema](../src/features/share/orbit-data.js) accepts exactly three fields. `view` selects the initial tab, `orbit` contains ranked track tuples and `albums` contains album bookmarks with an empty track title. The combined limit is 500 items and 512 KiB. Ordinary galaxy requests retain the 24 KiB limit. Both formats use the existing immutable short links. The social preview draws up to eight covers around a Sun.
+
+Visitors load a separate collection. Their device recomputes groups, bonds and moons from the music and its available catalog. Individual bookmarks use the visitor's existing storage. Sharing the visited orbit forwards the original link. Neither profile identifiers nor play, search or like records are serialized. The public order reflects the sender's ranking. Deleting a profile or changing a bookmark leaves existing links intact.
+
+The [rocket flight](../src/features/share/orbit-flight.js) ends after 2.9 seconds, on Skip, Escape, resize or tab hiding. Reduced motion and still maps bypass it. Test a guest opening a link, bookmarking one song and one album, exploring a planet, returning to the visit and then opening My Orbit in a second browser. See [orbit sharing tests](../tests/orbit-share.test.mjs).
+
 ### Link previews
 
 The [page renderer](../server/galaxy-page.js) sends the song title, artist, canonical link, Open Graph fields and X card in the first HTML response. For example, *For Now* becomes **For Now's Galaxy**. The app reads the embedded JSON before autoplay. It can retry through `/api/galaxy?id=…` if the store was unavailable. Existing array-only records use a default orbit.

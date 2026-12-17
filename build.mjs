@@ -106,6 +106,9 @@ const scripts = [
   'features/mobile/menu.js',
   'features/motion/idle-orbit.js',
   'features/library/galaxy-layout.js',
+  'features/share/orbit-data.js',
+  'features/share/orbit-share.js',
+  'features/share/orbit-flight.js',
   'features/library/galaxies.js',
   'features/library/galaxy-cards.js',
   'features/account/profile.js',
@@ -208,7 +211,7 @@ export function compile({minify=false, commit=process.env.VERCEL_GIT_COMMIT_SHA}
   const bundle = files => files.map(file => {
     const code=source(file);
     // El catálogo de videos se importa también desde la función de Vercel.
-    return '/* ' + file + ' */\n' + (['data/youtube.js','features/library/galaxy-layout.js'].includes(file) ? code.replace(/^export \{[^}]+\};$/m,'') : code);
+    return '/* ' + file + ' */\n' + (['data/youtube.js','features/library/galaxy-layout.js','features/share/orbit-data.js'].includes(file) ? code.replace(/^export \{[^}]+\};$/m,'') : code);
   }).join('\n');
   // El codificador solo se descarga al crear un video. Conservar el aviso
   // MPL del paquete y distribuir el módulo separado del código de Sonexo.

@@ -15,6 +15,8 @@ const playbackReload=(()=>{
   }catch{}
   try{
    sessionStorage.removeItem(key);
+   // Shared orbits reopen from the public selection, never a private playback snapshot.
+   if(typeof myOrbit!=='undefined'&&myOrbit.visiting)return;
    // YouTube puede pausar al ocultarse la página antes de recibir pagehide.
    const playing=streaming===youtubePlayback?youtubePlayback.reloadPlaying:isRunning();
    if(!playing||!currentSample?.t||loadingSample||authorizing())return;

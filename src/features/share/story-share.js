@@ -28,7 +28,7 @@ const storyShare=(()=>{
   const mobile=ios||/Android/i.test(navigator.userAgent)||navigator.userAgentData?.mobile;
   const caption=[model.title,model.subtitle,...(orbit?[]:model.stats),...model.highlights.map(p=>p.title+' · '+p.artist+
    (p.percent==null?'':' · '+p.percent+'%'))].join(' — ');
-  const linkTip=tr('Copiar enlace público de la galaxia','Copy public galaxy link');
+  const linkTip=orbit?tr('Copiar enlace de órbita','Copy orbit link'):tr('Copiar enlace público de la galaxia','Copy public galaxy link');
   const choose=tr('Añadir audio','Add audio');
   showPanel(orbit?tr('Compartir Mi Órbita','Share My Orbit'):tr('Compartir galaxia','Share galaxy'),'share',
    '<div class="storyComposer">'+

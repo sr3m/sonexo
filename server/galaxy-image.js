@@ -26,7 +26,11 @@ async function cover(url,fetchImage){
 }
 
 export async function galaxyImage(data,card,fetchImage=fetch){
- const [root,edges]=data,tracks=[root,...edges.map(e=>e[0])];
+ // Bound image requests independently from the size of a shared library.
+ const orbit=!!data.orbit;
+ const tracks=orbit?[...data.orbit,...data.albums].slice(0,8):[data[0],...data[1].map(e=>e[0])];
+ if(orbit)data=[null,tracks.map(track=>[track])];
+ const edges=data[1];
  const {points,lead}=galaxyLayout(data,card),color=card?.color||'#fa2848';
  const requests=new Map();
  const images=await Promise.all(tracks.map(track=>{
@@ -46,9 +50,14 @@ export async function galaxyImage(data,card,fetchImage=fetch){
   if(edge[5])svg.push(`<path d="${galaxyCurve(points[0],points[i+1])}" stroke="${lead===i+1?'#ffd372':color}" stroke-width="${lead===i+1?4:2.5}" fill="none"/>`);
  });
  // Draw the center last, as in the panel when two covers overlap.
- for(const i of [...edges.map((_,j)=>j+1),0]){
+ if(orbit){
+  svg.push('<radialGradient id="sun" cx=".35" cy=".32"><stop stop-color="#fffadc"/><stop offset=".6" stop-color="#ffcc57"/><stop offset="1" stop-color="#ff7622"/></radialGradient>'+
+   '<circle cx="120" cy="76" r="52" fill="url(#glow)"/><circle cx="120" cy="76" r="23" fill="url(#sun)"/>');
+  images.unshift(null);tracks.unshift(null);
+ }
+ for(const i of [...edges.map((_,j)=>j+1),...(orbit?[]:[0])]){
   const [x,y]=points[i],r=!i?27.6:i===lead?18:14.4;
-  const img=images[i],hue=(tracks[i][1].codePointAt(0)*27+i*59)%360;
+  const img=images[i],hue=((tracks[i][1]||tracks[i][3]||tracks[i][0]).codePointAt(0)*27+i*59)%360;
   if(!i)svg.push(`<circle cx="${x}" cy="${y}" r="42" fill="url(#glow)"/>`);
   svg.push(`<circle cx="${x}" cy="${y}" r="${r+.45}" fill="#090913" stroke="${!i?color:i===lead?'#ffcc60':'#545461'}" stroke-width="${!i||i===lead?1.2:.55}"/>`);
   if(img){
@@ -62,5 +71,5 @@ export async function galaxyImage(data,card,fetchImage=fetch){
  svg.push('</svg>');
  const jpeg=await sharp(nebula).resize(1200,760).flatten({background:'#0c0d16'})
   .composite([{input:Buffer.from(svg.join(''))}]).jpeg({quality:86}).toBuffer();
- return {jpeg,complete:images.every(Boolean)};
+ return {jpeg,complete:images.slice(orbit?1:0).every(Boolean)};
 }

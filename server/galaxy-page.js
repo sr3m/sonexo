@@ -2,15 +2,16 @@ import catalog from '../src/data/catalog.json' with {type:'json'};
 const albums=new Map(catalog.map(album=>[album.url.split('/').pop(),album]));
 export function catalogTrack(track){
  const album=albums.get(track[0]);
- return track.length===2&&album?.tracks.includes(track[1])?album:null;
+ return track.length===2&&(track[1]===''||album?.tracks.includes(track[1]))?album:null;
 }
 
 const escape=value=>value.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 export function galaxyPage(html,id,data){
- const [root]=data;
- const title=escape(root[1])+"'s Galaxy";
+ const orbit=!!data.orbit;
+ const root=orbit?data.orbit[0]||data.albums[0]:data[0];
+ const title=orbit?"Shared Orbit · Sonexo":escape(root[1])+"'s Galaxy";
  const artist=root[2]||catalogTrack(root)?.artist;
- const description=escape((artist?artist+' · ':'')+'Explore similar songs on Sonexo.');
+ const description=orbit?"Visit this orbit and save your favorite music to your own library.":escape((artist?artist+' · ':'')+'Explore similar songs on Sonexo.');
  const url='https://www.sonexo.app/'+id,image=url+'/preview.jpg';
  const metadata=`<title>${title}</title>
     <meta name="description" content="${description}">

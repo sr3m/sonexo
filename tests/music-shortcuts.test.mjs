@@ -187,7 +187,7 @@ test('Explorar permite volver al encuadre anterior o a Canciones si la pista ya 
  const back={hidden:true,focus(){}},home={},opened=[];
  let inside=true;
  const env={
-  $:id=>{assert.equal(id,'orbitReturn');return back},home,
+  $:id=>{assert.equal(id,'orbitReturn');return back},home,ic:()=>'',tr:es=>es,
   active:()=>inside,snapshot:()=>{assert(inside);return view},playlist:null,
   go:(v,push,start,disc,via,reset)=>{assert(push&&reset);inside=false},
   open:(...args)=>opened.push(args),profileSession:{orbit:[]},saved:[track],

@@ -308,13 +308,18 @@ main:is(.sleeping,.orbitGesture) #orbitWorld .signalLight { animation-play-state
 #orbitSystem .systemCover {
   width: var(--planet); box-shadow: 0 0 0 2px #ffdb98,0 0 28px #ffae5370;
 }
-#orbitSystem :is(#systemExplore,#systemPlay) {
+#orbitSystem :is(#systemExplore,#systemPlay,#systemSave) {
   /* Separar los controles incluso al alejar el planeta con el zoom. */
   --offset: max(19px,calc(var(--planet) * .35));
   z-index: 83 !important;
   top: var(--offset);
   width: clamp(32px,calc(var(--planet) * .36),46px);
 }
+#orbitSystem #systemSave {
+  left: var(--offset); top: calc(-1 * var(--offset)); color: var(--gold); background: #292118;
+  box-shadow: 0 0 0 1px var(--gold),0 4px 12px #0006;
+}
+#systemSave[aria-pressed=true] .ic { fill: currentColor }
 #orbitSystem #systemExplore {
   left: calc(-1 * var(--offset));
   color: var(--gold); background: #292118; box-shadow: 0 0 0 1px var(--gold),0 4px 12px #0006;
@@ -558,3 +563,30 @@ main:is(.sleeping,.orbitGesture) #orbitWorld .signalLight { animation-play-state
 main.orbitMode:not(.audible) .sky > img,
 main.orbitMode:not(.audible) #orbitSun canvas:not(:last-child) { animation-play-state: paused }
 main:is(.sleeping,.backgrounded) #orbitSun canvas { animation-play-state: paused !important }
+
+/* Shared orbit controls and the short, dismissible arrival scene. */
+#orbit.visiting #orbitClose,.visitSave[aria-pressed=true] { color: var(--gold) }
+.visitSave[aria-pressed=true] .ic { fill: currentColor; color: inherit }
+.orbitPreview { display: grid; justify-items: center; gap: 14px; padding: 18px 0 }
+.orbitPreview div { display: flex; justify-content: center }
+.orbitPreview .art { width: min(17vw,76px); border-radius: 50%; outline: 3px solid #171724 }
+.orbitPreview .art + .art { margin-left: -12px }
+#orbitStatus:empty { display: none }
+@container (max-width: 470px) {
+ #orbit.visiting .orbitTitle { display: none }
+ #orbit.visiting .orbitBar { padding-inline: 4px }
+}
+#orbitFlight {
+ position: fixed; inset: 0; margin: 0; padding: 0; border: 0; width: 100%; height: 100%;
+ max-width: none; max-height: none; overflow: hidden; color: #fff;
+ background: radial-gradient(ellipse at 30% 70%,#30172c55,#090a18ad),#060711 url(/assets/nebula-soft.webp) center/cover;
+}
+#orbitFlight::backdrop { background: transparent }
+#orbitFlight canvas { position: absolute; inset: 0; width: 100%; height: 100% }
+#orbitFlight div {
+ position: absolute; bottom: 12%; inset-inline: 0; text-align: center; display: grid; gap: 9px;
+ text-shadow: 0 2px 12px #050410; pointer-events: none;
+}
+#orbitFlight small { font-size: 11px; letter-spacing: .34em; color: #ffce84; font-weight: 700 }
+#orbitFlight strong { font-size: clamp(19px,4vw,30px); letter-spacing: -.04em }
+#orbitFlight button { position: absolute; right: 18px; top: max(18px,env(safe-area-inset-top)); background: #181929cc }

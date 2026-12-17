@@ -5,6 +5,7 @@
 ## Pending changes
 
 - **Important** Link Spotify playback to an eligible Sonexo profile with encrypted renewal and a separate unlink control.
+- **Important** Share My Orbit by link with a skippable rocket flight and let visitors save individual songs and albums.
 
 ## 1.1.3 · 2026-12-17
 
