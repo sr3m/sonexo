@@ -6,6 +6,9 @@
 
 - **Important** Link Spotify playback to an eligible Sonexo profile with encrypted renewal and a separate unlink control.
 - **Important** Share My Orbit by link with a skippable rocket flight and let visitors save individual songs and albums.
+
+## 1.1.4 · 2026-12-17
+
 - **Minor** Fly between spiral galaxies, reveal the live Sun and album covers, and return to My Orbit through a black hole.
 - **Minor** Launch the original rocket from the visitor's own Sun before crossing between galaxies.
 - **Minor** Show an editable public name and a snapshot of the visible planets on shared orbit cards.
@@ -14,6 +17,8 @@
 - **Minor** Reuse fixed rocket paths during orbit flights to reduce allocations per frame.
 - **Minor** Show the captured moon ellipses and available album art on shared orbit cards.
 - **Minor** Bend the Sun’s light into arcs around the black hole and keep the star field continuous on the way home.
+- **Minor** Follow the spacecraft from behind as its three engines fire and a wave bends starlight on the way to a friend’s Sun.
+- **Minor** Light shared orbit snapshots with a starry nebula, a solar flare and illuminated cover edges.
 
 ## 1.1.3 · 2026-12-17
 

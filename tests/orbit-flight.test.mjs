@@ -4,13 +4,13 @@ import {readFileSync} from 'node:fs';
 
 const source=readFileSync(new URL('../src/features/share/orbit-flight.js',import.meta.url),'utf8');
 function fixture({enabled=true,hidden=false,launch=false}={}){
- const classes=new Set(),events=new Map(),calls=[],crossings=[];
+ const classes=new Set(),events=new Map(),calls=[],crossings=[],jets=[],bursts=[],disks=[];
  const classList={add:name=>classes.add(name),contains:name=>classes.has(name),
   remove:(...names)=>names.forEach(name=>classes.delete(name))};
  const style={setProperty(k,v){this[k]=v},removeProperty(k){delete this[k]}};
  const hooks={addEventListener:(name,f)=>events.set(name,f),removeEventListener:name=>events.delete(name)};
  const button={style:{},focus(){}};
- const ctx={translate(){},rotate(){},fill(){},beginPath(){},arc(){},createLinearGradient(){return {addColorStop(){}}},scale(){},clearRect(){},fillRect(){},save(){},restore(){}};
+ const ctx={translate(){},rotate(){},fill(){},beginPath(){},arc(){},ellipse(){},moveTo(){},lineTo(){},bezierCurveTo(){},quadraticCurveTo(){},createLinearGradient(x,y,u,v){if(y===0&&x===0&&v>0)jets.push(v);return {addColorStop(){}}},scale(){},clearRect(){},fillRect(){},save(){},restore(){}};
  const scene={setAttribute(){},children:[{}, {style:{}}],firstChild:{getContext:()=>ctx},lastChild:button,
   showModal(){calls.push('open')},close(){calls.push('closed')},remove(){}};
  const document={...hooks,body:{classList,append(){}},hidden,createElement:()=>scene};
@@ -19,11 +19,11 @@ function fixture({enabled=true,hidden=false,launch=false}={}){
  const nodes={orbitSun:point,orbitWorld:{classList,style},orbitPlanets:{querySelectorAll:()=>[point]},orbitClose:button};
  const env={document,window:hooks,$:key=>nodes[key],Path2D:class{},myOrbit:{active:!launch,openHome(){this.active=true;calls.push('origin')}},tr:es=>es,ic:()=>'',
   innerWidth:390,innerHeight:844,devicePixelRatio:2,motion:{enabled},
-  flightSky:()=>({glow(){},field(){},galaxy(){},passage(x,y,u){crossings.push({x,y,u})},lens(){},blackHole(){calls.push('hole')}}),
+  flightSky:()=>({glow(){},impulse(x,y,power,phase){bursts.push({x,y,power,phase})},field(){},galaxy(x,y,r,tilt,spin,aspect,mirror){if(!mirror)disks.push({x,y,r,spin})},passage(x,y,u){crossings.push({x,y,u})},lens(){},blackHole(){calls.push('hole')}}),
   requestAnimationFrame:f=>{frame=f},cancelAnimationFrame:()=>{frame=null}};
  const run=Function(...Object.keys(env),source+';return orbitFlight')(...Object.values(env));
  run(()=>calls.push(launch?'destination':'home'),!launch);
- return {events,scene,calls,classes,crossings,step:t=>frame(t),loaded(){waiting=false},style};
+ return {events,scene,calls,classes,crossings,jets,bursts,disks,step:t=>frame(t),loaded(){waiting=false},style};
 }
 
 test('Return switches collections once at the horizon and reveals covers when ready',()=>{
@@ -129,4 +129,25 @@ test('The star field crosses the library swap without resetting its center or ph
  assert.ok(a.u<b.u&&b.u<c.u&&c.u-a.u<.002);
  assert.ok(Math.hypot(c.x-a.x,c.y-a.y)<.01);
  assert.equal(trip.calls.filter(v=>v==='home').length,1);
+});
+
+test('Boost travels along the line of sight with three independent plumes and a stable galaxy',()=>{
+ const trip=fixture({launch:true});
+ trip.step(0);
+ trip.step(1830);
+ trip.step(1960);
+ assert.equal(trip.bursts.length,2);
+ assert.ok(trip.bursts[1].phase>trip.bursts[0].phase);
+ for(const [i,{x,y,power}] of trip.bursts.entries()){
+  assert.equal(x,195);
+  assert.equal(power,1);
+  assert.equal(x,trip.disks[i].x);
+  assert.equal(y,trip.disks[i].y);
+ }
+ assert.equal(trip.jets.length,18);
+ for(const i of [0,3,6])assert.notEqual(trip.jets[i],trip.jets[9+i]);
+ trip.step(2700);
+ trip.step(3200);
+ assert.equal(new Set(trip.disks.map(d=>d.spin)).size,1);
+ assert.ok(trip.disks.at(-1).r>trip.disks[0].r*2);
 });

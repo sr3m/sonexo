@@ -55,7 +55,7 @@ const orbitShare=(()=>{
  function thumbnail(data,items){
   const points=orbitCardPoints(data),{moons,guides}=orbitCardSatellites(points);
   const position=(x,y,r)=>'style="left:'+x/2.4+'%;top:'+y/1.52+'%;width:'+r/1.2+'%"';
-  return '<div class="orbitCard" aria-hidden="true"><svg viewBox="0 0 240 152" fill="none" stroke="#ffba4e88" stroke-width=".45">'+
+  return '<div class="orbitCard" aria-hidden="true"><svg viewBox="0 0 240 152" fill="none" stroke="#ffda92de" stroke-width=".45">'+
    orbitCardLines(points)+guides+'</svg>'+points.map(([i,x,y,r])=>
     '<span '+position(x,y,r)+'>'+picture(items[i].a,null,true)+'</span>').join('')+
    moons.map(({x,y,r,id,best})=>'<em class="cardMoon'+(best?' best':'')+'" '+position(x,y,r)+'>'+

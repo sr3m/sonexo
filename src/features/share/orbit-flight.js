@@ -1,3 +1,126 @@
+// Follow the ship from above its tail. Project axial stations into the
+// camera, so the nozzle opens and the hull foreshortens as we line up.
+function chaseRocket(ctx,glow,x,y,heading,k,pitch,boost,t){
+ if(k<.02)return;
+ ctx.save();ctx.translate(x,y);ctx.rotate(heading);ctx.scale(k,k);
+ const s=Math.sin(pitch),c=Math.cos(pitch);
+ function station(z,r,top=0){
+  const p=164/(164+z*c-top*s);
+  return {y:-(z*s+top*c)*p,w:r*p,h:r*c*p};
+ }
+ function oval(y,w,h,color,x=0){
+  ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,w,h,0,0,Math.PI*2);ctx.fill();
+ }
+ function paint(width,colors){
+  const g=ctx.createLinearGradient(-width,0,width,0);
+  for(const [i,color] of colors.entries())g.addColorStop(i/(colors.length-1),color);
+  return g;
+ }
+ function shell(sections,color){
+  // Join the top arc of the far ring to the bottom arc of the near one.
+  const a=sections[0],b=sections.at(-1);
+  ctx.beginPath();ctx.ellipse(0,a.y,a.w,a.h,0,Math.PI,Math.PI*2);
+  for(let i=1;i<sections.length;i++)ctx.lineTo(sections[i].w,sections[i].y);
+  ctx.ellipse(0,b.y,b.w,b.h,0,0,Math.PI);
+  for(let i=sections.length-2;i>=0;i--)ctx.lineTo(-sections[i].w,sections[i].y);
+  ctx.fillStyle=color;ctx.fill();
+ }
+ // Swept titanium wings. Each panel is projected from its own station
+ // so that both leading edges shorten with the fuselage as the ship banks.
+ function panel(color,...vertices){
+  ctx.fillStyle=color;ctx.beginPath();
+  for(const [x,z,h] of vertices){
+   const pt=station(z,x,h);
+   ctx.lineTo(pt.w,pt.y);
+  }
+  ctx.fill();
+ }
+ const steel=paint(10,['#283344','#8ca8bc','#f6f5ef','#afb5be','#4a5d79','#b8e4ff']);
+ const graphite=paint(9,['#151827','#708297','#273449','#0e1623','#7d99b2']);
+ const red=paint(10,['#721c1f','#ff4c23','#ff9a5a','#db2811','#77101b']);
+ const engine=station(-24,7.3);
+ glow(0,engine.y,38+14*boost,'#528aff',.48);
+ for(const side of [-1,1]){
+  ctx.save();ctx.scale(side,1);
+  const tip=[32,-28,1],front=[6,22,1],aft=[7,-21,1];
+  panel('#273959',front,tip,[32,-34,0],[15,-21,0],aft);
+  panel(steel,front,tip,[23,-24,0],[8,-9,3]);
+  panel('#f8fbff',front,tip,[29,-24,1],[7,17,2]);
+  panel('#bdc7ce',[8,8,3],[24,-21,1],[16,-17,1],[8,-11,3]);
+  panel('#323c50',[12,1,3],[20,-15,2],[15,-13,1]);
+  panel('#df331b',[23,-11,1],tip,[32,-32,0],[25,-22,1]);
+  panel('#91b1d4',[21,-20,1],[30,-27,1],[31,-31,0],[22,-24,1]);
+  panel('#0d172a',[15,-19,1],[27,-26,1],[20,-25,1]);
+  // Wingtip lights, twin vertical stabilizers and auxiliary engine housings.
+  const light=station(-29,32,1);
+  glow(light.w,light.y,5,side<0?'#ff3b14':'#4ddaff');
+  oval(light.y,.65,.48,'#ffffe5',light.w);
+  panel('#2b3b55',[11,0,3],[19,-20,16],[19,-25,16],[13,-19,1]);
+  panel('#a9c5dc',[11,0,3],[18,-16,14],[12,-8,5]);
+  panel('#fa431a',[18,-16,14],[19,-20,16],[19,-25,16],[18,-22,14]);
+  ctx.translate(12.8,0);
+  shell([station(10,.6,1),station(0,3.4),station(-15,3.7),station(-20,3.1)],paint(4,['#293c5d','#dae8e8','#50596a','#111b29']));
+  shell([station(-15,3.7),station(-20,3.3)],paint(4,['#1a2033','#b04825','#262941']));
+  ctx.restore();
+ }
+ shell([station(54,.25),station(33,4.6),station(14,8),station(-6,10.2),station(-19,8)],steel);
+ shell([station(43,2.7),station(38,3.7)],red);
+ panel('#e6f4ff',[0,53,0],[-4,29,3],[-1,19,6]);
+ panel('#455468',[-5,22,5],[0,33,4],[5,22,5],[6,5,7],[0,-3,10],[-6,5,7]);
+ panel('#0a1f34',[0,31,4],[4.4,21,6],[5.2,6,7],[0,1,10],[-5.2,6,7],[-4.4,21,6]);
+ panel('#426a82',[0,30,4],[-4,20,6],[0,11,10],[4,20,6]);
+ panel('#bcf7ff',[0,28,5],[-4,19,6],[-1,17,9]);
+ for(const side of [-1,1]){
+  ctx.save();ctx.scale(side,1);
+  panel('#b82418',[6,17,4],[9,-4,4],[8,-16,2],[6,-6,7]);
+  panel('#30425b',[3,0,9],[6,-5,8],[5,-15,6],[2,-10,9]);
+  for(let i=0;i<4;i++)panel('#121d2d',[3,-2-i*2,9],[6,-5-i*2,8],[6,-6-i*2,8],[3,-3-i*2,9]);
+  ctx.restore();
+ }
+ shell([station(-14,9.5),station(-18,9)],graphite);
+ shell([station(-18,8.2),station(-20,7.4)],steel);
+ shell([station(-20,6.7),engine],graphite);
+ // Hot gas flows away from the bells. Three moving layers and little
+ // incandescent particles advect down each jet at independent speeds.
+ function exhaust(x,bell,power,phase){
+  const time=32*t+phase;
+  const flicker=.95+.09*Math.sin(time*6)+.055*Math.sin(time*11);
+  const length=power*flicker*(34+42*boost),width=bell.w*.8;
+  ctx.save();ctx.translate(x,bell.y);
+  oval(0,bell.w,bell.h,'#100e1c');
+  oval(0,width,bell.h*.84,'#ff8525');
+  ctx.globalCompositeOperation='lighter';
+  glow(0,4,width*3.6,'#fb4f0b',.9*flicker);
+  glow(0,length*.34,width*4.5,'#1784ff',boost*.74);
+  for(let layer=0;layer<3;layer++){
+   const end=length*(1-layer*.235),jet=ctx.createLinearGradient(0,0,0,end);
+   jet.addColorStop(0,'#fffde3');
+   jet.addColorStop(.25,layer?'#ffd395':'#fb611899');
+   jet.addColorStop(.62,'rgba('+Math.round(255-175*boost)+','+Math.round(91+98*boost)+','+Math.round(20+235*boost)+',.8)');
+   jet.addColorStop(1,'#ff290000');
+   ctx.fillStyle=jet;ctx.beginPath();
+   for(const sign of [-1,1])for(let j=0;j<=15;j++){
+    const u=sign<0?j/15:1-j/15,flow=time-u*5;
+    const ripple=Math.sin(flow*4+sign+layer)+.6*Math.cos(flow*7-layer);
+    const radius=width*(1-layer*.28)*(1-u)**.68*(1+.28*u*ripple);
+    ctx.lineTo(sign*radius+width*u*.29*Math.sin(flow*2+layer),end*u);
+   }
+   ctx.fill();
+  }
+  for(let i=1;i<=13;i++){
+   const u=(time*(.5+i*.031)+i*.618)%1;
+   const pos=width*Math.sin(i*55)*(1+u*.83);
+   ctx.globalAlpha=(1-u)*.88;
+   oval(u*length*.92,.46*power,power*1.86,i%2?'#ff8138':'#97caff',pos);
+  }
+  ctx.globalAlpha=1;oval(0,width*.82,bell.h*.64,'#ffffed');
+  ctx.restore();
+ }
+ exhaust(0,engine,1,0);
+ exhaust(-12.8,station(-20,3.3),.5,1.1);
+ exhaust(12.8,station(-20,3.3),.5,2.3);
+ ctx.restore();
+}
 // A visit and a return share the same landing. Use the live Sun and the
 // mounted album positions so that neither has to be replaced at handoff.
 function orbitFlight(arrive,returning=true){
@@ -13,7 +136,7 @@ function orbitFlight(arrive,returning=true){
  const w=innerWidth,h=innerHeight,size=Math.min(w,h);
  const scale=Math.min(devicePixelRatio,1.7,Math.sqrt((motion.limited?800000:1600000)/(w*h)));
  canvas.width=w*scale;canvas.height=h*scale;ctx.scale(scale,scale);
- const {field,galaxy,glow,blackHole,lens,passage}=flightSky(ctx,w,h,motion.lightweight);
+ const {field,galaxy,glow,blackHole,lens,passage,impulse}=flightSky(ctx,w,h,motion.lightweight);
  const span=(t,a,b)=>Math.max(0,Math.min(1,(t-a)/(b-a)));
  const ease=(t,a,b)=>{const u=span(t,a,b);return u*u*(3-2*u)};
  const mix=(a,b,u)=>a+(b-a)*u;
@@ -52,73 +175,42 @@ function orbitFlight(arrive,returning=true){
   scene.close();scene.remove();
   $('orbitClose')?.focus({preventScroll:true});
  }
- // Reuse the six fixed outlines for this flight. Only the jet changes shape.
- const outlines=new Map();
- function rocket(x,y,angle,k,t){
-  ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(k,k);
-  function shape(path,fill){
-   let outline=outlines.get(path);
-   if(!outline){outline=new Path2D(path);outlines.set(path,outline)}
-   ctx.fillStyle=fill;ctx.fill(outline);
-  }
-  function disk(x,y,r,color){
-   ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fill();
-  }
-  const flame=72+6*Math.sin(147*t);
-  glow(-36,0,50,'#ff5a23');
-  const jet=ctx.createLinearGradient(-flame,0,-22,0);
-  jet.addColorStop(0,'#ff254500');jet.addColorStop(.55,'#ff6630');jet.addColorStop(1,'#fff8b1');
-  ctx.fillStyle=jet;ctx.fill(new Path2D('M-23 -6 Q-45 -8 -'+flame+' 0 Q-45 8 -23 6Z'));
-  shape('M-23 -4 Q-39 -3 -54 0 Q-39 3 -23 4Z','#fff5ce');
-  shape('M-7 0 Q-13 -20 -32 -21 L-26 -8 L-26 8 L-32 21 Q-13 20 -7 0','#ff284d');
-  shape('M-26 -8H-18V8H-26Z','#63728e');
-  const metal=ctx.createLinearGradient(0,-12,0,12);
-  for(const [p,c] of [[0,'#93a6c7'],[.32,'#fff'],[.65,'#d8e3f8'],[1,'#657398']])metal.addColorStop(p,c);
-  shape('M-21 -9 Q13 -18 34 0 Q13 18 -21 9Z',metal);
-  shape('M17 -9 Q28 -6 34 0 Q28 6 17 9 Q20 0 17 -9','#f93251');
-  disk(5,0,7,'#53627b');disk(5,0,5.4,'#162847');disk(4,-1,3.7,'#53caff');disk(3,-2,1.7,'#fff');
-  shape('M-30 0 Q-16 -5 -6 0 Q-16 5 -30 0','#ec2248');
-  ctx.restore();
- }
  function outbound(t){
-  // The ship and the spiral share the live Sun's position at launch. As
-  // the camera tracks the ship, the real covers recede into the same core.
-  const zoom=ease(t,.035,.31),fade=ease(t,.12,.30);
-  const lift=ease(t,.04,.26),drift=ease(t,.23,.50);
-  const sx=mix(origin.x,w*.245,zoom)-w*.72*drift;
-  const sy=mix(origin.y,h*.65,zoom)+h*.32*drift;
+  const zoom=ease(t,.025,.275),fade=ease(t,.09,.245);
+  const launch=ease(t,.035,.22),track=ease(t,.14,.375);
+  const kick=ease(t,.205,.325),boost=kick*(1-ease(t,.445,.635));
+  const sx=mix(origin.x,w*.26,zoom)-w*.65*kick;
+  const sy=mix(origin.y,h*.705,zoom)+h*.54*kick;
   if(!landed){
    departure.style.translate=(sx-origin.x)+'px '+(sy-origin.y)+'px';
-   departure.style.scale=String(1-.91*zoom);
+   departure.style.scale=String(1-.94*zoom);
    departure.style.opacity=String(1-fade);
    if(t>=.31)transfer();
   }
-  const wide=w>h,ax=w*(wide?.76:.73),ay=h*(wide?.32:.255);
-  const focus=ease(t,.57,.76),dive=ease(t,.66,.825);
-  const x=target?mix(ax,target.x,focus):ax,y=target?mix(ay,target.y,focus):ay;
-  const warp=Math.sin(Math.PI*ease(t,.30,.68))**2;
+  // Lock the vanishing point before accelerating. The target then approaches
+  // along the camera axis instead of sliding sideways under a rotating disk.
+  const focus=ease(t,.47,.695),dive=ease(t,.49,.795);
+  const x=mix(w*.5+size*.17*(1-track),target?.x??w*.5,focus);
+  const y=mix(h*(.24+.09*track),target?.y??h*.33,focus);
   ctx.globalAlpha=fade;
   ctx.fillStyle='#050612';ctx.fillRect(0,0,w,h);
-  if(fade>0)field(x,y,t*.095+ease(t,.26,.68)*1.32,warp*.88,warp*2.2);
-  ctx.globalAlpha=ease(t,.09,.23);
-  if(t<.5&&ctx.globalAlpha>0)galaxy(sx,sy,size*(1.08-.51*zoom),-.54,.23+t*.89,.57,true);
-  ctx.globalAlpha=ease(t,.115,.30);
-  if(ctx.globalAlpha>0)galaxy(x,y,size*(.20+.12*ease(t,.32,.60)+.46*focus+1.33*dive*dive),-.47+.28*dive,-.24-t*.83,.48+.31*focus+.17*dive,false);
+  const wave=span(t,.225,.415);
+  if(fade>0)field(x,y,t*.18+1.65*ease(t,.235,.625)+dive*.36,boost,.055*boost,wave);
+  ctx.globalAlpha=ease(t,.07,.18)*(1-kick);
+  if(ctx.globalAlpha>0)galaxy(sx,sy,size*(1.05-.47*zoom),-.54,.23+t*.74,.54,true);
+  const radius=size*(.205+.10*track+.22*ease(t,.31,.52))/(1-.82*dive);
+  ctx.globalAlpha=ease(t,.105,.245)*(1-ease(t,.595,.755));
+  if(ctx.globalAlpha>0)galaxy(x,y,radius,-.38,-.52,.46+.11*focus,false,dive);
   ctx.globalAlpha=1;
-  if(warp>.05){
-   ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=warp;
-   glow(x,y,size*.6,'#385bd1',.42);
-   ctx.translate(x,y);ctx.rotate(-.46);ctx.scale(1,.028);
-   glow(0,0,size*.82,'#9dbfff');ctx.restore();
-  }
-  // Let the rocket reach a fixed target before moving the camera into it.
-  if(t>.02&&t<.615){
-   const u=ease(t,.17,.615),v=1-u;
-   const rx=mix(origin.x+origin.r*.58,w*.466,lift),ry=mix(origin.y-origin.r*.51,h*.505,lift);
-   const cx=w*.607,cy=h*.443;
-   const heading=mix(-.56,Math.atan2((cy-ry)*v+(ay-cy)*u,(cx-rx)*v+(ax-cx)*u),lift);
-   const k=Math.min(2.05,size/284)*ease(t,.02,.13)*(.49+.63*ease(t,.18,.39))*(1-ease(t,.435,.615));
-   rocket(rx*v*v+2*cx*v*u+ax*u*u,ry*v*v+2*cy*v*u+ay*u*u,heading,k,t);
+  if(boost>.001)impulse(x,y,boost,wave);
+  if(t>.025&&t<.695){
+   const approach=ease(t,.47,.695);
+   const rx=mix(origin.x+origin.r*.32,w*.5-size*.055,launch)+size*.055*track;
+   const ry=mix(origin.y-origin.r*.62,h*.52,launch)+h*.076*track;
+   const heading=Math.atan2(x-rx,ry-y);
+   const k=Math.min(2.96,size/198,h/310)*ease(t,.025,.12)*(.39+.62*track)*(1-approach);
+   chaseRocket(ctx,glow,mix(rx,x,approach),mix(ry,y,approach),heading,k,
+    1.03-.46*track-.16*approach,boost,t);
   }
  }
  function inward(t){
@@ -211,7 +303,7 @@ function orbitFlight(arrive,returning=true){
   }
   if(returning&&t>.425&&t<.84)crossing(t);
   if(landed&&t>=.64)landing(t,now);
-  scene.children[1].style.opacity=String(ease(t,0,.1)*(1-ease(t,.52,.69)));
+  scene.children[1].style.opacity=String(ease(t,0,.08)*(1-(returning?ease(t,.52,.69):ease(t,.185,.302))));
   if(readyAt!==undefined)scene.lastChild.style.opacity=String(1-ease(now-readyAt,0,200));
   frame=requestAnimationFrame(draw);
  }

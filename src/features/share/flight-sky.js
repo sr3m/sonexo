@@ -10,7 +10,7 @@ function flightDisk(random,compact){
   c.fillStyle=tint;c.fillRect(0,0,48,48);
   return tile;
  };
- const dust=['#8aabff','#ffd8af','#f98da9','#667def','#190e27'].map(brush);
+ const grains=[],dust=['#8aabff','#ffd8af','#f98da9','#667def','#190e27'].map(brush);
  g.translate(n/2,n/2);g.scale(n/2,n/2);
  for(let pass=0;pass<3;pass++){
   g.globalCompositeOperation=pass===1?'source-over':'lighter';
@@ -25,6 +25,7 @@ function flightDisk(random,compact){
    g.globalAlpha=(1-r*r)*[.049,.42,.23][pass]*Math.min(1,.14+2*r);
    g.drawImage(dust[ink],x-extent,y-extent,2*extent,2*extent);
    if(pass!==2)continue;
+   if(i%(compact?10:5)===0)grains.push({x,y,ink,depth:(i%79)/79});
    g.globalAlpha=(1-r*r)*(.11+random()*.72)*Math.min(1,.08+2.8*r);
    g.fillStyle=ink===1?'#ffe2be':ink===2?'#ffb3cf':'#bfdcff';
    for(let j=0;j<5;j++){
@@ -33,7 +34,7 @@ function flightDisk(random,compact){
    }
   }
  }
- return layer;
+ return {layer,grains,dust};
 }
 
 // The star field is projected around the vanishing point. Differential
@@ -54,13 +55,29 @@ function flightSky(ctx,w,h,compact){
   light.addColorStop(.48,color+'2a');light.addColorStop(1,color+'00');
   ctx.fillStyle=light;ctx.fillRect(x-r,y-r,r*2,r*2);ctx.restore();
  }
- function galaxy(x,y,r,tilt,spin,aspect,mirror){
+ function galaxy(x,y,r,tilt,spin,aspect,mirror,dive=0){
   texture??=flightDisk(random,compact);
   ctx.save();ctx.translate(x,y);ctx.rotate(tilt);ctx.globalCompositeOperation='lighter';
   ctx.scale(1,aspect);
   glow(0,0,r*.97,mirror?'#405cc2':'#92446c',.44);
   ctx.save();ctx.scale(mirror?-1:1,1);ctx.rotate(spin);
-  ctx.globalAlpha*=.82;ctx.drawImage(texture,-r,-r,2*r,2*r);
+  ctx.globalAlpha*=.82;ctx.drawImage(texture.layer,-r,-r,2*r,2*r);
+  // Resolve the disk into individual stars at different distances. Nearby
+  // grains overtake the camera while the core stays fixed on the new Sun.
+  if(dive>0){
+   const opacity=ctx.globalAlpha*Math.min(1,dive*7);
+   for(const grain of texture.grains){
+    const depth=1-dive*(.32+grain.depth*1.39);
+    if(depth<.06)continue;
+    const x=grain.x*r/depth,y=grain.y*r/depth;
+    if(x*x+y*y>reach*reach)continue;
+    const radius=Math.min(32,(1.4+grain.depth*3.2)/depth);
+    ctx.globalAlpha=opacity*Math.min(1,depth*4);
+    ctx.drawImage(texture.dust[grain.ink],x-radius,y-radius,2*radius,2*radius);
+    ctx.fillStyle=grain.ink===1?'#ffe4b2':'#d3eaff';
+    ctx.fillRect(x,y,radius*.29,radius*.29);
+   }
+  }
   ctx.restore();
   glow(0,0,.39*r,'#ffaa55',.64);
   ctx.scale(1,1/Math.sqrt(aspect));
@@ -68,16 +85,23 @@ function flightSky(ctx,w,h,compact){
   ctx.scale(1,.065);glow(0,0,.38*r,'#ffdfb2',.63);
   ctx.restore();
  }
- function field(cx,cy,travel,warp,twist){
+ const waveRadius=phase=>size*.063+reach*.91*phase*phase;
+ function field(cx,cy,travel,warp,twist,phase){
+  const outbound=phase!==undefined;
+  const front=outbound&&phase<1?waveRadius(phase)*.89:0;
   const strength=ctx.globalAlpha;
   ctx.save();ctx.translate(cx,cy);
   for(const star of stars){
    const z=(star.depth+travel+1)%1,r=z*z*reach;
    const arc=twist/(1+8*(r/size)**2),a=star.angle+arc;
    const lens=warp*size*.085*Math.exp(-r/size*3);
-   const end=r+lens,tail=(1-warp*.42)*r+lens;
-   const bend=arc*.72*warp;
    const dx=Math.cos(a),dy=Math.sin(a);
+   // Refract starlight at the moving front. The outer limb compresses
+   // approaching rays, then releases them as long streaks behind the ship.
+   const delta=front?(r*Math.sqrt(1+.29*dy*dy)-front)/(.16*front):0;
+   const pulse=front?warp*Math.exp(-delta*delta):0;
+   const end=r*(1+.13*pulse)+lens,tail=(1-warp*(outbound?.68:.42))*r+lens;
+   const bend=arc*.72*warp+pulse*dx*.13;
    ctx.globalAlpha=strength*Math.min(1,(.24+z)*star.weight*Math.min(1,z*9));
    ctx.fillStyle=ctx.strokeStyle=star.blue?'#b7d7ff':'#ffe4c7';
    const d=star.weight*(.55+z);
@@ -86,7 +110,28 @@ function flightSky(ctx,w,h,compact){
    ctx.quadraticCurveTo(dx*(tail+end)/2-dy*end*bend*.28,dy*(tail+end)/2+dx*end*bend*.28,
     Math.cos(a+bend)*tail,Math.sin(a+bend)*tail);
    ctx.stroke();
+   if(outbound&&star.weight>1.04){
+    ctx.globalAlpha*=warp*.18;
+    ctx.lineWidth=d*4;ctx.strokeStyle=star.blue?'#408bff':'#ff8158';ctx.stroke();
+   }
   }
+  ctx.restore();
+ }
+ // A pressure front moves out through the star field at ignition. Split
+ // the bright rim into warm and cool edges, then let it pass the camera.
+ function impulse(x,y,boost,phase){
+  ctx.save();ctx.translate(x,y);ctx.globalCompositeOperation='lighter';
+  ctx.globalAlpha=boost;
+  glow(0,0,size*.68,'#436dff',.48);
+  if(phase<1){
+   const r=waveRadius(phase);
+   const wave=ctx.createRadialGradient(0,0,0,0,0,r);
+   for(const [at,color] of [[0,'#10285900'],[.60,'#4171e90b'],[.83,'#719fff3d'],
+    [.88,'#b1f4ffa1'],[.89,'#fff5d9c4'],[.904,'#ff879940'],[1,'#ffc9be00']])wave.addColorStop(at,color);
+   ctx.save();ctx.scale(1,.88);ctx.globalAlpha*=1-phase*.7;
+   ctx.fillStyle=wave;ctx.fillRect(-r,-r,r*2,r*2);ctx.restore();
+  }
+  ctx.scale(1,.025);glow(0,0,size*.68,'#83bfff',.86);
   ctx.restore();
  }
  let drawSun;
@@ -176,5 +221,5 @@ function flightSky(ctx,w,h,compact){
   glow(-1.45,.22,.95,'#fff4de',.77);
   ctx.restore();
  }
- return {glow,galaxy,field,blackHole,lens,passage};
+ return {glow,galaxy,field,blackHole,lens,passage,impulse};
 }
