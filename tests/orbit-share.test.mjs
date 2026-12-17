@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test,{beforeEach} from 'node:test';
 import sharp from 'sharp';
 import {galaxyImage} from '../server/galaxy-image.js';
 import assert from 'node:assert/strict';
@@ -9,9 +9,12 @@ import {validSharedOrbit} from '../src/features/share/orbit-data.js';
 const track=['1499385848','Blinding Lights'];
 const album=['19468976',''];
 const orbit={view:'songs',orbit:[track],albums:[album]};
-const records=new Map();
-const handler=galaxyHandler({load:id=>records.get(id),create:(id,json)=>records.set(id,json)},
- ()=>'<html><head><title>Sonexo</title></head></html>');
+let handler;
+beforeEach(()=>{
+ const records=new Map();
+ handler=galaxyHandler({load:id=>records.get(id),create:(id,json)=>records.set(id,json)},
+  ()=>'<html><head><title>Sonexo</title></head></html>');
+});
 async function call(body,query={}){
  const res={setHeader(k,v){this[k]=v},end(data){this.body=data}};
  await handler({method:body?'POST':'GET',headers:{'content-type':'application/json'},query,body},res);
@@ -89,6 +92,28 @@ test('A snapshot renders the captured album away from the default position and r
  assert.ok(pixels[offset]<10&&pixels[offset+1]>210&&pixels[offset+2]>240);
  const sun=(76*5*1200+120*5)*3;
  assert.ok(pixels[sun]>245&&pixels[sun+1]>120);
+});
+test('Moon rings preserve the captured phase and reuse artwork without adding bookmarks',async()=>{
+ const ring=[0,72,90,[track[0],track[0],album[0],'']];
+ const data={...orbit,alias:'Luna',points:[[0,55,60,10,ring]]};
+ const {id}=(await call(data)).json;
+ assert.deepEqual((await call(null,{id})).json.data,data);
+ const art=await sharp({create:{width:32,height:32,channels:3,background:'#00e4ff'}}).png().toBuffer();
+ const fetched=[];
+ const {jpeg}=await galaxyImage(data,null,async url=>{fetched.push(url);return new Response(art)});
+ assert.equal(fetched.length,2);
+ const pixels=await sharp(jpeg).raw().toBuffer();
+ // First moon at the bottom of the ellipse, second on the left.
+ for(const [x,y] of [[55,76],[34,60],[55,44]]){
+  const offset=(y*5*1200+x*5)*3;
+  assert.ok(pixels[offset]<15&&pixels[offset+1]>210&&pixels[offset+2]>235);
+ }
+});
+test('Orbit links reject arbitrary moon artwork, malformed ellipses and more than eight moons',async()=>{
+ for(const ring of [[91,80,0,['']],[0,0,90,['']],[0,72,360,['']],[0,72,0,[]],
+  [0,72,0,Array(9).fill('')],[0,72,0,['https://example.com/x']],[0,72,0,['123456789']]]){
+  assert.equal((await call({...orbit,points:[[0,55,60,10,ring]]})).statusCode,400);
+ }
 });
 
 test('Moon markers survive link storage and change the JPEG without new artwork requests',async()=>{

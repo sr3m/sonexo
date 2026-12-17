@@ -1,14 +1,14 @@
 import {readFileSync} from 'node:fs';
 import sharp from 'sharp';
 import {galaxyCurve,galaxyLayout} from '../src/features/library/galaxy-layout.js';
-import {orbitCardPoints,orbitCardLines,orbitCardMoons} from '../src/features/share/orbit-data.js';
+import {orbitCardPoints,orbitCardLines,orbitCardSatellites} from '../src/features/share/orbit-data.js';
 import {catalogTrack} from './galaxy-page.js';
 
 const nebula=readFileSync(new URL('../src/assets/nebula-soft.webp',import.meta.url));
 // Static composite of the same corona and photosphere painted by paintSun.
 const sun=readFileSync(new URL('../src/assets/orbit-sun.png',import.meta.url)).toString('base64');
 const limit=2*1024*1024;
-async function cover(url,fetchImage){
+async function cover(url,fetchImage,side=300){
  if(!url)return;
  // Only bundled catalog URLs or validated Apple thumbnails. Never follow redirects.
  const response=await fetchImage(url,{redirect:'error',signal:AbortSignal.timeout(2400)});
@@ -25,7 +25,7 @@ async function cover(url,fetchImage){
  const raw=Buffer.concat(chunks);
  const kind=raw.toString('hex',0,4);
  if(!kind.startsWith('ffd8ff')&&kind!=='89504e47'&&kind!=='52494646')return;
- return sharp(raw,{limitInputPixels:16000000}).resize(300,300).jpeg({quality:88}).toBuffer();
+ return sharp(raw,{limitInputPixels:16000000}).resize(side,side).jpeg({quality:88}).toBuffer();
 }
 
 export async function galaxyImage(data,card,fetchImage=fetch){
@@ -38,11 +38,27 @@ export async function galaxyImage(data,card,fetchImage=fetch){
  const {points,lead}=orbit?{points:layout.map(([,x,y])=>[x,y]),lead:-1}:galaxyLayout(data,card);
  const color=orbit?'#ff8626':card?.color||'#fa2848';
  const requests=new Map();
- const images=await Promise.all(tracks.map(track=>{
+ const planets=tracks.map(track=>{
   const url=track[5]?'https://'+track[5].replace(/\/\d+x\d+bb\.(jpg|png|webp)$/i,'/300x300bb.$1'):catalogTrack(track)?.cover;
   if(!requests.has(url))requests.set(url,cover(url,fetchImage).catch(()=>null));
   return requests.get(url);
- }));
+ });
+ const {moons,guides}=orbitCardSatellites(layout||[]);
+ // Reuse planet requests. A large orbit cannot start a fetch per moon.
+ const thumbnails=new Map();
+ let budget=8;
+ for(const {id} of moons){
+  if(!id||thumbnails.has(id))continue;
+  const url=catalogTrack([id,''])?.cover;
+  if(!url)continue;
+  if(!requests.has(url)){
+   if(!budget)continue;
+   budget--;
+   requests.set(url,cover(url,fetchImage,56).catch(()=>null));
+  }
+  thumbnails.set(id,requests.get(url));
+ }
+ const images=await Promise.all(planets);
  const svg=[`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="760" viewBox="0 0 240 152">
  <defs>
   <radialGradient id="shade"><stop stop-color="#11122b" stop-opacity=".23"/><stop offset="1" stop-color="#04050a" stop-opacity=".79"/></radialGradient>
@@ -60,11 +76,11 @@ export async function galaxyImage(data,card,fetchImage=fetch){
   svg.push('<radialGradient id="halo"><stop stop-color="#ffad1f"/><stop offset=".47" stop-color="#ff771d" stop-opacity=".24"/><stop offset="1" stop-color="#f34808" stop-opacity="0"/></radialGradient>',
    '<circle cx="120" cy="76" r="59" fill="url(#halo)"/>',
    '<g fill="none" stroke="#ffbd6a" stroke-opacity=".62" stroke-width=".46">'+orbitCardLines(layout)+'</g>');
-  for(const [,x,y,r] of layout){
+  for(const [,x,y] of layout){
    const ring=Math.hypot(x-120,y-76);
-   svg.push(`<circle cx="120" cy="76" r="${ring}" fill="none" stroke="#ffda9a" stroke-opacity=".27" stroke-width=".28" stroke-dasharray=".6 1.6"/>`,
-    `<circle cx="${x}" cy="${y}" r="${r+4}" fill="none" stroke="#a9ceff" stroke-opacity=".44" stroke-width=".3"/>`);
+   svg.push(`<circle cx="120" cy="76" r="${ring}" fill="none" stroke="#ffda9a" stroke-opacity=".27" stroke-width=".28" stroke-dasharray=".6 1.6"/>`);
   }
+  svg.push(guides);
  }
  const order=orbit?[...tracks.keys()]:[...edges.map((_,j)=>j+1),0];
  for(const i of order){
@@ -81,7 +97,25 @@ export async function galaxyImage(data,card,fetchImage=fetch){
     <circle cx="${x}" cy="${y}" r="${r}" fill="url(#p${i})"/>`);
   }
  }
- if(orbit)svg.push(orbitCardMoons(layout),`<image x="85" y="41" width="70" height="70" xlink:href="data:image/png;base64,${sun}"/>`);
+ if(moons.length){
+  svg.push('<defs><radialGradient id="pearl" cx=".32" cy=".26" r=".8"><stop stop-color="#fff7de"/><stop offset=".42" stop-color="#8bb7e5"/><stop offset="1" stop-color="#182c54"/></radialGradient>',
+   '<clipPath id="moon"><circle r="1"/></clipPath>');
+  const loaded=new Set();
+  for(const [id,promise] of thumbnails){
+   const image=await promise;
+   if(!image)continue;
+   loaded.add(id);
+   svg.push(`<image id="m${id}" x="-1" y="-1" width="2" height="2" xlink:href="data:image/jpeg;base64,${image.toString('base64')}"/>`);
+  }
+  svg.push('</defs>');
+  for(const {id,x,y,r,best} of moons){
+   const rim=best?'#ffcb68':'#a5d7ff';
+   svg.push(`<g transform="translate(${x} ${y}) scale(${r})"><circle r="1.24" fill="#071123"/>`,
+    loaded.has(id)?`<use xlink:href="#m${id}" clip-path="url(#moon)"/>`:'<circle r="1" fill="url(#pearl)"/>',
+    `<circle r="1" stroke="${rim}" fill="none" stroke-width=".15"/></g>`);
+  }
+ }
+ if(orbit)svg.push(`<image x="85" y="41" width="70" height="70" xlink:href="data:image/png;base64,${sun}"/>`);
  svg.push('</svg>');
  const jpeg=await sharp(nebula).resize(1200,760).flatten({background:'#0c0d16'})
   .composite([{input:Buffer.from(svg.join(''))}]).jpeg({quality:86}).toBuffer();

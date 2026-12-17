@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 
 const source=readFileSync(new URL('../src/features/share/orbit-flight.js',import.meta.url),'utf8');
 function fixture({enabled=true,hidden=false,launch=false}={}){
- const classes=new Set(),events=new Map(),calls=[];
+ const classes=new Set(),events=new Map(),calls=[],crossings=[];
  const classList={add:name=>classes.add(name),contains:name=>classes.has(name),
   remove:(...names)=>names.forEach(name=>classes.delete(name))};
  const style={setProperty(k,v){this[k]=v},removeProperty(k){delete this[k]}};
@@ -19,11 +19,11 @@ function fixture({enabled=true,hidden=false,launch=false}={}){
  const nodes={orbitSun:point,orbitWorld:{classList,style},orbitPlanets:{querySelectorAll:()=>[point]},orbitClose:button};
  const env={document,window:hooks,$:key=>nodes[key],Path2D:class{},myOrbit:{active:!launch,openHome(){this.active=true;calls.push('origin')}},tr:es=>es,ic:()=>'',
   innerWidth:390,innerHeight:844,devicePixelRatio:2,motion:{enabled},
-  flightSky:()=>({glow(){},field(){},galaxy(){},blackHole(){calls.push('hole')}}),
+  flightSky:()=>({glow(){},field(){},galaxy(){},passage(x,y,u){crossings.push({x,y,u})},lens(){},blackHole(){calls.push('hole')}}),
   requestAnimationFrame:f=>{frame=f},cancelAnimationFrame:()=>{frame=null}};
  const run=Function(...Object.keys(env),source+';return orbitFlight')(...Object.values(env));
  run(()=>calls.push(launch?'destination':'home'),!launch);
- return {events,scene,calls,classes,step:t=>frame(t),loaded(){waiting=false},style};
+ return {events,scene,calls,classes,crossings,step:t=>frame(t),loaded(){waiting=false},style};
 }
 
 test('Return switches collections once at the horizon and reveals covers when ready',()=>{
@@ -74,4 +74,59 @@ test('Skipping during launch and disabling motion still open the requested orbit
  trip.scene.lastChild.onclick();
  assert.deepEqual(trip.calls,['origin','open','destination','closed']);
  assert.deepEqual(fixture({launch:true,enabled:false}).calls,['destination']);
+});
+
+const solarSource=readFileSync(new URL('../src/features/share/solar-lens.js',import.meta.url),'utf8');
+function solarFixture(compact,blocked=false){
+ let reads=0,frame;
+ const texture=new Uint8ClampedArray(256*256*4);
+ for(let y=0;y<256;y++)for(let x=0;x<256;x++){
+  if(Math.hypot(x-128,y-128)<73)texture[(y*256+x)*4+3]=255;
+ }
+ const ctx={
+  clearRect(){},drawImage(){},
+  getImageData(){reads++;if(blocked)throw Error('readback disabled');return {data:texture}},
+  createImageData(side){return {side,data:new Uint8ClampedArray(side*side*4)}},
+  putImageData(image){frame=image}
+ };
+ const run=Function('solarCanvas','solarLayers',solarSource+';return solarLens')(
+  ()=>({getContext:()=>ctx}),[{},{}])(compact);
+ return {
+  render:(dx,einstein)=>run(ctx,0,0,12,dx,0,einstein,0),
+  reads:()=>reads,
+  opacity(x){
+   const half=frame.side/2;
+   return frame.data[(half*frame.side+half+Math.round(x*half))*4+3];
+  }
+ };
+}
+
+test('An aligned light source forms an annulus and the source texture is read only once',()=>{
+ for(const compact of [true,false]){
+  const lens=solarFixture(compact);
+  lens.render(0,36);
+  assert.equal(lens.opacity(0),0);
+  assert.equal(lens.opacity(.63),255);
+  assert.equal(lens.opacity(-.63),255);
+  assert.equal(lens.opacity(.95),0);
+  lens.render(20,36);
+  assert.equal(lens.opacity(.6),255);
+  assert.equal(lens.opacity(-.6),0);
+  lens.render(0,0);
+  assert.equal(lens.reads(),1);
+ }
+});
+test('A browser blocking canvas reads can still reveal the destination Sun',()=>{
+ const lens=solarFixture(true,true);
+ lens.render(10,21);lens.render(2,15);lens.render(0,0);
+ assert.equal(lens.reads(),1);
+});
+
+test('The star field crosses the library swap without resetting its center or phase',()=>{
+ const trip=fixture();
+ for(const t of [0,2459,2460,2461])trip.step(t);
+ const [a,b,c]=trip.crossings;
+ assert.ok(a.u<b.u&&b.u<c.u&&c.u-a.u<.002);
+ assert.ok(Math.hypot(c.x-a.x,c.y-a.y)<.01);
+ assert.equal(trip.calls.filter(v=>v==='home').length,1);
 });

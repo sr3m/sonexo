@@ -23,21 +23,43 @@ const orbitShare=(()=>{
    const i=items.findIndex((item,index)=>!used.has(index)&&(item===v||item.id===v.id));
    if(i<0)continue;
    used.add(i);
-   nodes.push({i,x:p.x-sun.x,y:p.y-sun.y,r:p.r,moons:Math.min(6,button.moons?.slots?.size||0)});
+   const ring=button.moons,ids=[];
+   for(const spot of ring?.arm||[]){
+    if(!spot.local)break;
+    const album=spot.row.v.a;
+    ids.push(album.i!=null?album.id:'');
+   }
+   const degrees=radians=>Math.round(radians*180/Math.PI);
+   const moons=ids.length?[degrees(ring.plane.angle),Math.round(ring.plane.ratio*100),
+    (degrees(ring.turn)%360+360)%360,ids]:null;
+   nodes.push({i,x:p.x-sun.x,y:p.y-sun.y,r:p.r,moons});
    if(nodes.length===orbitCardLimit)break;
   }
   if(!nodes.length)return;
   // Scale each axis to fit a landscape link card even for portrait screens.
   const dx=Math.max(sun.r*2,...nodes.map(p=>Math.abs(p.x)));
   const dy=Math.max(sun.r*2,...nodes.map(p=>Math.abs(p.y)));
-  return nodes.map(p=>[p.i,120+Math.round(p.x*95/dx),76+Math.round(p.y*57/dy),
-   Math.max(6,Math.min(14,Math.round(p.r*20/sun.r))),p.moons]);
+  const rings=nodes.some(p=>p.moons);
+  const points=nodes.map(p=>[p.i,120+Math.round(p.x*(rings?90:95)/dx),76+Math.round(p.y*(rings?49:57)/dy)]);
+  return points.map(([i,x,y],j)=>{
+   const p=nodes[j],point=[i,x,y];
+   let r=Math.max(6,Math.min(14,Math.round(p.r*20/sun.r)));
+   if(p.moons){
+    const nearest=Math.min(...points.filter(q=>q[0]!==i).map(q=>Math.hypot(x-q[1],y-q[2])));
+    r=Math.max(6,Math.min(10,r,Math.floor(nearest/4.55),Math.floor((Math.hypot(x-120,y-76)-20)/2.65)));
+    return [...point,r,p.moons];
+   }
+   return [...point,r];
+  });
  }
  function thumbnail(data,items){
-  const points=orbitCardPoints(data);
+  const points=orbitCardPoints(data),{moons,guides}=orbitCardSatellites(points);
+  const position=(x,y,r)=>'style="left:'+x/2.4+'%;top:'+y/1.52+'%;width:'+r/1.2+'%"';
   return '<div class="orbitCard" aria-hidden="true"><svg viewBox="0 0 240 152" fill="none" stroke="#ffba4e88" stroke-width=".45">'+
-   orbitCardLines(points)+orbitCardMoons(points)+'</svg>'+points.map(([i,x,y,r])=>
-    '<span style="left:'+x/2.4+'%;top:'+y/1.52+'%;width:'+r/1.2+'%">'+picture(items[i].a,null,true)+'</span>').join('')+'<i></i></div>';
+   orbitCardLines(points)+guides+'</svg>'+points.map(([i,x,y,r])=>
+    '<span '+position(x,y,r)+'>'+picture(items[i].a,null,true)+'</span>').join('')+
+   moons.map(({x,y,r,id,best})=>'<em class="cardMoon'+(best?' best':'')+'" '+position(x,y,r)+'>'+
+    (id&&byId.has(id)?picture(byId.get(id),null,true):'')+'</em>').join('')+'<i></i></div>';
  }
  function panelView(view,ranked,albums,story,code,card={}){
   const songs=ranked.map(row=>row.v);

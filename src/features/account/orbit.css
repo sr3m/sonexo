@@ -575,8 +575,14 @@ main:is(.sleeping,.backgrounded) #orbitSun canvas { animation-play-state: paused
  overflow: hidden; border-radius: 15px; margin-bottom: 5px;
 }
 .orbitCard svg { position: absolute; inset: 0; width: 100%; height: 100% }
-.orbitCard > :is(span,i) { position: absolute; transform: translate(-50%,-50%); aspect-ratio: 1 }
+.orbitCard > :is(span,i,em) { position: absolute; transform: translate(-50%,-50%); aspect-ratio: 1 }
 .orbitCard .art { width: 100%; height: 100%; border-radius: 50%; outline: 1px solid #ffe1ae70 }
+.orbitCard .cardMoon {
+ border-radius: 50%; background: radial-gradient(circle at 35% 30%,#eaf7ff,#799eda 45%,#263450);
+ box-shadow: 0 0 0 1px #aecfff,0 0 4px #6087bd99;
+}
+.orbitCard .cardMoon.best { box-shadow: 0 0 0 1px #ffd16d,0 0 5px #ffb93399 }
+.orbitCard .cardMoon .art { outline: none }
 .orbitCard > i {
  left: 50%; top: 50%; width: 29%; background: url("./orbit-sun.png") center / contain;
  filter: drop-shadow(0 0 12px #ff7b23ac);

@@ -12,6 +12,8 @@
 - **Minor** Show up to six moons per planet in shared orbit previews without additional requests.
 - **Minor** Overlap profile loading with startup, prioritize central artwork and stabilize the mobile map as the player appears.
 - **Minor** Reuse fixed rocket paths during orbit flights to reduce allocations per frame.
+- **Minor** Show the captured moon ellipses and available album art on shared orbit cards.
+- **Minor** Bend the Sun’s light into arcs around the black hole and keep the star field continuous on the way home.
 
 ## 1.1.3 · 2026-12-17
 

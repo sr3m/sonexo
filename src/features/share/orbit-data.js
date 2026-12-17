@@ -1,5 +1,15 @@
 // Only the public label and the position of each cover travel with the music.
-// A point is [music index, x, y, radius, optional visible moon count] in a 240 × 152 view, Sun at (120,76).
+// A point is [music index, x, y, radius] in a 240 × 152 view, Sun at (120,76).
+// An optional fifth field freezes the local ellipse and its near moons.
+// Only public catalog album IDs are allowed. An empty ID keeps a moon
+// visible without publishing an external artwork URL or a song title.
+function validMoonRing(ring,validItem){
+ if(!Array.isArray(ring)||ring.length!==4)return false;
+ const [tilt,ratio,phase,ids]=ring;
+ return Number.isInteger(tilt)&&Math.abs(tilt)<=90&&Number.isInteger(ratio)&&ratio>=50&&ratio<=100&&
+  Number.isInteger(phase)&&phase>=0&&phase<360&&Array.isArray(ids)&&ids.length>=1&&ids.length<=8&&
+  ids.every(id=>id===''||typeof id==='string'&&/^[1-9]\d{0,14}$/.test(id)&&validItem([id,''],true));
+}
 const orbitShareLimit=500,orbitCardLimit=12;
 function validOrbitAlias(name){
  return typeof name==='string'&&name.length<=32&&name===name.trim()&&
@@ -15,10 +25,13 @@ function validSharedOrbit(data,validItem){
   const seen=new Set();
   if(!Array.isArray(data.points)||!data.points.length||data.points.length>orbitCardLimit)return false;
   for(const p of data.points){
-   if(!Array.isArray(p)||(p.length!==4&&p.length!==5)||!p.every(Number.isInteger))return false;
+   if(!Array.isArray(p)||(p.length!==4&&p.length!==5)||!p.slice(0,4).every(Number.isInteger))return false;
+   if(p.length===5){
+    const countOnly=Number.isInteger(p[4])&&p[4]>=0&&p[4]<=6;
+    if(!countOnly&&(data.view!=='songs'||!validMoonRing(p[4],validItem)))return false;
+   }
    const [i,x,y,r]=p;
    if(i<0||i>=count||seen.has(i)||r<6||r>14||x<r||x>240-r||y<r||y>152-r)return false;
-   if(p.length===5&&(p[4]<0||p[4]>6))return false;
    seen.add(i);
   }
  }
@@ -44,6 +57,7 @@ function orbitCardLines(points){
 function orbitCardMoons(points){
  const marks=[];
  for(const [i,x,y,r,n=0] of points){
+  if(!Number.isInteger(n))continue;
   for(let j=0;j<Math.min(n,6);j++){
    const a=i*2.4+j*2*Math.PI/n+.45;
    const cx=x+(r+4)*Math.cos(a),cy=y+(r+4)*Math.sin(a);
@@ -54,4 +68,21 @@ function orbitCardMoons(points){
  }
  return marks.join('');
 }
-export {validSharedOrbit,orbitCardPoints,orbitCardLines,orbitCardMoons};
+// Both the public JPEG and the share dialog use the same projection.
+// Compress the ellipse slightly less than the live map at thumbnail size.
+function orbitCardSatellites(points){
+ const moons=[],guides=[];
+ const rad=Math.PI/180;
+ for(const [,x,y,r,ring] of points){
+  if(!Array.isArray(ring))continue;
+  const [tilt,ratio,phase,ids]=ring,cos=Math.cos(tilt*rad),sin=Math.sin(tilt*rad);
+  const rx=r*2.1,ry=rx*Math.max(.77,ratio/100);
+  guides.push('<ellipse cx="'+x+'" cy="'+y+'" rx="'+rx+'" ry="'+ry+'" transform="rotate('+tilt+' '+x+' '+y+')" fill="none" stroke="#96c9ff" stroke-opacity=".64" stroke-width=".38"/>');
+  ids.forEach((id,i)=>{
+   const a=phase*rad+2*Math.PI*i/ids.length,u=rx*Math.cos(a),v=ry*Math.sin(a);
+   moons.push({id,x:x+u*cos-v*sin,y:y+u*sin+v*cos,r:r*(i?.36:.43)*(1+.10*Math.sin(a)),best:i===0});
+  });
+ }
+ return {moons,guides:guides.join('')+orbitCardMoons(points)};
+}
+export {validSharedOrbit,orbitCardPoints,orbitCardLines,orbitCardMoons,orbitCardSatellites};

@@ -72,7 +72,7 @@ function flightSky(ctx,w,h,compact){
   const strength=ctx.globalAlpha;
   ctx.save();ctx.translate(cx,cy);
   for(const star of stars){
-   const z=(star.depth+travel)%1,r=z*z*reach;
+   const z=(star.depth+travel+1)%1,r=z*z*reach;
    const arc=twist/(1+8*(r/size)**2),a=star.angle+arc;
    const lens=warp*size*.085*Math.exp(-r/size*3);
    const end=r+lens,tail=(1-warp*.42)*r+lens;
@@ -89,40 +89,92 @@ function flightSky(ctx,w,h,compact){
   }
   ctx.restore();
  }
+ let drawSun;
+ function lens(...args){
+  drawSun??=solarLens(compact);
+  drawSun(ctx,...args);
+ }
+ // Continuous light paths bridge the near and far sides of the horizon.
+ // Their blue and amber edges separate most strongly at the throat.
+ function passage(x,y,u){
+  const power=Math.sin(Math.PI*u)**2;
+  if(power<.001)return;
+  ctx.save();ctx.translate(x,y);ctx.rotate(-.32+u*.64);
+  ctx.globalCompositeOperation='lighter';
+  glow(0,0,size*1.04,'#273eb1',.66*power);
+  glow(0,0,size*.35,'#81d8ff',.83*power);
+  const n=compact?155:310;
+  for(let i=0;i<n;i++){
+   const star=stars[i],z=(star.depth+u*.96)%1;
+   const a=star.angle+2.9*(1-z)**2+u*2.2;
+   const r=size*(.025+.055*power)+z*z*reach*.68;
+   const length=.12+.58*(1-z),intensity=power*star.weight*Math.sin(Math.PI*z);
+   const stretch=1+.12*Math.cos(2*a+u*4);
+   ctx.save();ctx.rotate(a);
+   ctx.scale(stretch,1/stretch);
+   ctx.globalAlpha=Math.min(1,intensity*.76);
+   ctx.lineCap='round';
+   ctx.lineWidth=(.26+star.weight*.77)*(1+z);
+   ctx.strokeStyle=star.blue?'#8acbff':'#ffc188';
+   ctx.beginPath();ctx.moveTo(r,0);
+   const sweep=length*(1.85-z),end=r*(1+length);
+   ctx.quadraticCurveTo(r*(1+length*.32),-r*sweep*.64,end*Math.cos(sweep),-end*Math.sin(sweep));
+   ctx.stroke();
+   if(!compact&&star.weight>.8){
+    ctx.lineWidth*=5;ctx.globalAlpha*=.105;ctx.stroke();
+   }
+   ctx.restore();
+  }
+  ctx.restore();
+ }
  // Hot gas crosses in front of the shadow. Behind it, lensing lifts
  // the far side of the disk into two unequal arcs.
- function blackHole(x,y,r,time){
+ function blackHole(x,y,r,time,alignment){
   if(r<.4)return;
   const strength=ctx.globalAlpha;
-  ctx.save();ctx.translate(x,y);ctx.rotate(-.28);ctx.scale(r,r);
+  const disk=()=>{ctx.translate(x,y);ctx.rotate(-.28+.06*Math.sin(time*2));ctx.scale(r,r)};
+  ctx.save();disk();
   ctx.globalCompositeOperation='lighter';
   ctx.save();ctx.scale(1,.39);glow(0,0,4.8,'#da4112',.75);ctx.restore();
-  glow(0,0,2.3,'#ff5823',.76);
+  glow(0,0,2.3,'#ff5823',.43);
   function ring(rx,ry,width,color,alpha,start=0,end=2*Math.PI){
    ctx.beginPath();ctx.ellipse(0,0,rx,ry,0,start,end);
    ctx.lineWidth=width;ctx.strokeStyle=color;ctx.globalAlpha=alpha*strength;ctx.stroke();
   }
-  for(let i=0;i<42;i++){
-   const k=i/42,f=(1-k)**2*(.6+.4*Math.sin(i*21+time*4));
-   ring(1.05+k*1.25,1.04+k*.54,.065,'#ff8128',f*.79,Math.PI,2*Math.PI);
-   ring(1.02+k*.68,1.02+k*.19,.036,'#fa4f20',f*.51,0,Math.PI);
+  // Doppler asymmetry and thin filaments in the bent far side.
+  for(let i=0;i<66;i++){
+   const k=i/66,f=(1-k)**2*(.64+.36*Math.sin(i*21+time*3));
+   const rx=1.05+k*2.36,ry=1.02+k*.83;
+   const head=Math.PI+(i*2.39+time*1.6/rx)%Math.PI;
+   ring(rx,ry,.043,'#fe6020',f*.36,Math.PI,2*Math.PI);
+   ring(rx,ry,.036,'#ffbb62',f*.56,head,Math.min(2*Math.PI,head+.71));
+   ring(1.02+k*.86,1.02+k*.22,.023,'#fa4f20',f*.42,0,Math.PI);
   }
-  ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
+  if(alignment){
+   ctx.restore();ctx.save();
+   ctx.globalAlpha=strength*alignment.alpha;
+   lens(x,y,alignment.sun,alignment.x,alignment.y,r*1.27,.51);
+   disk();
+  }
+  ctx.globalCompositeOperation='source-over';ctx.globalAlpha=strength;
   ctx.fillStyle='#020106';ctx.beginPath();ctx.arc(0,0,1.01,0,Math.PI*2);ctx.fill();
   ctx.globalCompositeOperation='lighter';
   ring(1,1,.046,'#ff741c',.8);ring(1,1,.014,'#fff6c5',1);
-  ctx.scale(1,.17);
+  ctx.scale(1,.145);
   for(let i=0;i<96;i++){
-   const k=i/96,rad=1.02+2.9*k,bright=(1-k)**2;
+   const k=i/96,rad=1.02+3.1*k,bright=(1-k)**2*(.72+.27*Math.cos(49*k+time*3));
+   const drift=.023*Math.sin(i*2.31+time*2);
    const a=i*4.3-time*4/Math.pow(rad,1.5);
    const color=k<.16?'#ffcd82':k<.43?'#ff6e29':'#ff4816';
-   ring(rad,rad,.075,color,bright*.36,0,Math.PI);
+   ring(rad,rad+drift,.069,color,bright*.37,0,Math.PI);
+   ring(rad,rad+drift,.048,'#ffcc8a',bright*.19,Math.PI*.55,Math.PI);
    // The shadow occludes the far half of the equatorial disk.
    const phase=(a+8*Math.PI)%(2*Math.PI);
    if(phase<Math.PI)ring(rad,rad,.042,color,bright*.63,phase,Math.min(Math.PI,phase+1.52));
   }
-  ctx.globalAlpha=strength;glow(-1.32,.42,1.62,'#ffb04b',.82);
+  ctx.globalAlpha=strength;glow(-1.32,.42,1.72,'#ffb04b',.86);
+  glow(-1.45,.22,.95,'#fff4de',.77);
   ctx.restore();
  }
- return {glow,galaxy,field,blackHole};
+ return {glow,galaxy,field,blackHole,lens,passage};
 }

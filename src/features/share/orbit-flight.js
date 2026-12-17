@@ -13,7 +13,7 @@ function orbitFlight(arrive,returning=true){
  const w=innerWidth,h=innerHeight,size=Math.min(w,h);
  const scale=Math.min(devicePixelRatio,1.7,Math.sqrt((motion.limited?800000:1600000)/(w*h)));
  canvas.width=w*scale;canvas.height=h*scale;ctx.scale(scale,scale);
- const {field,galaxy,glow,blackHole}=flightSky(ctx,w,h,motion.lightweight);
+ const {field,galaxy,glow,blackHole,lens,passage}=flightSky(ctx,w,h,motion.lightweight);
  const span=(t,a,b)=>Math.max(0,Math.min(1,(t-a)/(b-a)));
  const ease=(t,a,b)=>{const u=span(t,a,b);return u*u*(3-2*u)};
  const mix=(a,b,u)=>a+(b-a)*u;
@@ -122,9 +122,11 @@ function orbitFlight(arrive,returning=true){
   }
  }
  function inward(t){
-  const x=mix(Math.max(.25*w,Math.min(.75*w,origin.x)),w/2,ease(t,.18,.53));
-  const y=mix(Math.max(.25*h,Math.min(.75*h,origin.y)),h/2,ease(t,.18,.53));
-  const pull=ease(t,.02,.48),cross=ease(t,.43,.60);
+  const align=ease(t,.04,.33),pull=ease(t,.02,.48),cross=ease(t,.42,.59);
+  const sun=Math.min(size*.16,origin.r);
+  const dx=-sun*1.18*(1-align),dy=sun*.42*(1-align);
+  const x=mix(Math.max(.25*w,Math.min(.75*w,origin.x)),w/2,ease(t,.18,.53))-dx;
+  const y=mix(Math.max(.25*h,Math.min(.75*h,origin.y)),h/2,ease(t,.18,.53))-dy;
   ctx.fillStyle='rgba(3,3,12,'+ease(t,.31,.52)+')';ctx.fillRect(0,0,w,h);
   for(const [i,p] of outgoing.entries()){
    // Independent translate preserves each node's projected map transform.
@@ -135,18 +137,40 @@ function orbitFlight(arrive,returning=true){
    // Keep scale local to the cover rather than scaling its map coordinates.
    p.el.style.transform=(p.transform||'translate(-50%,-50%)')+' scale('+(1-.98*f**3)+')';
   }
-  ctx.globalAlpha=pull;
+  ctx.globalAlpha=pull*(1-cross);
   field(x,y,-.6*pull,.56*pull,2.75*pull);
-  ctx.globalAlpha=1-ease(t,.53,.60);
-  blackHole(x,y,size*(.14*ease(t,0,.22)+.05*pull)+Math.hypot(w,h)*cross*.64,t*4);
+  ctx.globalAlpha=1-ease(t,.485,.59);
+  const radius=size*(.14*ease(t,.015,.26)+.046*pull)+Math.hypot(w,h)*cross*.57;
+  blackHole(x,y,radius,t*4,{
+   x:dx,y:dy,sun:sun*(1-.72*ease(t,.09,.43)),
+   alpha:ease(t,0,.048)*(1-ease(t,.40,.50))
+  });
+  ctx.globalAlpha=1;
+ }
+ // Same center, phase and velocity on both sides of the collection swap.
+ function crossing(t){
+  const u=span(t,.425,.825),exit=ease(t,.60,.795);
+  const x=mix(w/2,target?.x??w/2,exit),y=mix(h/2,target?.y??h/2,exit);
+  const warp=Math.sin(Math.PI*u)**2;
+  ctx.globalAlpha=ease(t,.44,.55)*(1-exit)*.76;
+  field(x,y,u*1.24,warp,3.6*warp);
+  ctx.globalAlpha=1;
+  passage(x,y,u);
+  if(!target)return;
+  // As the lens relaxes the inverted arc folds into the destination Sun.
+  const light=ease(t,.60,.68);
+  glow(x,y,size*.61,'#ff9e55',light*.70);
+  ctx.globalAlpha=light;
+  lens(x,y,target.r*(.36+.64*exit),target.r*.31*(1-exit),-target.r*.2*(1-exit),
+   size*.18*(1-exit)**1.5,1.4*(1-exit));
   ctx.globalAlpha=1;
  }
  function landing(t,now){
   const {x,y}=target;
-  const reveal=ease(t,.69,.84);
+  const reveal=returning?ease(t,.745,.84):ease(t,.69,.84);
   // Punch through the lens to the real solar textures before revealing the UI.
   ctx.save();ctx.globalCompositeOperation='destination-out';
-  glow(x,y,target.r*(1+reveal*5),'#ffffff',ease(t,.64,.74));
+  if(!returning)glow(x,y,target.r*(1+reveal*5),'#ffffff',ease(t,.64,.74));
   ctx.globalAlpha=reveal;ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);ctx.restore();
   if(t<.70)return;
   const settled=readyAt===undefined?0:ease(now-readyAt,0,660);
@@ -154,7 +178,10 @@ function orbitFlight(arrive,returning=true){
   ctx.save();ctx.globalCompositeOperation='lighter';
   for(const [i,p] of points.entries()){
    const appear=ease(t,.70+(i%6)*.009,.845);
-   const px=mix(x,p.x,appear),py=mix(y,p.y,appear);
+   const bend=returning ? .93*(1-appear) : 0;
+   const dx=p.x-x,dy=p.y-y;
+   const px=x+appear*(dx*Math.cos(bend)-dy*Math.sin(bend));
+   const py=y+appear*(dy*Math.cos(bend)+dx*Math.sin(bend));
    const r=Math.min(44,p.r*.98)*(1+settled*.4);
    ctx.globalAlpha=appear*(1-settled);
    glow(px,py,r*1.35,['#79beff','#ffb68c','#d39bff'][i%3]);
@@ -181,14 +208,8 @@ function orbitFlight(arrive,returning=true){
   else{
    transfer();
    ctx.fillStyle='#050612';ctx.fillRect(0,0,w,h);
-   if(returning&&t<.84){
-    const exit=ease(t,.60,.82);
-    ctx.globalAlpha=ease(t,.60,.65);
-    field(target.x,target.y,exit*.82,1-exit,-2*(1-exit));
-    ctx.globalAlpha=1;
-    glow(target.x,target.y,size*.67,'#ff9042',exit);
-   }
   }
+  if(returning&&t>.425&&t<.84)crossing(t);
   if(landed&&t>=.64)landing(t,now);
   scene.children[1].style.opacity=String(ease(t,0,.1)*(1-ease(t,.52,.69)));
   if(readyAt!==undefined)scene.lastChild.style.opacity=String(1-ease(now-readyAt,0,200));

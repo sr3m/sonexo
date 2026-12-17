@@ -849,12 +849,12 @@ const myOrbit=(()=>{
     spot.width=Math.max(min,scene.unit*zoom*(.46-.032*layer)*spot.point.gain);
    }
   }
-  return {plane,radius,diameter,count};
+  return {plane,radius,diameter,count,turn};
  }
  function drawSystem(el,arm,point,size,scene){
   const {parent}=arm[0].row;
   const {view,unfold,compact}=scene;
-  const {plane,radius,diameter,count}=scene.tracking?.arm===arm?scene.tracking:projectSystem(arm,point,size,scene);
+  const {plane,radius,diameter,count,turn}=scene.tracking?.arm===arm?scene.tracking:projectSystem(arm,point,size,scene);
   let ring=el.moons;
   if(!ring){
    ring=el.moons=document.createElement('div');
@@ -866,6 +866,8 @@ const myOrbit=(()=>{
    ring.slots=new Map();
    el.after(ring);
   }
+  ring.plane=plane;
+  ring.turn=turn;
   const z=+el.style.zIndex;
   const inset=-Math.round(radius*10)/10;
   if(inset!==ring.inset){ring.inset=inset;ring.guide.style.inset=inset+'px'}
