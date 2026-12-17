@@ -325,3 +325,36 @@ test('El polvo aparece al alejarse y se reutiliza al girar, acercarse y volver a
   assert.equal(grains,lightweight?1050:2100);
  }
 });
+
+test('Discover reuses a pinch only while the projected covers fill the viewport',()=>{
+ const fits=Function(source+';return orbitPreviewFits')();
+ const view={zoom:.4,x:100,y:-50,overview:true};
+ const preview=(zoom,x,y,w=390,h=580)=>fits(view,zoom,x,y,w,h);
+ assert.ok(preview(.44,110,-55));
+ assert.ok(preview(.38,95,-47.5));
+ assert.equal(preview(.44,155,-55),false);
+ assert.equal(preview(.38,95,-47.5,1920,1080),false);
+ assert.equal(preview(.50,125,-62.5),false);
+ assert.equal(fits({...view,zoom:.79},.81,100,-50,390,580),false);
+ assert.equal(fits({...view,overview:false},.41,100,-50,390,580),false);
+});
+
+test('Discover animates the shared layer and adds drift to the projected dust only when allowed',()=>{
+ const drift=Function(source+';return orbitDrift')();
+ const surface={parentNode:{},animate(frames,options){
+  return {frames,options,pause(){this.paused=true}};
+ }};
+ for(const limited of [true,false]){
+  const layers=drift(surface,limited?null:surface);
+  assert.equal(layers.length,limited?1:2);
+  for(const a of layers){
+   assert(a.paused);
+   assert.equal(a.options.iterations,Infinity);
+   assert.deepEqual(a.frames[0],a.frames.at(-1));
+   assert.notDeepEqual(a.frames[0],a.frames[1]);
+  }
+  assert.equal(layers[0].frames[0].rotate,'0deg');
+  if(!limited)assert.equal(layers[1].options.composite,'add');
+ }
+ assert.equal(drift(surface,{parentNode:null}).length,1);
+});

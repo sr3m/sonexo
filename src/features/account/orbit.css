@@ -564,6 +564,15 @@ main.orbitMode:not(.audible) .sky > img,
 main.orbitMode:not(.audible) #orbitSun canvas:not(:last-child) { animation-play-state: paused }
 main:is(.sleeping,.backgrounded) #orbitSun canvas { animation-play-state: paused !important }
 
+/* Descubrir ya tiene su propia nebulosa. Conservar las estrellas fijas
+   como referencia de profundidad sin componer dos cielos a pantalla completa. */
+main.orbitMode:has(#orbitPlanets.galactic) {
+  & .soundscape :is(.sky,.shootingStar) { display: none }
+  & .soundscape :is(svg,.starSheet) { animation: none }
+  & + #transportDock { --player-blur: none; --player-glass: #151620ed }
+  & #orbitSun canvas { animation-play-state: paused }
+}
+
 /* Shared orbit controls and the short, dismissible arrival scene. */
 #orbit.visiting #orbitClose,.visitSave[aria-pressed=true] { color: var(--gold) }
 .visitSave[aria-pressed=true] .ic { fill: currentColor; color: inherit }

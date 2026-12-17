@@ -248,6 +248,10 @@ Chromium simulated a 390 × 844 screen at 2× density with [Blinding Lights](htt
 
 The orbit canvas can keep a temporary sky bitmap up to 820,000 pixels. Small accumulated movements reuse it. A resize, theme change or incoming nebula invalidates it. Links and beams still draw every frame. Exiting releases the auxiliary surface. Unsupported browsers draw directly.
 
+In My Orbit, choosing **Discover** moves the song map as one interactive layer. A second animation moves the existing dust texture at a different rate. Limited devices and screens above 1.6 million CSS pixels keep the dust still. The star field stays fixed and the foreground dust replaces the full-screen nebula. The [idle controller](../src/features/motion/idle-orbit.js) suspends its camera loop while the browser animates these layers. Opening a track pauses the drift. The regular camera still handles playback transitions and zoom cycles that start in the close view.
+
+During a pinch, [the renderer](../src/features/account/orbit-layout.js) reuses the last projection while the new viewport fits inside the margin of mounted moons. It recalculates positions when the gesture ends or the margin runs out. In a 2.5-second hands-off Chromium sample at 390 × 844 and 2× density with 42 saved songs and 258 mounted moons, attribute changes under `#orbitWorld` fell from 16,593 to zero. This measures DOM writes during steady motion. Initial loading and user input are excluded.
+
 The memory test repeated three open, discover and close cycles. It forced garbage collection and inspected DOM counts and weak references from a 978-node baseline. Detaching six Sun textures allows the prior scene to be collected. Moons share handlers and retain accessible names before their visible labels mount.
 
 These are operation and node counts. Memory in megabytes, battery use and temperature require separate measurements on the target device.

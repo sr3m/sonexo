@@ -799,3 +799,23 @@ test('Mi Ã“rbita sigue girando al abrir y cerrar la ficha de la siguiente canciÃ
   assert(view.time>before,'El clic no debe reiniciar los cinco segundos de espera');
  }
 });
+
+test('Discover hands the camera to the browser without leaving a pending frame',()=>{
+ const {orbit,step,pending,events}=setup();
+ const layer={playState:'paused',playbackRate:1,play(){this.playState='running'},pause(){this.playState='paused'}};
+ const view={count:258,area:480000,canMove:true,playing:false,draws:0,
+  advance(){},draw(){this.draws++;this.moonAnimations=[layer]}};
+ orbit.setPersonal(view);step(5000);step(100);
+ assert.equal(view.draws,1);
+ assert.equal(layer.playState,'running');
+ assert.equal(pending(),0);
+ events.pointerdown({pointerId:1});
+ assert.equal(layer.playState,'paused');
+ events.pointerup({pointerId:1});
+ step(7000);
+ assert.equal(layer.playState,'running');
+ assert.equal(view.draws,1);
+ view.moonAnimations=null;
+ orbit.sync();
+ assert.equal(pending(),1);
+});

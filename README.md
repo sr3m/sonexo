@@ -181,7 +181,7 @@ The [personal score](src/core/orbit.js) is **base + 2 × log₂(1 + plays) + log
 
 Songs have elliptical moon orbits. When enough candidates exist, each planet starts with five moons and gains one each at 5 plays, 21 plays and a best match of at least 80%. Personal songs and repeated versions are excluded. With connectivity and data saver off, related artists can supply additional tracks. Select a moon to inspect its parent, play it, like it or explore its map.
 
-Zoom out or choose **Discover** for outer branches. The renderer prioritizes up to 24 groups at once. Pan to visit other regions. Albums, Genres and Artists keep their own views. Saving an album preserves it as a unit. Switching tabs keeps the queue.
+Zoom out or choose **Discover** for outer branches. The songs drift together against a slower layer of stardust. Tap any moon to inspect it, or pinch to bring a branch closer. The renderer prioritizes up to 24 groups at once. Pan to visit other regions. Albums, Genres and Artists keep their own views. Saving an album preserves it as a unit. Switching tabs keeps the queue.
 
 - **By affinity** gives higher personal scores a better chance of playing early.
 - **Affinity path** draws from the three strongest remaining links to the previous track. With no connections it uses the three highest personal scores. Each draw weights scores by their squares.

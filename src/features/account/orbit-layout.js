@@ -324,12 +324,42 @@ function orbitDust(compact,limited){
  return sheet;
 }
 
+// La cámara conserva 36 px de lunas fuera del visor. Si el nuevo encuadre
+// cabe en ese margen, el pellizco puede reutilizar la proyección anterior.
+function orbitPreviewFits(scene,zoom,x,y,w,h){
+ if(!scene||!scene.overview||zoom>.8)return false;
+ const ratio=zoom/scene.zoom;
+ if(ratio<.88||ratio>1.18)return false;
+ const margin=24*ratio;
+ const fits=(offset,span)=>Math.abs(offset)+Math.max(0,1-ratio)*span/2<=margin;
+ return fits(x-scene.x*ratio,w)&&fits(y-scene.y*ratio,h);
+}
+
+// El navegador mueve los controles junto con sus curvas. El polvo deriva
+// más despacio sobre su matriz original, sin rasterizar otra galaxia.
+function orbitDrift(world,dust){
+ const sweep=(element,frames,duration,composite='replace')=>{
+  const animation=element.animate(frames.map(value=>({...value,easing:'ease-in-out'})),
+   {duration,iterations:Infinity,composite});
+  animation.pause();
+  return animation;
+ };
+ const angles=[0,-2.2,0,2.2,0];
+ const layers=[sweep(world,angles.map(a=>({rotate:a+'deg'})),40000)];
+ if(dust?.parentNode){
+  layers.push(sweep(dust,[0,1,0,-1,0].map(a=>({
+   transform:'rotate('+(-a*3)+'deg) scale('+(1+a*.045)+')'
+  })),56000,'add'));
+ }
+ return layers;
+}
+
 // El polvo comparte la cámara de los enlaces. Transformar la textura,
 // sin volver a calcular las partículas al girar o cambiar de perspectiva.
-function projectOrbitDust(dust,scene,time,yaw,pitch,panX,panY){
+function projectOrbitDust(dust,scene,time,yaw,pitch,panX,panY,ratio=1){
  if(!dust?.parentNode||dust.limited)return;
  const {edge,phase,rx,ry,projection,view}=scene;
- const scale=edge/(dust.width*dustEdge);
+ const scale=ratio*edge/(dust.width*dustEdge);
  const angle=phase+planetMotion(time,0,0,Infinity).turn;
  const matrix=projection.onDisk?[1,0,0,Math.cos(initialTilt(view.h)+pitch)]:projection;
  dust.style.transform='translate(-50%,-50%) translate('+panX+'px,'+panY+'px) matrix('+matrix.join(',')+

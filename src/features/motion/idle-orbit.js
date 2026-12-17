@@ -196,6 +196,8 @@ const idleOrbit=(()=>{
    // En estas vistas solo se mueve la cámara, sin abrir más niveles.
    if(personal){
     personal.draw();
+    // El dibujo puede pasar a las capas de Descubrir en este mismo cuadro.
+    if(personal.moonAnimations)return sync();
    }else if(graph.disc||graph.atlas){
     if(space)explorer3d.render(true);
    }else if(pendingSeek){
@@ -255,8 +257,8 @@ const idleOrbit=(()=>{
   }
   if(!eligible()){stop();return}
   const playing=playingHere();
-  // Al enfocar un solo planeta no hay cámara que proyectar. Las lunas
-  // avanzan en el navegador sin esperar el reposo del mapa ni pedir rAF.
+  // En Descubrir y al enfocar un planeta, el navegador mueve las capas
+  // sin esperar el reposo del mapa ni pedir cuadros de la cámara.
   if(personal?.moonAnimations){
    if(timer||frame||wake||held.size)stop();
    if(held.size)return;
