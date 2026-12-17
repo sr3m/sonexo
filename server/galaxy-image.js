@@ -1,9 +1,12 @@
 import {readFileSync} from 'node:fs';
 import sharp from 'sharp';
 import {galaxyCurve,galaxyLayout} from '../src/features/library/galaxy-layout.js';
+import {orbitCardPoints,orbitCardLines,orbitCardMoons} from '../src/features/share/orbit-data.js';
 import {catalogTrack} from './galaxy-page.js';
 
 const nebula=readFileSync(new URL('../src/assets/nebula-soft.webp',import.meta.url));
+// Static composite of the same corona and photosphere painted by paintSun.
+const sun=readFileSync(new URL('../src/assets/orbit-sun.png',import.meta.url)).toString('base64');
 const limit=2*1024*1024;
 async function cover(url,fetchImage){
  if(!url)return;
@@ -28,10 +31,12 @@ async function cover(url,fetchImage){
 export async function galaxyImage(data,card,fetchImage=fetch){
  // Bound image requests independently from the size of a shared library.
  const orbit=!!data.orbit;
- const tracks=orbit?[...data.orbit,...data.albums].slice(0,8):[data[0],...data[1].map(e=>e[0])];
- if(orbit)data=[null,tracks.map(track=>[track])];
- const edges=data[1];
- const {points,lead}=galaxyLayout(data,card),color=card?.color||'#fa2848';
+ const layout=orbit?orbitCardPoints(data):null;
+ const music=orbit?[...data.orbit,...data.albums]:null;
+ const tracks=orbit?layout.map(([index])=>music[index]):[data[0],...data[1].map(e=>e[0])];
+ const edges=orbit?[]:data[1];
+ const {points,lead}=orbit?{points:layout.map(([,x,y])=>[x,y]),lead:-1}:galaxyLayout(data,card);
+ const color=orbit?'#ff8626':card?.color||'#fa2848';
  const requests=new Map();
  const images=await Promise.all(tracks.map(track=>{
   const url=track[5]?'https://'+track[5].replace(/\/\d+x\d+bb\.(jpg|png|webp)$/i,'/300x300bb.$1'):catalogTrack(track)?.cover;
@@ -44,22 +49,30 @@ export async function galaxyImage(data,card,fetchImage=fetch){
   <radialGradient id="glow"><stop offset=".6" stop-color="${color}" stop-opacity=".32"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient>
  </defs>
  <rect width="240" height="152" fill="url(#shade)"/>
- <ellipse cx="120" cy="76" rx="97" ry="54" stroke="#fff" stroke-opacity=".2" stroke-dasharray="3 4" fill="none"/>`];
+`];
+ if(!orbit)svg.push('<ellipse cx="120" cy="76" rx="97" ry="54" stroke="#fff" stroke-opacity=".2" stroke-dasharray="3 4" fill="none"/>');
  for(let i=0;i<130;i++)svg.push(`<circle cx="${i*73%240}" cy="${(i*43+i*i)%152}" r="${.18+i%4*.08}" fill="#dae9ff" opacity=".55"/>`);
  edges.forEach((edge,i)=>{
   if(edge[5])svg.push(`<path d="${galaxyCurve(points[0],points[i+1])}" stroke="${lead===i+1?'#ffd372':color}" stroke-width="${lead===i+1?4:2.5}" fill="none"/>`);
  });
  // Draw the center last, as in the panel when two covers overlap.
  if(orbit){
-  svg.push('<radialGradient id="sun" cx=".35" cy=".32"><stop stop-color="#fffadc"/><stop offset=".6" stop-color="#ffcc57"/><stop offset="1" stop-color="#ff7622"/></radialGradient>'+
-   '<circle cx="120" cy="76" r="52" fill="url(#glow)"/><circle cx="120" cy="76" r="23" fill="url(#sun)"/>');
-  images.unshift(null);tracks.unshift(null);
+  svg.push('<radialGradient id="halo"><stop stop-color="#ffad1f"/><stop offset=".47" stop-color="#ff771d" stop-opacity=".24"/><stop offset="1" stop-color="#f34808" stop-opacity="0"/></radialGradient>',
+   '<circle cx="120" cy="76" r="59" fill="url(#halo)"/>',
+   '<g fill="none" stroke="#ffbd6a" stroke-opacity=".62" stroke-width=".46">'+orbitCardLines(layout)+'</g>');
+  for(const [,x,y,r] of layout){
+   const ring=Math.hypot(x-120,y-76);
+   svg.push(`<circle cx="120" cy="76" r="${ring}" fill="none" stroke="#ffda9a" stroke-opacity=".27" stroke-width=".28" stroke-dasharray=".6 1.6"/>`,
+    `<circle cx="${x}" cy="${y}" r="${r+4}" fill="none" stroke="#a9ceff" stroke-opacity=".44" stroke-width=".3"/>`);
+  }
  }
- for(const i of [...edges.map((_,j)=>j+1),...(orbit?[]:[0])]){
-  const [x,y]=points[i],r=!i?27.6:i===lead?18:14.4;
+ const order=orbit?[...tracks.keys()]:[...edges.map((_,j)=>j+1),0];
+ for(const i of order){
+  const center=!orbit&&!i;
+  const [x,y]=points[i],r=orbit?layout[i][3]:center?27.6:i===lead?18:14.4;
   const img=images[i],hue=((tracks[i][1]||tracks[i][3]||tracks[i][0]).codePointAt(0)*27+i*59)%360;
-  if(!i)svg.push(`<circle cx="${x}" cy="${y}" r="42" fill="url(#glow)"/>`);
-  svg.push(`<circle cx="${x}" cy="${y}" r="${r+.45}" fill="#090913" stroke="${!i?color:i===lead?'#ffcc60':'#545461'}" stroke-width="${!i||i===lead?1.2:.55}"/>`);
+  if(center)svg.push(`<circle cx="${x}" cy="${y}" r="42" fill="url(#glow)"/>`);
+  svg.push(`<circle cx="${x}" cy="${y}" r="${r+.45}" fill="#090913" stroke="${center?color:i===lead?'#ffcc60':'#545461'}" stroke-width="${center||i===lead?1.2:.55}"/>`);
   if(img){
    svg.push(`<clipPath id="c${i}"><circle cx="${x}" cy="${y}" r="${r}"/></clipPath>
     <image x="${x-r}" y="${y-r}" width="${2*r}" height="${2*r}" clip-path="url(#c${i})" xlink:href="data:image/jpeg;base64,${img.toString('base64')}"/>`);
@@ -68,8 +81,9 @@ export async function galaxyImage(data,card,fetchImage=fetch){
     <circle cx="${x}" cy="${y}" r="${r}" fill="url(#p${i})"/>`);
   }
  }
+ if(orbit)svg.push(orbitCardMoons(layout),`<image x="85" y="41" width="70" height="70" xlink:href="data:image/png;base64,${sun}"/>`);
  svg.push('</svg>');
  const jpeg=await sharp(nebula).resize(1200,760).flatten({background:'#0c0d16'})
   .composite([{input:Buffer.from(svg.join(''))}]).jpeg({quality:86}).toBuffer();
- return {jpeg,complete:images.slice(orbit?1:0).every(Boolean)};
+ return {jpeg,complete:images.every(Boolean)};
 }

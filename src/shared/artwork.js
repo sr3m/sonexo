@@ -169,6 +169,8 @@ function loadArt(root=document,depth=root.dataset?.depth){
   // fundido. La miniatura nunca reemplaza la imagen de Media Session.
   let original=opts[0],thumb=branchCover(original,depth);
   const img=document.createElement('img');img.alt='';img.draggable=false;img.referrerPolicy='no-referrer';img.decoding='async';
+  if(root.id==='nodes'&&depth==null)img.fetchPriority='high';
+  else if(Number(depth)>0)img.fetchPriority='low';
   if(root.id==='matches'||root.id==='playerArt')img.loading='lazy';
   img.onload=()=>{
    img.className='ready';

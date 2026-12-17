@@ -7,9 +7,11 @@ const profileSession=(()=>{
  const synced=new Set(['theme','covers','language','weights','affinityPreset','affinityLanguage','affinityOtherArtist',
   'mapDimension','mapDrag','stillMap','youtubeAutoplay','youtubeVideos','saved','galaxies','lastMix','playlists','harmony']);
  let current,write,timer,orbitTimer,issue=0;
- async function request(action,params={}){
+ async function request(action,params={},initial=null){
   const body=JSON.stringify({action,...params});
-  const res=await fetch('/api/profile',{method:'POST',redirect:'error',credentials:'same-origin',
+  const early=initial?await initial:null;
+  if(early?.error)throw early.error;
+  const res=early??await fetch('/api/profile',{method:'POST',redirect:'error',credentials:'same-origin',
    referrerPolicy:'strict-origin',headers:{'Content-Type':'application/json'},body,
    keepalive:body.length<20000,signal:AbortSignal.timeout(12000)});
   if(!res.ok){
@@ -59,7 +61,10 @@ const profileSession=(()=>{
     if(signIn==='ok'||signIn==='deleted')mark(signIn==='ok');
    }
    if(signIn!=='ok'&&!localStorage.getItem(marker))return;
-   current=await request('read');
+   const script=document.getElementById?.('profileStart');
+   const initial=script?.pending;
+   if(script){script.claimed=true;delete script.pending}
+   current=await request('read',{},initial);
    recover();
   }catch(e){if(e.status===401)mark(false);else issue=e.status||'network'}
  }

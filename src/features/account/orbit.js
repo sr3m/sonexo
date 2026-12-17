@@ -261,12 +261,15 @@ const myOrbit=(()=>{
   back.hidden=!canReturn;
   if(canReturn)back.focus({preventScroll:true});
  }
+ function openHome(){
+  open(!saved.some(v=>v.t)&&saved.length&&!profileSession.orbit.some(row=>row.liked||row.plays>=21)?'albums':'songs');
+ }
  function ownOrbit(){
   if($('orbitFlight'))return;
   dismiss();
   orbitFlight(()=>{
    close();
-   open(!saved.some(v=>v.t)&&saved.length&&!profileSession.orbit.length?'albums':'songs');
+   openHome();
   });
  }
  home.onclick=()=>{
@@ -392,7 +395,7 @@ const myOrbit=(()=>{
    $('orbitStory').onclick=()=>{
     const story=()=>storyData.orbit(kind,groups,ranked,links?.systems,bonds,currentSample);
     if(playlist&&!visiting())return storyShare.open(story());
-    orbitShare.panelView(kind,ranked,visiting()?playlist.albums:saved.filter(v=>!v.t),story,playlist?.id);
+    orbitShare.panelView(kind,ranked,visiting()?playlist.albums:saved.filter(v=>!v.t),story,playlist?.id,playlist?.card);
    };
   }else if(profileSession.name)$('orbitSearch').onclick=()=>{close();openMusicSearch()};
   else $('orbitLogin').onclick=()=>profilePanel();
@@ -1493,5 +1496,5 @@ const myOrbit=(()=>{
   else return;
   activity();e.preventDefault();e.stopImmediatePropagation();
  });
- return {open,close,importPlaylist,get imported(){return !!playlist},get visiting(){return visiting()},exploreSong,showTab,played,record,liked,toggle,refresh,sync,ready,snapshot,beforeLogin,songRoute,translate:()=>{links=null;refresh()},get active(){return active()}};
+ return {open,openHome,close,importPlaylist,get imported(){return !!playlist},get visiting(){return visiting()},exploreSong,showTab,played,record,liked,toggle,refresh,sync,ready,snapshot,beforeLogin,songRoute,translate:()=>{links=null;refresh()},get active(){return active()}};
 })();

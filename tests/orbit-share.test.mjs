@@ -1,4 +1,6 @@
 import test from 'node:test';
+import sharp from 'sharp';
+import {galaxyImage} from '../server/galaxy-image.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {galaxyHandler} from '../server/galaxy-links.js';
@@ -48,8 +50,61 @@ test('Only the public music selection reaches the visitor, in order, without aut
  const source=readFileSync(new URL('../src/features/share/orbit-share.js',import.meta.url),'utf8');
  const events=[];
  const share=Function('galaxies','myOrbit','go','orbitFlight','currentSample',source+';return orbitShare')(
-  {decodeTrack:t=>t},{open:(...args)=>events.push(args)},song=>events.push(song),()=>events.push('flight'),null);
+  {decodeTrack:t=>t},{open:(...args)=>events.push(args)},song=>events.push(song),(arrive,returning)=>{events.push(['flight',returning]);arrive()},null);
  assert.ok(validSharedOrbit(orbit,()=>true));
  share.visit(orbit,'g123456789012');
- assert.deepEqual(events,[track,['songs',null,{songs:[track],albums:[album],source:'orbit',id:'g123456789012'}],'flight']);
+ assert.deepEqual(events,[track,['flight',false],['songs',null,{songs:[track],albums:[album],source:'orbit',id:'g123456789012',card:{alias:undefined,points:undefined}}]]);
+});
+test('The public label and captured arrangement determine the URL, HTML, Open Graph and Twitter cards',async()=>{
+ const data={...orbit,alias:"Luna O’Neill",points:[[0,180,56,12]]};
+ const {id}=(await call(data)).json;
+ const {body}=await call(null,{page:id});
+ assert.match(body,/<title>Luna O’Neill's Orbit<\/title>/);
+ for(const network of ['og','twitter']){
+  assert.ok(body.includes(network+':title" content="Luna O’Neill\'s Orbit"'));
+  assert.ok(body.includes(network+':image" content="https://www.sonexo.app/'+id+'/preview.jpg"'));
+ }
+ assert.deepEqual((await call(null,{id})).json.data,data);
+ assert.notEqual((await call({...data,alias:'Sol'})).json.id,id);
+ assert.notEqual((await call({...data,points:[[0,192,56,11]]})).json.id,id);
+});
+test('Public snapshots cannot smuggle markup, private IDs or unbounded positions',()=>{
+ for(const alias of ['',null,'Google · 123456','test@example.com','<img>','" onload=','a'.repeat(33),'a\nB','a\u202e']){
+  assert.equal(validSharedOrbit({...orbit,alias},()=>true),false);
+ }
+ for(const points of [null,[],[[0,32,29,6,'cookie']],[[1,20,222,12]],[[0,2,2,15]],[[2,99,44,12]],[[0,41,32,10],[0,120,32,8]]]){
+  assert.equal(validSharedOrbit({...orbit,points},()=>true),false);
+ }
+});
+test('A snapshot renders the captured album away from the default position and retains the Sun',async()=>{
+ const data={...orbit,view:'albums',points:[[1,42,96,11]]};
+ const fetched=[];
+ const art=await sharp({create:{width:32,height:32,channels:3,background:'#00e4ff'}}).png().toBuffer();
+ const {jpeg,complete}=await galaxyImage(data,null,async url=>{fetched.push(url);return new Response(art)});
+ assert.ok(complete);
+ assert.equal(fetched.length,1);
+ const {data:pixels,info}=await sharp(jpeg).raw().toBuffer({resolveWithObject:true});
+ assert.deepEqual([info.width,info.height],[1200,760]);
+ const offset=(96*5*1200+42*5)*3;
+ assert.ok(pixels[offset]<10&&pixels[offset+1]>210&&pixels[offset+2]>240);
+ const sun=(76*5*1200+120*5)*3;
+ assert.ok(pixels[sun]>245&&pixels[sun+1]>120);
+});
+
+test('Moon markers survive link storage and change the JPEG without new artwork requests',async()=>{
+ const {orbitCardMoons}=await import('../src/features/share/orbit-data.js');
+ const data={...orbit,points:[[0,42,96,11,5]]};
+ assert.equal(validSharedOrbit(data,()=>true),true);
+ for(const n of [-1,7,1.2,'3'])assert.equal(validSharedOrbit({...orbit,points:[[0,42,96,11,n]]},()=>true),false);
+ assert.equal(orbitCardMoons(data.points).match(/<circle/g).length,5);
+ assert.equal(orbitCardMoons([[0,42,96,11]]),'');
+ const {id}=(await call(data)).json;
+ assert.ok(id);
+ let requests=0;
+ const fetchImage=async()=>{requests++;return new Response(null,{status:404})};
+ const before=await galaxyImage({...orbit,points:[[0,42,96,11]]},null,fetchImage);
+ const count=requests;
+ const after=await galaxyImage(data,null,fetchImage);
+ assert.equal(requests,2*count);
+ assert.ok(!before.jpeg.equals(after.jpeg));
 });

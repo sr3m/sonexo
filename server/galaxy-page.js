@@ -9,7 +9,7 @@ const escape=value=>value.replaceAll('&','&amp;').replaceAll('"','&quot;').repla
 export function galaxyPage(html,id,data){
  const orbit=!!data.orbit;
  const root=orbit?data.orbit[0]||data.albums[0]:data[0];
- const title=orbit?"Shared Orbit · Sonexo":escape(root[1])+"'s Galaxy";
+ const title=orbit?(data.alias?escape(data.alias)+"'s Orbit":"Shared Orbit · Sonexo"):escape(root[1])+"'s Galaxy";
  const artist=root[2]||catalogTrack(root)?.artist;
  const description=orbit?"Visit this orbit and save your favorite music to your own library.":escape((artist?artist+' · ':'')+'Explore similar songs on Sonexo.');
  const url='https://www.sonexo.app/'+id,image=url+'/preview.jpg';

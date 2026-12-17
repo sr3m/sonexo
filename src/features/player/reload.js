@@ -6,17 +6,19 @@ const playbackReload=(()=>{
  const path=()=>location.pathname+(/^#(?:g|ejemplo)=/.test(location.hash)?location.hash:'');
  const authorizing=()=>/[?&](?:code|state|error|access_token)=/.test(location.search);
  function capture(){
+  // A personal orbit at takeoff must never replace the shared destination.
+  const departing=/^\/g[A-Za-z0-9_-]{12}$/.test(location.pathname)&&typeof document!=='undefined'&&document.getElementById('orbitFlight');
   // La vista personal puede estar abierta incluso sin una pista cargada.
   try{
    sessionStorage.removeItem(orbitKey);
-   if(!authorizing()&&typeof myOrbit!=='undefined'&&myOrbit.active&&!myOrbit.imported){
+   if(!departing&&!authorizing()&&typeof myOrbit!=='undefined'&&myOrbit.active&&!myOrbit.imported){
     sessionStorage.setItem(orbitKey,JSON.stringify({path:path(),profile:profile(),view:myOrbit.snapshot()}));
    }
   }catch{}
   try{
    sessionStorage.removeItem(key);
    // Shared orbits reopen from the public selection, never a private playback snapshot.
-   if(typeof myOrbit!=='undefined'&&myOrbit.visiting)return;
+   if(departing||typeof myOrbit!=='undefined'&&myOrbit.visiting)return;
    // YouTube puede pausar al ocultarse la página antes de recibir pagehide.
    const playing=streaming===youtubePlayback?youtubePlayback.reloadPlaying:isRunning();
    if(!playing||!currentSample?.t||loadingSample||authorizing())return;

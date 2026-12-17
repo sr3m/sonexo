@@ -1,8 +1,7 @@
 // A visit and a return share the same landing. Use the live Sun and the
 // mounted album positions so that neither has to be replaced at handoff.
-function orbitFlight(onReturn){
- const returning=!!onReturn;
- if(!motion.enabled||document.hidden)return onReturn?.();
+function orbitFlight(arrive,returning=true){
+ if(!motion.enabled||document.hidden)return arrive();
  const scene=document.createElement('dialog');
  scene.id='orbitFlight';
  const title=returning?tr('Regresando a Mi Órbita','Returning to My Orbit'):tr('Viajando a otra órbita','Traveling to another orbit');
@@ -10,7 +9,7 @@ function orbitFlight(onReturn){
  scene.innerHTML='<canvas aria-hidden="true"></canvas><div><small>SONEXO</small><strong>'+title+
   '</strong></div><button class="chip">'+tr('Omitir','Skip')+ic('next')+'</button>';
  const canvas=scene.firstChild,ctx=canvas.getContext('2d');
- if(!ctx||!scene.showModal)return onReturn?.();
+ if(!ctx||!scene.showModal)return arrive();
  const w=innerWidth,h=innerHeight,size=Math.min(w,h);
  const scale=Math.min(devicePixelRatio,1.7,Math.sqrt((motion.limited?800000:1600000)/(w*h)));
  canvas.width=w*scale;canvas.height=h*scale;ctx.scale(scale,scale);
@@ -26,13 +25,16 @@ function orbitFlight(onReturn){
   const list=$('orbitPlanets').querySelectorAll(':scope > button,.systemCover');
   return Array.from(list,center).filter(p=>p.r&&p.x>-p.r&&p.x<w+p.r&&p.y>-p.r&&p.y<h+p.r).slice(0,48);
  }
- const origin=returning?center($('orbitSun')):null;
+ // A fresh link starts in the visitor's own library. Keep it local and
+ // change collections only after the camera has pulled out of the disk.
+ if(!returning&&!myOrbit.active)myOrbit.openHome();
+ const departure=$('orbitWorld'),origin=center($('orbitSun'));
  const outgoing=returning?covers():[];
  let frame,start,done=false,landed=false,target,points,readyAt;
  function transfer(){
   if(landed)return;
   landed=true;
-  onReturn?.();
+  arrive();
   target=center($('orbitSun'));
   points=covers();
   $('orbitWorld').classList.add('landing');
@@ -42,57 +44,82 @@ function orbitFlight(onReturn){
   done=true;cancelAnimationFrame(frame);
   document.removeEventListener('visibilitychange',finish);
   window.removeEventListener('resize',finish);
-  if(myOrbit.active&&!landed&&returning)transfer();
+  if(myOrbit.active&&!landed)transfer();
   const world=$('orbitWorld');
   world?.classList.remove('landing','falling');
   world?.style.removeProperty('--flight-focus');
   document.body.classList.remove('inFlight','flightArrived');
   scene.close();scene.remove();
-  if(returning)$('orbitClose')?.focus({preventScroll:true});
+  $('orbitClose')?.focus({preventScroll:true});
  }
- // A banked ship with two engine nacelles, swept wings and reflected light.
+ // Reuse the six fixed outlines for this flight. Only the jet changes shape.
+ const outlines=new Map();
  function rocket(x,y,angle,k,t){
   ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(k,k);
-  function shape(path,fill){ctx.fillStyle=fill;ctx.fill(new Path2D(path))}
-  const metal=ctx.createLinearGradient(0,-9,0,9);
-  for(const [p,c] of [[0,'#7093bc'],[.26,'#f1f6ff'],[.52,'#a6b5cb'],[.85,'#37475e'],[1,'#f89973']])metal.addColorStop(p,c);
-  for(const sign of [-1,1]){
-   ctx.save();ctx.scale(1,sign);
-   shape('M16 3 L-19 24 L-33 24 L-23 6Z',sign<0?'#9cb7d6':'#46566e');
-   shape('M-7 12 L-25 24 L-32 24 L-21 12Z','#cc2746');
-   shape('M-12 6 L-25 18 L-20 7Z','#26344b');
-   ctx.translate(-22,10);glow(-9,0,24,'#4ea6ff',.88);
-   const jet=ctx.createLinearGradient(-78,0,0,0);
-   jet.addColorStop(0,'#5e5aff00');jet.addColorStop(.73,'#54bcff');jet.addColorStop(1,'#fff');
-   shape('M0 -3 Q-35 -3 -78 0 Q-35 3 0 3Z',jet);
-   shape('M-4 -3H12L25 0L12 3H-4Z',metal);
-   glow(-5,0,7,'#ecfdff');ctx.restore();
+  function shape(path,fill){
+   let outline=outlines.get(path);
+   if(!outline){outline=new Path2D(path);outlines.set(path,outline)}
+   ctx.fillStyle=fill;ctx.fill(outline);
   }
-  shape('M-24 -6 Q0 -11 21 -5 L43 0 L21 5 Q0 11 -24 6Z',metal);
-  shape('M5 -4 Q16 -5 23 0 L9 3 L2 0Z','#162841');
-  shape('M6 -3 L14 -3 L18 -1 L9 0Z','#79bfea');
-  shape('M-29 0 L-21 -4 L1 0 L-21 3Z','#a51435');
-  glow(-27,0,12+Math.sin(t*81),'#63ccff');
+  function disk(x,y,r,color){
+   ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fill();
+  }
+  const flame=72+6*Math.sin(147*t);
+  glow(-36,0,50,'#ff5a23');
+  const jet=ctx.createLinearGradient(-flame,0,-22,0);
+  jet.addColorStop(0,'#ff254500');jet.addColorStop(.55,'#ff6630');jet.addColorStop(1,'#fff8b1');
+  ctx.fillStyle=jet;ctx.fill(new Path2D('M-23 -6 Q-45 -8 -'+flame+' 0 Q-45 8 -23 6Z'));
+  shape('M-23 -4 Q-39 -3 -54 0 Q-39 3 -23 4Z','#fff5ce');
+  shape('M-7 0 Q-13 -20 -32 -21 L-26 -8 L-26 8 L-32 21 Q-13 20 -7 0','#ff284d');
+  shape('M-26 -8H-18V8H-26Z','#63728e');
+  const metal=ctx.createLinearGradient(0,-12,0,12);
+  for(const [p,c] of [[0,'#93a6c7'],[.32,'#fff'],[.65,'#d8e3f8'],[1,'#657398']])metal.addColorStop(p,c);
+  shape('M-21 -9 Q13 -18 34 0 Q13 18 -21 9Z',metal);
+  shape('M17 -9 Q28 -6 34 0 Q28 6 17 9 Q20 0 17 -9','#f93251');
+  disk(5,0,7,'#53627b');disk(5,0,5.4,'#162847');disk(4,-1,3.7,'#53caff');disk(3,-2,1.7,'#fff');
+  shape('M-30 0 Q-16 -5 -6 0 Q-16 5 -30 0','#ec2248');
   ctx.restore();
  }
  function outbound(t){
-  const push=ease(t,.06,.41),warp=Math.sin(Math.PI*ease(t,.16,.62));
-  const focus=ease(t,.29,.66),dive=ease(t,.60,.80);
-  const x=mix(w*.76,target.x,focus),y=mix(h*.257,target.y,focus);
-  field(x,y,t*.11+ease(t,.15,.64)*1.65,warp,warp*2.65);
-  if(push<1)galaxy(w*(.34-.98*push),h*(.55+.54*push),size*(.69+.42*push),-.58,.36+t*.81,.58,true);
-  const radius=size*(.13+.08*push+.46*focus+1.17*dive*dive);
-  galaxy(x,y,radius,-.48+.26*dive,-.24-t*.73,.42+.38*focus+.17*dive,false);
+  // The ship and the spiral share the live Sun's position at launch. As
+  // the camera tracks the ship, the real covers recede into the same core.
+  const zoom=ease(t,.035,.31),fade=ease(t,.12,.30);
+  const lift=ease(t,.04,.26),drift=ease(t,.23,.50);
+  const sx=mix(origin.x,w*.245,zoom)-w*.72*drift;
+  const sy=mix(origin.y,h*.65,zoom)+h*.32*drift;
+  if(!landed){
+   departure.style.translate=(sx-origin.x)+'px '+(sy-origin.y)+'px';
+   departure.style.scale=String(1-.91*zoom);
+   departure.style.opacity=String(1-fade);
+   if(t>=.31)transfer();
+  }
+  const wide=w>h,ax=w*(wide?.76:.73),ay=h*(wide?.32:.255);
+  const focus=ease(t,.57,.76),dive=ease(t,.66,.825);
+  const x=target?mix(ax,target.x,focus):ax,y=target?mix(ay,target.y,focus):ay;
+  const warp=Math.sin(Math.PI*ease(t,.30,.68))**2;
+  ctx.globalAlpha=fade;
+  ctx.fillStyle='#050612';ctx.fillRect(0,0,w,h);
+  if(fade>0)field(x,y,t*.095+ease(t,.26,.68)*1.32,warp*.88,warp*2.2);
+  ctx.globalAlpha=ease(t,.09,.23);
+  if(t<.5&&ctx.globalAlpha>0)galaxy(sx,sy,size*(1.08-.51*zoom),-.54,.23+t*.89,.57,true);
+  ctx.globalAlpha=ease(t,.115,.30);
+  if(ctx.globalAlpha>0)galaxy(x,y,size*(.20+.12*ease(t,.32,.60)+.46*focus+1.33*dive*dive),-.47+.28*dive,-.24-t*.83,.48+.31*focus+.17*dive,false);
+  ctx.globalAlpha=1;
   if(warp>.05){
    ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=warp;
-   glow(x,y,size*.6,'#385bd1',.55);
+   glow(x,y,size*.6,'#385bd1',.42);
    ctx.translate(x,y);ctx.rotate(-.46);ctx.scale(1,.028);
    glow(0,0,size*.82,'#9dbfff');ctx.restore();
   }
-  const u=ease(t,.01,.59),v=1-u;
-  const rx=w*(.34*v*v+1.04*v*u)+x*u*u,ry=h*(.55*v*v+.99*v*u)+y*u*u;
-  const heading=Math.atan2(-.055*h*v+(y-.495*h)*u,.18*w*v+(x-.52*w)*u);
-  if(t<.59)rocket(rx,ry,heading,Math.min(1.85,size/345)*(.38+.92*warp)*(1-ease(t,.44,.59)),t);
+  // Let the rocket reach a fixed target before moving the camera into it.
+  if(t>.02&&t<.615){
+   const u=ease(t,.17,.615),v=1-u;
+   const rx=mix(origin.x+origin.r*.58,w*.466,lift),ry=mix(origin.y-origin.r*.51,h*.505,lift);
+   const cx=w*.607,cy=h*.443;
+   const heading=mix(-.56,Math.atan2((cy-ry)*v+(ay-cy)*u,(cx-rx)*v+(ax-cx)*u),lift);
+   const k=Math.min(2.05,size/284)*ease(t,.02,.13)*(.49+.63*ease(t,.18,.39))*(1-ease(t,.435,.615));
+   rocket(rx*v*v+2*cx*v*u+ax*u*u,ry*v*v+2*cy*v*u+ay*u*u,heading,k,t);
+  }
  }
  function inward(t){
   const x=mix(Math.max(.25*w,Math.min(.75*w,origin.x)),w/2,ease(t,.18,.53));
@@ -149,21 +176,20 @@ function orbitFlight(onReturn){
   }
   if(readyAt!==undefined&&now-readyAt>=660)return finish();
   ctx.clearRect(0,0,w,h);
-  if(returning&&t<.60)inward(t);
+  if(!returning&&t<.84)outbound(t);
+  else if(returning&&t<.60)inward(t);
   else{
    transfer();
    ctx.fillStyle='#050612';ctx.fillRect(0,0,w,h);
-   if(t<.84){
-    if(returning){
-     const exit=ease(t,.60,.82);
-     ctx.globalAlpha=ease(t,.60,.65);
-     field(target.x,target.y,exit*.82,1-exit,-2*(1-exit));
-     ctx.globalAlpha=1;
-     glow(target.x,target.y,size*.67,'#ff9042',exit);
-    }else outbound(t);
+   if(returning&&t<.84){
+    const exit=ease(t,.60,.82);
+    ctx.globalAlpha=ease(t,.60,.65);
+    field(target.x,target.y,exit*.82,1-exit,-2*(1-exit));
+    ctx.globalAlpha=1;
+    glow(target.x,target.y,size*.67,'#ff9042',exit);
    }
-   landing(t,now);
   }
+  if(landed&&t>=.64)landing(t,now);
   scene.children[1].style.opacity=String(ease(t,0,.1)*(1-ease(t,.52,.69)));
   if(readyAt!==undefined)scene.lastChild.style.opacity=String(1-ease(now-readyAt,0,200));
   frame=requestAnimationFrame(draw);
@@ -178,6 +204,6 @@ function orbitFlight(onReturn){
  document.body.classList.add('inFlight');
  document.body.append(scene);scene.showModal();
  if(returning)$('orbitWorld').classList.add('falling');
- else{transfer();ctx.fillStyle='#050612';ctx.fillRect(0,0,w,h)}
+ else departure.classList.add('launching');
  frame=requestAnimationFrame(draw);
 }

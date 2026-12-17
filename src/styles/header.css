@@ -11,6 +11,9 @@ main, #stage, #orbitSky { overflow: visible }
   inset: min(-110px, 100% - 100dvh) min(0px, 100% - 100vw);
   z-index: -1;
 }
+/* Anchor the gesture surface above the toolbar. Only its bottom needs
+   to grow when the player reduces the stage height. */
+#stage::before { top: calc(-110px - env(safe-area-inset-top)) }
 main .soundscape { top: calc(-108px - env(safe-area-inset-top)); bottom: auto; height: calc(100dvh + 144px) }
 header:not(.finding) { pointer-events: none }
 header :is(a,button,input,select,label,.segmented,#results) { pointer-events: auto }

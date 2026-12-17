@@ -85,14 +85,14 @@ test('La página carga su CSS, JS y logo por separado', () => {
   const assets = [...html.matchAll(/(?:src|href|data-spotify|data-neon)="(\.\/[^"]+)"/g)]
     .map(m => checkedPath(m[1], output));
   assert.deepEqual(new Set(assets), new Set([
-    'assets/sonexo.css', 'assets/sonexo.js', 'favicon.ico',
+    'assets/sonexo.css', 'assets/sonexo.js', 'assets/profile-start.js', 'favicon.ico',
     'assets/sonexo-header.svg', 'assets/sonexo-header-green.svg', 'assets/sonexo-header-neon.svg',
     'manifest.webmanifest', 'assets/apple-touch-icon.png',
   ]));
   const dir = new URL('../src/', import.meta.url);
   for (const path of readdirSync(dir, {recursive:true})) {
     if (!/\.(css|js)$/.test(path)) continue;
-    const file = output['assets/sonexo.' + path.split('.').pop()];
+    const file = path.replaceAll('\\','/')==='features/account/profile-start.js' ? output['assets/profile-start.js'] : output['assets/sonexo.' + path.split('.').pop()];
     assert.equal(file.split('/* ' + path.replaceAll('\\','/') + ' */').length, 2, path);
   }
 });

@@ -264,13 +264,14 @@ self.postMessage(textures,textures);`);
     'assets/sonexo-wordmark.svg': source('assets/sonexo-wordmark.svg'),
     ...Object.fromEntries([
       'apple-touch-icon.png', 'sonexo-192.png', 'sonexo-512.png', 'sonexo-maskable.png',
-      'nebula-soft.webp', 'nebula-mist.webp',
+      'nebula-soft.webp', 'nebula-mist.webp', 'orbit-sun.png',
     ].map(name => {
       const path = 'assets/' + name;
       return [path, readFileSync(new URL('./src/' + path, import.meta.url))];
     })),
     'assets/sonexo.css': compact(bundle(styles),'css'),
     'assets/sonexo.js': js,
+    'assets/profile-start.js': compact(bundle(['features/account/profile-start.js'])),
     'assets/solar-worker.js': solarWorker,
     'assets/mediabunny.js': media,
   };
