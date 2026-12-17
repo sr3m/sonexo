@@ -22,7 +22,7 @@ function saveSearches(songs){
  save('recentSearches',recentSearches.map(pack));
 }
 function showSearchStart(){
- const hint=tr('Pega un enlace de playlist de YouTube','Paste a YouTube playlist link');
+ const hint=tr('Pega un enlace de Sonexo o una playlist de YouTube','Paste a Sonexo link or a YouTube playlist');
  const songs=searchedSongs();
  if(!songs.length){
   display(chartSearchSongs(),tr('Top 50 global de Spotify','Spotify Global Top 50')+' · '+chartDate(homeChart.date),hint,'','chart');
@@ -244,6 +244,15 @@ function showPlaylistImport(){
 function search(force=''){
  const current=++job;clearTimeout(later);enterAfterSearch=false;index=-1;
  const term=query.value.trim().slice(0,140),q=clean(term);pending=false;
+ const link=/^https?:/i.test(term)&&typeof galaxies!=='undefined'&&galaxies.linkCode?.(query.value.trim());
+ if(link){
+  display([],tr('Enlace de Sonexo','Sonexo link'),'',tr('Abrir aquí','Open here'),'shared');
+  $('otherSource').onclick=()=>{
+   if(current!==job)return;
+   closeSearch(true);query.blur();galaxies.fromShortLink(link);
+  };
+  return;
+ }
  if(/^(?:https:\/\/open\.spotify\.com\/(?:intl-[a-z]{2}\/)?(?:embed\/)?track\/|spotify:track:)/i.test(term)){
   const id=spotifyEmbed.linkId(query.value);
   if(!id)return display([],tr('Enlace de canción de Spotify no válido.','Invalid Spotify track link.'),'','','spotify');
@@ -332,7 +341,7 @@ query.onkeydown=ev=>{
  if(ev.key==='Enter'){
   ev.preventDefault();
   if(results.hidden){search();return}
-  if(youtubePlaylistLink(query.value)||typeof spotifyEmbed!=='undefined'&&spotifyEmbed.linkId(query.value)){$('otherSource')?.click();return}
+  if(typeof galaxies!=='undefined'&&galaxies.linkCode?.(query.value.trim())||youtubePlaylistLink(query.value)||typeof spotifyEmbed!=='undefined'&&spotifyEmbed.linkId(query.value)){$('otherSource')?.click();return}
   if(index>=0){choose(options[index]);return}
   const first=options[0],term=query.value.trim().slice(0,140);
   if(first?.featured){choose(first);return}

@@ -96,3 +96,19 @@ test('Interpolar los ángulos por el arco corto y cancelar al desvincular',()=>{
  tv.tvMap.reset();
  assert.equal(frame,null);
 });
+
+test('Camera deltas reuse a validated TV scene and never accept a replacement map',()=>{
+ const src=setup(),tv=setup();
+ src.select(src.item(src.SEED[0],src.SEED[0].tracks[0]));
+ const {map,...camera}=src.tvMap.snapshot();
+ assert.equal(tv.tvMap.move(camera),false);
+ assert.ok(tv.tvMap.apply({map,...camera}));
+ assert.equal(tv.tvMap.move({...camera,map:{}}),false);
+ assert.equal(tv.tvMap.move({...camera,camera:[NaN,0,0,0]}),false);
+ camera.camera[0]=.7;
+ assert.ok(tv.tvMap.move(camera));
+ assert.equal(tv.stats().renderId,1);
+ assert.equal(tv.stats().frames,2);
+ tv.tvMap.reset();
+ assert.equal(tv.tvMap.move(camera),false);
+});

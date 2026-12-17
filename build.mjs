@@ -108,9 +108,7 @@ const scripts = [
   'features/library/galaxy-layout.js',
   'features/share/orbit-data.js',
   'features/share/orbit-share.js',
-  'features/share/solar-lens.js',
-  'features/share/flight-sky.js',
-  'features/share/orbit-flight.js',
+  'features/share/flight-loader.js',
   'features/library/galaxies.js',
   'features/library/galaxy-cards.js',
   'features/account/profile.js',
@@ -222,9 +220,15 @@ export function compile({minify=false, commit=process.env.VERCEL_GIT_COMMIT_SHA}
 const textures=drawSolarLayers((w,h)=>new OffscreenCanvas(w,h)).map(layer=>layer.transferToImageBitmap());
 self.postMessage(textures,textures);`);
   new Script(solarWorker, {filename:'solar-worker.js'});
+  const flight = compact([
+    'export default function run(arrive,returning,{$,motion,tr,ic,myOrbit,idleOrbit,solarCanvas,solarLayers}){',
+    bundle(['features/share/solar-lens.js','features/share/flight-sky.js','features/share/orbit-flight.js']),
+    'return orbitFlight(arrive,returning);}'
+  ].join('\n'));
   const config = serviceConfig();
   const js = compact([
     "(async () => {\n'use strict';",
+    `const loadFlight=()=>import("/assets/orbit-flight.js?v=${fingerprint(flight)}");`,
     `const loadStoryMedia=()=>import("/assets/mediabunny.js?v=${fingerprint(media)}");`,
     `const solarWorkerUrl="/assets/solar-worker.js?v=${fingerprint(solarWorker)}";`,
     bundle(['core/orbit.js']).replace('export function applyOrbit','function applyOrbit'),
@@ -274,6 +278,7 @@ self.postMessage(textures,textures);`);
     'assets/sonexo.js': js,
     'assets/profile-start.js': compact(bundle(['features/account/profile-start.js'])),
     'assets/solar-worker.js': solarWorker,
+    'assets/orbit-flight.js': flight,
     'assets/mediabunny.js': media,
   };
   // Respaldo para los accesos que buscan el icono de Apple en la raíz.

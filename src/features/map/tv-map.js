@@ -116,10 +116,18 @@ const tvMap=(()=>{
  }
  function apply(data){
   if(!data||!validCamera(data.camera)||!validMap(data.map))return false;
-  const {theme,covers,camera}=data;
-  if(!['neon','classic'].includes(theme)||!['round','original'].includes(covers))return false;
   const key=JSON.stringify(data.map);
   if(key.length>24000)return false;
+  return update(data,key);
+ }
+ // Only camera packets without a map can reuse a previously verified scene.
+ function move(data){
+  if(!lastScene||displayed!==graph||!data||Object.hasOwn(data,'map')||!validCamera(data.camera))return false;
+  return update(data,lastScene);
+ }
+ function update(data,key){
+  const {theme,covers,camera}=data;
+  if(!['neon','classic'].includes(theme)||!['round','original'].includes(covers))return false;
   const look=document.documentElement.dataset;
   if(look.theme!==theme)look.theme=theme;
   if(look.covers!==covers)look.covers=covers;
@@ -164,7 +172,7 @@ const tvMap=(()=>{
    if(displayed!==graph||document.hidden)return;
    const f=Math.max(0,(now-start)/115);
    if(f>=1){paint(to);return}
-   if(now-last>=30){
+   if(now-last>=(motion.limited?46:30)){
     last=now;
     paint(from.map((v,i)=>v+f*delta[i]));
    }
@@ -178,5 +186,5 @@ const tvMap=(()=>{
   releaseCovers();
   source=scene=lastScene=lastCamera=displayed=null;
  }
- return {snapshot,apply,reset};
+ return {snapshot,apply,move,reset};
 })();

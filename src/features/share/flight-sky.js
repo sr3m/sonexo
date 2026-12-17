@@ -55,12 +55,12 @@ function flightSky(ctx,w,h,compact){
   light.addColorStop(.48,color+'2a');light.addColorStop(1,color+'00');
   ctx.fillStyle=light;ctx.fillRect(x-r,y-r,r*2,r*2);ctx.restore();
  }
- function galaxy(x,y,r,tilt,spin,aspect,mirror,dive=0){
+ function galaxy(x,y,r,tilt,spin,aspect,dive=0){
   texture??=flightDisk(random,compact);
   ctx.save();ctx.translate(x,y);ctx.rotate(tilt);ctx.globalCompositeOperation='lighter';
   ctx.scale(1,aspect);
-  glow(0,0,r*.97,mirror?'#405cc2':'#92446c',.44);
-  ctx.save();ctx.scale(mirror?-1:1,1);ctx.rotate(spin);
+  glow(0,0,r*.97,'#92446c',.44);
+  ctx.save();ctx.rotate(spin);
   ctx.globalAlpha*=.82;ctx.drawImage(texture.layer,-r,-r,2*r,2*r);
   // Resolve the disk into individual stars at different distances. Nearby
   // grains overtake the camera while the core stays fixed on the new Sun.
@@ -90,9 +90,11 @@ function flightSky(ctx,w,h,compact){
   const outbound=phase!==undefined;
   const front=outbound&&phase<1?waveRadius(phase)*.89:0;
   const strength=ctx.globalAlpha;
+  const far=Math.hypot(Math.max(cx,w-cx),Math.max(cy,h-cy))/(1-warp*(outbound?.68:.42))+3;
   ctx.save();ctx.translate(cx,cy);
   for(const star of stars){
    const z=(star.depth+travel+1)%1,r=z*z*reach;
+   if(r>far)continue;
    const arc=twist/(1+8*(r/size)**2),a=star.angle+arc;
    const lens=warp*size*.085*Math.exp(-r/size*3);
    const dx=Math.cos(a),dy=Math.sin(a);
@@ -139,36 +141,46 @@ function flightSky(ctx,w,h,compact){
   drawSun??=solarLens(compact);
   drawSun(ctx,...args);
  }
- // Continuous light paths bridge the near and far sides of the horizon.
- // Their blue and amber edges separate most strongly at the throat.
+ // Follow continuous logarithmic arcs through the exit. The tangent at
+ // each end matches the next section, so the rays never fold across the core.
+ const trails=stars.slice(0,compact?156:276);
+ const groups=Array.from({length:8},()=>[]);
  function passage(x,y,u){
   const power=Math.sin(Math.PI*u)**2;
   if(power<.001)return;
-  ctx.save();ctx.translate(x,y);ctx.rotate(-.32+u*.64);
-  ctx.globalCompositeOperation='lighter';
-  glow(0,0,size*1.04,'#273eb1',.66*power);
-  glow(0,0,size*.35,'#81d8ff',.83*power);
-  const n=compact?155:310;
-  for(let i=0;i<n;i++){
-   const star=stars[i],z=(star.depth+u*.96)%1;
-   const a=star.angle+2.9*(1-z)**2+u*2.2;
-   const r=size*(.025+.055*power)+z*z*reach*.68;
-   const length=.12+.58*(1-z),intensity=power*star.weight*Math.sin(Math.PI*z);
-   const stretch=1+.12*Math.cos(2*a+u*4);
-   ctx.save();ctx.rotate(a);
-   ctx.scale(stretch,1/stretch);
-   ctx.globalAlpha=Math.min(1,intensity*.76);
-   ctx.lineCap='round';
-   ctx.lineWidth=(.26+star.weight*.77)*(1+z);
-   ctx.strokeStyle=star.blue?'#8acbff':'#ffc188';
-   ctx.beginPath();ctx.moveTo(r,0);
-   const sweep=length*(1.85-z),end=r*(1+length);
-   ctx.quadraticCurveTo(r*(1+length*.32),-r*sweep*.64,end*Math.cos(sweep),-end*Math.sin(sweep));
-   ctx.stroke();
-   if(!compact&&star.weight>.8){
-    ctx.lineWidth*=5;ctx.globalAlpha*=.105;ctx.stroke();
+  const warm=Math.min(1,Math.max(0,(u-.3)/.48));
+  ctx.save();ctx.translate(x,y);ctx.globalCompositeOperation='lighter';
+  glow(0,0,size*.98,'#294cad',power*(.58-.33*warm));
+  glow(0,0,size*.42,'#78beff',power*(.66-.46*warm));
+  glow(0,0,size*.29,'#ffab68',warm*power*.66);
+  for(const group of groups)group.length=0;
+  for(const star of trails){
+   const z=(star.depth+u*.77)%1;
+   const strength=star.weight*Math.sin(z*Math.PI);
+   if(strength<.06)continue;
+   star.z=z;
+   groups[(star.blue?0:4)+Math.min(3,Math.floor(strength*3.2))].push(star);
+  }
+  ctx.lineCap='round';
+  for(let i=0;i<groups.length;i++){
+   const light=i%4;
+   ctx.beginPath();
+   for(const star of groups[i]){
+    const z=star.z,r=size*.038+reach*.73*z*z;
+    const a=star.angle+u*.87-1.04*Math.log(r/size);
+    const sweep=(.21+.26*power)*(1.15-.64*z);
+    const end=r*(1+sweep),b=a-1.04*Math.log(1+sweep);
+    const x0=r*Math.cos(a),y0=r*Math.sin(a),x1=end*Math.cos(b),y1=end*Math.sin(b);
+    const d=sweep/3,e=d/(1+sweep);
+    ctx.moveTo(x0,y0);
+    ctx.bezierCurveTo(x0+d*(x0+1.04*y0),y0+d*(y0-1.04*x0),
+     x1-e*(x1+1.04*y1),y1-e*(y1-1.04*x1),x1,y1);
    }
-   ctx.restore();
+   ctx.strokeStyle=i<4?'#91c8ff':'#ffba85';
+   ctx.lineWidth=.62+light*.31;
+   ctx.globalAlpha=power*(.14+.16*light);
+   ctx.stroke();
+   ctx.lineWidth*=4.5;ctx.globalAlpha*=.14;ctx.stroke();
   }
   ctx.restore();
  }

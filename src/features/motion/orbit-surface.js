@@ -100,7 +100,7 @@ function orbitSurface(stars,cloud,mist){
   const sx=w*(.5+.05*x),sy=h*(.5+.04*y);
   const rotation=(10*x+3*y)*Math.PI/180,alpha=.82+.1*Math.sin(t*.12);
   const ready=cloud.naturalWidth;
-  if(width*height<=820000&&typeof OffscreenCanvas==='function'){
+  if(width*height<=1650000&&typeof OffscreenCanvas==='function'){
    if(backdrop==null){
     try{
      backdrop=new OffscreenCanvas(width,height);

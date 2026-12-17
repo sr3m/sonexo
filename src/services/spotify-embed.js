@@ -2,12 +2,17 @@
 // Una coincidencia ambigua nunca debe abrir una canción de otro artista.
 const spotifyEmbed=(()=>{
  const key=(artist,title)=>clean(artist)+'|'+clean(title);
- const ids=new Map();
+ let ids;
  const valid=id=>typeof id==='string'&&/^[a-zA-Z0-9]{22}$/.test(id);
- for(const [artist,title,id] of spotifyTracks){
-  if(!valid(id))continue;
-  const song=key(artist,title);
-  ids.set(song,ids.has(song)&&ids.get(song)!==id?'':id);
+ function recordings(){
+  if(ids)return ids;
+  ids=new Map();
+  for(const [artist,title,id] of spotifyTracks){
+   if(!valid(id))continue;
+   const song=key(artist,title);
+   ids.set(song,ids.has(song)&&ids.get(song)!==id?'':id);
+  }
+  return ids;
  }
  function linkId(value){
   const raw=String(value||'').trim();
@@ -25,7 +30,7 @@ const spotifyEmbed=(()=>{
   if(valid(v.spotifyTrack))return v.spotifyTrack;
   if(typeof topSong!=='undefined'&&topSong?.id===v.id&&valid(topChart?.spotifyTrack))return topChart.spotifyTrack;
   const song=key(v.artist,v.title);
-  return ids.get(song)??reported.get(song)??'';
+  return recordings().get(song)??reported.get(song)??'';
  }
  // Los informes ya cargados por la búsqueda sirven también al reproductor.
  const reported=new Map();
@@ -34,7 +39,7 @@ const spotifyEmbed=(()=>{
   for(const {artist,title,spotifyTrack:id} of rows){
    if(!valid(id)||typeof artist!=='string'||typeof title!=='string')continue;
    const song=key(artist,title);
-   if(!ids.has(song))reported.set(song,reported.has(song)&&reported.get(song)!==id?'':id);
+   if(!ids?.has(song))reported.set(song,reported.has(song)&&reported.get(song)!==id?'':id);
   }
  }
  async function lookup(v){

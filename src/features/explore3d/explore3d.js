@@ -559,7 +559,9 @@ const explorer3d=(()=>{
      projected.set(i,q);
      const xy=number(q.x-p.x)+'px,'+number(q.y-p.y)+'px';
      const move=automatic?'translate3d('+xy+',0)':'translate('+xy+')';
-     el.style.transform='translate(-50%,-50%) '+move+' scale('+q.size.toFixed(4)+')';
+     const transform='translate(-50%,-50%) '+move+' scale('+q.size.toFixed(4)+')';
+     if(!automatic||paint.transform!==transform)el.style.transform=transform;
+     paint.transform=automatic?transform:null;
     }
     // Durante el arrastre no hace falta reordenar todos los hermanos
     // por diferencias de profundidad imperceptibles. Al soltar, restaurar

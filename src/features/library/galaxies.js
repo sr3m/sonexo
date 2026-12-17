@@ -74,9 +74,19 @@ const galaxies=(()=>{
   if(typeof id!=='string'||!/^g[A-Za-z0-9_-]{12}$/.test(id))throw Error();
   return location.origin+'/'+id;
  }
- async function fromShortLink(){
-  const code=location.pathname?.match(/^\/(g[A-Za-z0-9_-]{12})$/)?.[1];
-  if(!code)return false;
+ function linkCode(href){
+  if(!href||typeof href!=='string'||href.length>2048)return;
+  try{
+   const url=new URL(href);
+   if(url.username||url.password||!['https://sonexo.app','https://www.sonexo.app',location.origin].includes(url.origin))return;
+   return url.pathname.match(/^\/(g[A-Za-z0-9_-]{12})\/?$/)?.[1];
+  }catch{}
+ }
+ let visitRequest=0;
+ async function fromShortLink(incoming){
+  const code=incoming||location.pathname?.match(/^\/(g[A-Za-z0-9_-]{12})$/)?.[1];
+  if(!code||!/^g[A-Za-z0-9_-]{12}$/.test(code)||document.getElementById('orbitFlight'))return false;
+  const ticket=++visitRequest;
   const initial=renderId,request=sampleRequest;
   try{
    const embedded=document.getElementById('sharedGalaxy');
@@ -87,14 +97,23 @@ const galaxies=(()=>{
     if(!response.ok)throw Error();
     ({data}=await response.json());
    }
-   if(renderId!==initial||request!==sampleRequest||!overlay.hidden||!results.hidden||query.value)return false;
+   const current=()=>ticket===visitRequest&&renderId===initial&&request===sampleRequest&&
+    overlay.hidden&&results.hidden&&!query.value&&!document.getElementById('orbitFlight');
+   if(!current())return false;
    if(data?.orbit){
-    if(!myOrbit.active&&validSharedOrbit(data,validTrack)){
+    if((incoming||!myOrbit.active)&&validSharedOrbit(data,validTrack)){
+     await prepareFlight();
+     if(!current())return false;
+     if(incoming)history.replaceState(null,'','/'+code);
      orbitShare.visit(data,code);
      return true;
     }
-   }else if(open(data,true))return true;
+   }else if(open(data,true)){
+    if(incoming)history.replaceState(null,'','/'+code);
+    return true;
+   }
   }catch{}
+  if(ticket!==visitRequest)return false;
   notify(tr('No se pudo abrir la galaxia compartida.','Could not open the shared galaxy.'),5000);
   return false;
  }
@@ -239,5 +258,5 @@ const galaxies=(()=>{
   };
   $('myGalaxies').onclick=()=>libraryPanel();
  }
- return {publish,copyUrl,panelView,draft,saveChoice,visibleRoot,fromUrl,open,valid,encodeTrack,decodeTrack,validTrack,snapshot,link,fromShortLink};
+ return {publish,copyUrl,panelView,draft,saveChoice,visibleRoot,fromUrl,open,valid,encodeTrack,decodeTrack,validTrack,snapshot,link,linkCode,fromShortLink};
 })();

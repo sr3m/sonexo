@@ -19,7 +19,7 @@ function fixture({enabled=true,hidden=false,launch=false}={}){
  const nodes={orbitSun:point,orbitWorld:{classList,style},orbitPlanets:{querySelectorAll:()=>[point]},orbitClose:button};
  const env={document,window:hooks,$:key=>nodes[key],Path2D:class{},myOrbit:{active:!launch,openHome(){this.active=true;calls.push('origin')}},tr:es=>es,ic:()=>'',
   innerWidth:390,innerHeight:844,devicePixelRatio:2,motion:{enabled},
-  flightSky:()=>({glow(){},impulse(x,y,power,phase){bursts.push({x,y,power,phase})},field(){},galaxy(x,y,r,tilt,spin,aspect,mirror){if(!mirror)disks.push({x,y,r,spin})},passage(x,y,u){crossings.push({x,y,u})},lens(){},blackHole(){calls.push('hole')}}),
+  flightSky:()=>({glow(){},impulse(x,y,power,phase){bursts.push({x,y,power,phase})},field(){},galaxy(x,y,r,tilt,spin){disks.push({x,y,r,spin})},passage(x,y,u){crossings.push({x,y,u})},lens(){},blackHole(){calls.push('hole')}}),
   requestAnimationFrame:f=>{frame=f},cancelAnimationFrame:()=>{frame=null}};
  const run=Function(...Object.keys(env),source+';return orbitFlight')(...Object.values(env));
  run(()=>calls.push(launch?'destination':'home'),!launch);
@@ -124,18 +124,18 @@ test('A browser blocking canvas reads can still reveal the destination Sun',()=>
 
 test('The star field crosses the library swap without resetting its center or phase',()=>{
  const trip=fixture();
- for(const t of [0,2459,2460,2461])trip.step(t);
+ for(const t of [0,2440,2460,2480])trip.step(t);
  const [a,b,c]=trip.crossings;
- assert.ok(a.u<b.u&&b.u<c.u&&c.u-a.u<.002);
- assert.ok(Math.hypot(c.x-a.x,c.y-a.y)<.01);
+ assert.ok(a.u<b.u&&b.u<c.u&&c.u-a.u<.026);
+ assert.ok(Math.hypot(c.x-a.x,c.y-a.y)<1.5);
  assert.equal(trip.calls.filter(v=>v==='home').length,1);
 });
 
 test('Boost travels along the line of sight with three independent plumes and a stable galaxy',()=>{
  const trip=fixture({launch:true});
  trip.step(0);
- trip.step(1830);
- trip.step(1960);
+ trip.step(1340);
+ trip.step(1440);
  assert.equal(trip.bursts.length,2);
  assert.ok(trip.bursts[1].phase>trip.bursts[0].phase);
  for(const [i,{x,y,power}] of trip.bursts.entries()){
@@ -146,8 +146,36 @@ test('Boost travels along the line of sight with three independent plumes and a 
  }
  assert.equal(trip.jets.length,18);
  for(const i of [0,3,6])assert.notEqual(trip.jets[i],trip.jets[9+i]);
- trip.step(2700);
- trip.step(3200);
+ trip.step(1950);
+ trip.step(2380);
  assert.equal(new Set(trip.disks.map(d=>d.spin)).size,1);
  assert.ok(trip.disks.at(-1).r>trip.disks[0].r*2);
+});
+
+test('The departure clears the center to the lower left before ignition',()=>{
+ const trip=fixture({launch:true});
+ trip.step(0);trip.step(460);
+ const [x,y]=trip.style.translate.split(' ').map(parseFloat);
+ assert.ok(x<0&&y>0);
+ assert.equal(trip.jets.length,0);
+ trip.step(790);
+ assert.equal(trip.style.opacity,'0');
+ assert.equal(trip.jets.length,9);
+ trip.step(795);
+ assert.equal(trip.jets.length,9);
+ trip.step(810);
+ assert.equal(trip.jets.length,18);
+});
+
+test('A failed flight download still opens the visit. Reduced motion never loads the renderer',async()=>{
+ const source=readFileSync(new URL('../src/features/share/flight-loader.js',import.meta.url),'utf8');
+ let downloads=0,arrivals=0;
+ const motion={enabled:false};
+ const loader=Function('motion','document','loadFlight',source+';return {prepareFlight,orbitFlight}')(
+  motion,{hidden:false},async()=>{downloads++;throw Error('offline')});
+ await loader.prepareFlight();loader.orbitFlight(()=>arrivals++);
+ assert.equal(downloads,0);
+ motion.enabled=true;
+ await loader.prepareFlight();loader.orbitFlight(()=>arrivals++);
+ assert.equal(downloads,1);assert.equal(arrivals,2);
 });

@@ -4,6 +4,24 @@ if(location.pathname==='/tv'){
  tvSession.receive();
  return;
 }
+// Preserve the running player when the OS hands a link to this window.
+// A cold launch is already handled by the embedded short-link snapshot.
+function receiveSonexoLink(href){
+ const code=galaxies.linkCode?.(href);
+ if(!code)return false;
+ if(location.pathname!=='/'+code&&!$('orbitFlight')){
+  if(!overlay.hidden)dismiss();
+  closeSearch(true);query.blur();
+  galaxies.fromShortLink(code);
+ }
+ return true;
+}
+window.launchQueue?.setConsumer(({targetURL})=>receiveSonexoLink(targetURL));
+document.addEventListener('click',event=>{
+ if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+ const anchor=event.target.closest?.('a[href]:not([download])');
+ if(anchor&&receiveSonexoLink(anchor.href))event.preventDefault();
+});
 // Eventos globales y arranque de Sonexo.
 $('history').onclick=()=>collection('history');
 $('help').onclick=help;$('tune').onclick=settings;

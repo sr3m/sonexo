@@ -134,7 +134,7 @@ function orbitFlight(arrive,returning=true){
  const canvas=scene.firstChild,ctx=canvas.getContext('2d');
  if(!ctx||!scene.showModal)return arrive();
  const w=innerWidth,h=innerHeight,size=Math.min(w,h);
- const scale=Math.min(devicePixelRatio,1.7,Math.sqrt((motion.limited?800000:1600000)/(w*h)));
+ const scale=Math.min(devicePixelRatio,1.7,4096/Math.max(w,h),Math.sqrt((motion.limited?720000:motion.lightweight?960000:1600000)/(w*h)));
  canvas.width=w*scale;canvas.height=h*scale;ctx.scale(scale,scale);
  const {field,galaxy,glow,blackHole,lens,passage,impulse}=flightSky(ctx,w,h,motion.lightweight);
  const span=(t,a,b)=>Math.max(0,Math.min(1,(t-a)/(b-a)));
@@ -153,6 +153,8 @@ function orbitFlight(arrive,returning=true){
  if(!returning&&!myOrbit.active)myOrbit.openHome();
  const departure=$('orbitWorld'),origin=center($('orbitSun'));
  const outgoing=returning?covers():[];
+ const interval=1000/(motion.limited?30:60);
+ let nextFrame=0;
  let frame,start,done=false,landed=false,target,points,readyAt;
  function transfer(){
   if(landed)return;
@@ -172,45 +174,41 @@ function orbitFlight(arrive,returning=true){
   world?.classList.remove('landing','falling');
   world?.style.removeProperty('--flight-focus');
   document.body.classList.remove('inFlight','flightArrived');
-  scene.close();scene.remove();
+  scene.close();scene.remove();canvas.width=canvas.height=0;
+  if(typeof idleOrbit!=='undefined')idleOrbit.sync();
   $('orbitClose')?.focus({preventScroll:true});
  }
  function outbound(t){
-  const zoom=ease(t,.025,.275),fade=ease(t,.09,.245);
-  const launch=ease(t,.035,.22),track=ease(t,.14,.375);
+  // Clear the center before ignition. Keep the ship on the optical axis.
+  const away=ease(t,0,.225),fade=ease(t,.03,.205);
   const kick=ease(t,.205,.325),boost=kick*(1-ease(t,.445,.635));
-  const sx=mix(origin.x,w*.26,zoom)-w*.65*kick;
-  const sy=mix(origin.y,h*.705,zoom)+h*.54*kick;
   if(!landed){
-   departure.style.translate=(sx-origin.x)+'px '+(sy-origin.y)+'px';
-   departure.style.scale=String(1-.94*zoom);
-   departure.style.opacity=String(1-fade);
+   if(departure.style.opacity!=='0'){
+    departure.style.translate=(-w*.56*away)+'px '+(h*.49*away)+'px';
+    departure.style.scale=String(1-.57*away);
+    departure.style.opacity=String(1-fade);
+   }
    if(t>=.31)transfer();
   }
-  // Lock the vanishing point before accelerating. The target then approaches
-  // along the camera axis instead of sliding sideways under a rotating disk.
   const focus=ease(t,.47,.695),dive=ease(t,.49,.795);
-  const x=mix(w*.5+size*.17*(1-track),target?.x??w*.5,focus);
-  const y=mix(h*(.24+.09*track),target?.y??h*.33,focus);
+  const x=mix(w*.5,target?.x??w*.5,focus);
+  const y=mix(h*.285,target?.y??h*.285,focus);
   ctx.globalAlpha=fade;
   ctx.fillStyle='#050612';ctx.fillRect(0,0,w,h);
   const wave=span(t,.225,.415);
   if(fade>0)field(x,y,t*.18+1.65*ease(t,.235,.625)+dive*.36,boost,.055*boost,wave);
-  ctx.globalAlpha=ease(t,.07,.18)*(1-kick);
-  if(ctx.globalAlpha>0)galaxy(sx,sy,size*(1.05-.47*zoom),-.54,.23+t*.74,.54,true);
-  const radius=size*(.205+.10*track+.22*ease(t,.31,.52))/(1-.82*dive);
-  ctx.globalAlpha=ease(t,.105,.245)*(1-ease(t,.595,.755));
-  if(ctx.globalAlpha>0)galaxy(x,y,radius,-.38,-.52,.46+.11*focus,false,dive);
+  const radius=size*(.215+.09*ease(t,.14,.375)+.22*ease(t,.31,.52))/(1-.82*dive);
+  ctx.globalAlpha=ease(t,.115,.245)*(1-ease(t,.595,.755));
+  if(ctx.globalAlpha>0)galaxy(x,y,radius,-.38,-.52,.46+.11*focus,dive);
   ctx.globalAlpha=1;
   if(boost>.001)impulse(x,y,boost,wave);
-  if(t>.025&&t<.695){
-   const approach=ease(t,.47,.695);
-   const rx=mix(origin.x+origin.r*.32,w*.5-size*.055,launch)+size*.055*track;
-   const ry=mix(origin.y-origin.r*.62,h*.52,launch)+h*.076*track;
-   const heading=Math.atan2(x-rx,ry-y);
-   const k=Math.min(2.96,size/198,h/310)*ease(t,.025,.12)*(.39+.62*track)*(1-approach);
-   chaseRocket(ctx,glow,mix(rx,x,approach),mix(ry,y,approach),heading,k,
-    1.03-.46*track-.16*approach,boost,t);
+  if(t>.152&&t<.695){
+   const approach=ease(t,.47,.695),ignition=ease(t,.152,.256);
+   const k=Math.min(2.96,size/198,h/310)*(.55+.46*ignition)*(1-approach);
+   const ry=h*(.562-.056*ignition);
+   ctx.globalAlpha=ignition;
+   chaseRocket(ctx,glow,x,mix(ry,y,approach),0,k,.65-.08*ignition-.16*approach,boost,t);
+   ctx.globalAlpha=1;
   }
  }
  function inward(t){
@@ -243,18 +241,14 @@ function orbitFlight(arrive,returning=true){
  function crossing(t){
   const u=span(t,.425,.825),exit=ease(t,.60,.795);
   const x=mix(w/2,target?.x??w/2,exit),y=mix(h/2,target?.y??h/2,exit);
-  const warp=Math.sin(Math.PI*u)**2;
-  ctx.globalAlpha=ease(t,.44,.55)*(1-exit)*.76;
-  field(x,y,u*1.24,warp,3.6*warp);
-  ctx.globalAlpha=1;
   passage(x,y,u);
   if(!target)return;
   // As the lens relaxes the inverted arc folds into the destination Sun.
-  const light=ease(t,.60,.68);
+  const light=ease(t,.60,.717);
   glow(x,y,size*.61,'#ff9e55',light*.70);
   ctx.globalAlpha=light;
-  lens(x,y,target.r*(.36+.64*exit),target.r*.31*(1-exit),-target.r*.2*(1-exit),
-   size*.18*(1-exit)**1.5,1.4*(1-exit));
+  lens(x,y,target.r*(.51+.49*exit),target.r*.31*(1-exit),-target.r*.2*(1-exit),
+   size*.078*(1-exit)**1.8,.62*(1-exit));
   ctx.globalAlpha=1;
  }
  function landing(t,now){
@@ -270,6 +264,7 @@ function orbitFlight(arrive,returning=true){
   ctx.save();ctx.globalCompositeOperation='lighter';
   for(const [i,p] of points.entries()){
    const appear=ease(t,.70+(i%6)*.009,.845);
+   if(!appear)continue;
    const bend=returning ? .93*(1-appear) : 0;
    const dx=p.x-x,dy=p.y-y;
    const px=x+appear*(dx*Math.cos(bend)-dy*Math.sin(bend));
@@ -283,8 +278,12 @@ function orbitFlight(arrive,returning=true){
  }
  function draw(now){
   if(!myOrbit.active||!motion.enabled)return finish();
+  if(nextFrame&&now<nextFrame-1){
+   frame=requestAnimationFrame(draw);return;
+  }
+  nextFrame=(!nextFrame||now-nextFrame>interval?now:nextFrame)+interval;
   start??=now;
-  const duration=returning?4100:4850;
+  const duration=returning?4100:3540;
   const t=Math.min(1,(now-start)/duration);
   if(t>=.85&&readyAt===undefined&&points){
    const waiting=points.some(p=>p.el.querySelector('img:not(.ready)'));
@@ -315,6 +314,7 @@ function orbitFlight(arrive,returning=true){
  document.addEventListener('visibilitychange',finish);
  window.addEventListener('resize',finish);
  document.body.classList.add('inFlight');
+ if(typeof idleOrbit!=='undefined')idleOrbit.sync();
  document.body.append(scene);scene.showModal();
  if(returning)$('orbitWorld').classList.add('falling');
  else departure.classList.add('launching');

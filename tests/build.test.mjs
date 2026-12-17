@@ -92,7 +92,9 @@ test('La página carga su CSS, JS y logo por separado', () => {
   const dir = new URL('../src/', import.meta.url);
   for (const path of readdirSync(dir, {recursive:true})) {
     if (!/\.(css|js)$/.test(path)) continue;
-    const file = path.replaceAll('\\','/')==='features/account/profile-start.js' ? output['assets/profile-start.js'] : output['assets/sonexo.' + path.split('.').pop()];
+    const name=path.replaceAll('\\','/');
+    const file = ['features/share/solar-lens.js','features/share/flight-sky.js','features/share/orbit-flight.js'].includes(name)
+      ? output['assets/orbit-flight.js'] : name==='features/account/profile-start.js' ? output['assets/profile-start.js'] : output['assets/sonexo.' + path.split('.').pop()];
     assert.equal(file.split('/* ' + path.replaceAll('\\','/') + ' */').length, 2, path);
   }
 });
@@ -300,4 +302,14 @@ test('La web y la TV identifican la compilación sin descargar el diagnóstico a
   }
   const local = compile({commit:'sin revisión'});
   assert.equal(JSON.parse(local['version.json']).commit, null);
+});
+
+test('The optional flight renderer has a versioned module and stays off the home page',()=>{
+ const files=compile();
+ const url=files['assets/sonexo.js'].match(/import\("(\/assets\/orbit-flight\.js\?v=[a-f0-9]+)"\)/)?.[1];
+ assert.ok(url);
+ assert.equal(checkedPath(url,files),'assets/orbit-flight.js');
+ assert.doesNotMatch(files['assets/sonexo.js'],/function chaseRocket/);
+ assert.match(files['assets/orbit-flight.js'],/function chaseRocket/);
+ assert.equal(JSON.parse(files['manifest.webmanifest']).launch_handler.client_mode,'focus-existing');
 });

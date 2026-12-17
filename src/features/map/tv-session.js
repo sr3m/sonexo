@@ -3,7 +3,7 @@
 const tvSession=(()=>{
  const receiver=location.pathname==='/tv';
  const cast=$('playerCast');
- let pair,pending,timer,refresh,screen,video,bar,lock,lastSong,lastState;
+ let pair,pending,timer,refresh,screen,video,bar,lock,lastSong,lastState,lastPlaying,lastLoop,lastFraction;
  const host='sonexo.app/tv';
  const unavailable=()=>tr('Este navegador no permite vincular por código. Usa la duplicación del sistema.',
   'This browser cannot pair by code. Use system screen mirroring.');
@@ -84,13 +84,15 @@ const tvSession=(()=>{
    showPlayer(track.title,track.a);
    setPlayerNote(track.artist);
    lastSong=id;
+   lastPlaying=lastLoop=lastFraction=undefined;
+   $('player').classList.add('withSong');
+   $('player').classList.remove('servicesOnly');
+   $('playerStart').hidden=true;
   }
-  $('player').classList.add('withSong');
-  $('player').classList.remove('servicesOnly');
-  $('playerStart').hidden=true;
-  $('toggleAudio').innerHTML=ic(state.playing?'pause':'play');
-  $('playerLoop').setAttribute('aria-pressed',String(state.loop===true));
-  updateSeek(limit(state.fraction,0,1)*100);
+  const playing=!!state.playing,loop=state.loop===true;
+  if(lastPlaying!==playing){lastPlaying=playing;$('toggleAudio').innerHTML=ic(playing?'pause':'play')}
+  if(lastLoop!==loop){lastLoop=loop;$('playerLoop').setAttribute('aria-pressed',String(loop))}
+  if(lastFraction!==state.fraction){lastFraction=state.fraction;updateSeek(limit(lastFraction,0,1)*100)}
  }
  function sync(connection){
   const {channel}=connection.link;
@@ -102,7 +104,7 @@ const tvSession=(()=>{
   if(state&&!full)delete state.map;
   const data=JSON.stringify(state);
   if(data===lastState&&!full||data.length>50000)return;
-  if(connection.send({state})){
+  if(connection.send(null,'{"state":'+data+'}')){
    lastState=data;
    connection.scene=view?.map;
    if(full)connection.last=performance.now();
@@ -111,9 +113,9 @@ const tvSession=(()=>{
  function connected(link){
   const {channel,peer}=link;
   const connection=pair={link,last:0};
-  function send(payload){
+  function send(payload,encoded){
    if(pair!==connection||channel.readyState!=='open')return false;
-   try{channel.send(JSON.stringify(payload));return true}catch{return false}
+   try{channel.send(encoded??JSON.stringify(payload));return true}catch{return false}
   }
   connection.send=send;
   const tab=connection.tab=link.relay?{active:false,close(){}}:tvTab.create({receiver,peer,video,send:tab=>send({tab}),changed(active,error,hasAudio){
@@ -141,9 +143,9 @@ const tvSession=(()=>{
     if(!receiver||tab.active||!Object.hasOwn(data,'state'))return;
     const state=data.state;
     if(state){
-     if(!state.map)state.map=connection.scene;
-     if(tvMap.apply(state)){
-      connection.scene=state.map;
+     const full=Object.hasOwn(state,'map');
+     if(full?tvMap.apply(state):connection.scene&&tvMap.move(state)){
+      if(full)connection.scene=state.map;
       screen.hidden=true;
       bar.hidden=false;
       showMusic(state.music);

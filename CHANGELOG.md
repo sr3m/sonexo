@@ -6,6 +6,10 @@
 
 - **Important** Link Spotify playback to an eligible Sonexo profile with encrypted renewal and a separate unlink control.
 - **Important** Share My Orbit by link with a skippable rocket flight and let visitors save individual songs and albums.
+- **Minor** Fade the home orbit down and left before the spacecraft appears in the center.
+- **Minor** Ease the exit from the black hole into the home Sun with continuous arcs of light.
+- **Minor** Load flights on demand and reduce repeated work across maps, mobile displays and paired TVs.
+- **Minor** Open shared links in the current Sonexo tab and reuse compatible installed app windows.
 
 ## 1.1.4 · 2026-12-17
 

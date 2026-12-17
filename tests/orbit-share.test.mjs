@@ -133,3 +133,26 @@ test('Moon markers survive link storage and change the JPEG without new artwork 
  assert.equal(requests,2*count);
  assert.ok(!before.jpeg.equals(after.jpeg));
 });
+
+test('Shared URLs stay inside Sonexo and newer visits supersede pending responses',async()=>{
+ const source=readFileSync(new URL('../src/features/library/galaxies.js',import.meta.url),'utf8');
+ const events=[],pending=[];
+ const env={
+  location:{origin:'https://www.sonexo.app',pathname:'/'},
+  document:{getElementById:()=>null},history:{replaceState:(_,__,path)=>events.push(path)},
+  overlay:{hidden:true},results:{hidden:true},query:{value:''},renderId:9,sampleRequest:10,
+  myOrbit:{active:true},validSharedOrbit:()=>true,prepareFlight:async()=>{},
+  orbitShare:{visit:(_,id)=>events.push(id)},
+  fetch:url=>new Promise(resolve=>pending.push(()=>resolve({ok:true,json:async()=>({data:orbit})})))
+ };
+ const g=Function(...Object.keys(env),source+';return galaxies')(...Object.values(env));
+ const a='g123456789012',b='g-123456789_a';
+ assert.equal(g.linkCode('https://sonexo.app/'+a+'?via=share'),a);
+ assert.equal(g.linkCode('https://www.sonexo.app/'+b),b);
+ for(const prefix of ['https://example.org/','https://sonexo.app.evil.example/','https://user@sonexo.app/','https://sonexo.app/api/']){
+  assert.equal(g.linkCode(prefix+a),undefined);
+ }
+ const first=g.fromShortLink(a),second=g.fromShortLink(b);
+ pending[1]();assert.ok(await second);pending[0]();assert.equal(await first,false);
+ assert.deepEqual(events,['/'+b,b]);
+});

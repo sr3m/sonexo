@@ -72,7 +72,7 @@ const idleOrbit=(()=>{
   return streaming?streamPlaying:typeof audio!=='undefined'&&!audio.paused&&!audio.ended;
  }
  function eligible(){
-  return (personal?personal.canMove:graph?.root&&graph.records.length)&&motion.enabled&&!document.hidden&&!motion.backgrounded&&
+  return (personal?personal.canMove:graph?.root&&graph.records.length)&&motion.enabled&&!document.body?.classList?.contains?.('inFlight')&&!document.hidden&&!motion.backgrounded&&
    overlay.hidden&&results.hidden&&!pipGuide?.open&&!quickMap&&
    !stage.classList.contains('drag')&&!stage.classList.contains('gesturing');
  }
