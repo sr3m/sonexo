@@ -139,6 +139,22 @@ function queueUrl(ids){
  return ids.length===1?'https://www.youtube.com/watch?v='+ids[0]:
   'https://www.youtube.com/watch_videos?video_ids='+ids.join(',');
 }
+function galaxyQueueTracks(seed,edges){
+ // Keep the shared snapshot intact even if the live map changes during export.
+ const tracks=[],seen=new Set();
+ function add(v){
+  if(!v?.t)return;
+  const key=recordingKey(v)||v.id;
+  if(seen.has(key))return;
+  seen.add(key);
+  tracks.push(v);
+ }
+ add(seed);
+ for(const edge of [...edges].sort((a,b)=>(b.score||0)-(a.score||0)))add(edge.v);
+ // Only the remaining slots use recommendations. Keep reserves for missing videos.
+ for(const v of makeMix(seed,[],30).tracks)add(v);
+ return tracks;
+}
 async function shareAffinityQueue(seed,edges){
  const button=$('shareYouTubeQueue'),status=$('shareQueueStatus');
  if(!button||button.disabled)return;
@@ -148,7 +164,7 @@ async function shareAffinityQueue(seed,edges){
  status.textContent=tr('Preparando la cola…','Preparing queue…');
  try{
   // Buscar suplentes solo si faltan videos. Respetar el orden del mapa.
-  const {tracks}=makeMix(seed,edges,30);
+  const tracks=galaxyQueueTracks(seed,edges);
   const ids=new Set();
   for(let i=0;i<tracks.length&&ids.size<20&&active();){
    const batch=tracks.slice(i,i+20-ids.size);
@@ -157,6 +173,11 @@ async function shareAffinityQueue(seed,edges){
    };
    const result=await youtubeExport.queue(batch,progress,active);
    if(!active())return;
+   if(i===0&&seed.t&&result.skipped.includes(seed)){
+    status.textContent=tr('No encontramos el video de «','No video found for “')+seed.title+
+     tr('». Elige otro video y vuelve a intentarlo.','”. Choose another video and try again.');
+    return;
+   }
    for(const id of result.ids)ids.add(id);
    i+=batch.length;
   }

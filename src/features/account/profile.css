@@ -8,7 +8,7 @@
 .libraryPanel p, .libraryPanel small, .profileEntry small {
   font-size: 14px; color: var(--muted); line-height: 1.45; margin: 0;
 }
-.libraryPanel :is(button,input,select,summary), .profileEntry { min-height: 44px }
+.libraryPanel :is(button,a.chip,input,select,summary), .profileEntry { min-height: 44px }
 .libraryPanel :is(.chip,.primary) { justify-content: center; width: 100%; height: auto; white-space: normal }
 .libraryPanel :is(input,select) {
   width: 100%; border: 1px solid var(--line); background: #101116;

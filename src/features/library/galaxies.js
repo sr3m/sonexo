@@ -185,7 +185,7 @@ const galaxies=(()=>{
    '<p>'+tr('El enlace incluye la canción y sus conexiones. Cualquiera con el enlace puede abrir este mapa.',
     'The link includes this song and its connections. Anyone with the link can open this map.')+'</p>'+
    share+'<button class="chip" id="copyGalaxy">'+ic('copy')+tr('Copiar enlace','Copy link')+'</button>'+
-   '<button class="chip" id="shareYouTubeQueue">'+ic('youtube')+'YouTube Queue · '+tr('20 canciones afines','20 similar songs')+'</button>'+
+   '<button class="chip" id="shareYouTubeQueue">'+ic('youtube')+'YouTube Queue · '+tr('Hasta 20 canciones','Up to 20 songs')+'</button>'+
    '<small role="status" id="shareQueueStatus" hidden></small>'+
    '<input id="galaxyUrl" aria-label="URL" readonly hidden>';
   const mapHeader=song?'<div class="saveMapHeader">'+preview+'<span><b>'+tr('Galaxia','Galaxy')+'</b><small>'+esc(title)+'</small></span></div>':'';
@@ -224,7 +224,10 @@ const galaxies=(()=>{
     $('galaxyStory').focus();
    },copyLink);
   };
-  if(!song)$('shareYouTubeQueue').onclick=()=>shareAffinityQueue(v,onMap(v)?graph.records.filter(p=>!p.depth):[]);
+  if(!song)$('shareYouTubeQueue').onclick=()=>{
+   const seed=currentSample?.t?currentSample:v;
+   return shareAffinityQueue(seed,seed.id===v.id?map.edges:connections(seed));
+  };
   if(!song)$('copyGalaxy').onclick=async()=>{
    try{
     const manual=await copyLink();

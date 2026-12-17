@@ -190,15 +190,15 @@ const transfer=readFileSync(new URL('../src/features/playlist/transfer.js',impor
 function shareSetup(tracks){
  const {api,approvals}=setup();
  const ui={shareQueueStatus:{hidden:true},shareYouTubeQueue:{replaceWith(link){ui.link=link;delete ui.shareYouTubeQueue}}};
- const share=Function('$','youtubeExport','makeMix','document','tr','ic',transfer+'\nreturn shareAffinityQueue')(
+ const share=Function('$','youtubeExport','makeMix','document','tr','ic','recordingKey',transfer+'\nreturn shareAffinityQueue')(
   id=>ui[id],api,(_,edges,max)=>({tracks:tracks.slice(0,max)}),
-  {createElement:()=>({})},es=>es,()=> '');
- return {ui,approvals,run:()=>share(song('Base'),[])};
+  {createElement:()=>({})},es=>es,()=> '',v=>v.title);
+ return {ui,approvals,run:()=>share(tracks[0]||song('Base'),[])};
 }
 test('Compartir completa 20 videos únicos en orden sin pedir acceso a Google',async()=>{
  const tracks=Array.from({length:30},(_,i)=>song('Tema '+i,'V'+String(i).padStart(10,'0')));
  const expected=tracks.slice(2,22).map(v=>v.id);
- tracks[0].id='';tracks[1].id=tracks[2].id;
+ tracks[0].id=tracks[2].id;tracks[1].id='';
  const {run,ui,approvals}=shareSetup(tracks);
  await run();
  assert.equal(ui.link.href,'https://www.youtube.com/watch_videos?video_ids='+expected.join(','));

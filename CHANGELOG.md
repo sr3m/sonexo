@@ -13,6 +13,7 @@
 - **Minor** Move the Discover map as one layer and reuse the last projection during small pinch gestures.
 - **Minor** Fly from the music map to My Orbit and return through a black hole.
 - **Minor** Reduce background rendering and reuse unchanged search results and playback controls.
+- **Minor** Start shared YouTube queues with the playing song and follow it with its closest connections.
 
 ## 1.1.4 · 2026-12-17
 

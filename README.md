@@ -573,6 +573,8 @@ A story entry has the form `{"artist":"…","title":"…","album":"…","url":"h
 
 #### Export to YouTube
 
+**YouTube Queue** starts with the song playing when you press the button, or the selected song if playback is idle. Direct connections follow in descending affinity order, then additional matches fill up to 20 unique videos. If the first video is unavailable, choose another video and retry.
+
 Open a similar or personal playlist, edit its title and choose YouTube. **Open in YouTube** passes available IDs as a temporary queue. **Create private playlist** requests permission, writes videos in order and reports unresolved tracks. [YouTube Music](https://support.google.com/youtubemusic/answer/7205933?hl=en) displays the videos it recognizes as music. [Text import](https://soundiiz.com/tutorial/import-text-to-youtube) is another option.
 
 Enable [YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com), create a web client in [Google Auth Platform](https://console.cloud.google.com/auth/clients) and register JavaScript origins such as `https://www.sonexo.app`, `https://sonexo.app` and `http://127.0.0.1:3000`. Configure audience and test users, complete any required verification and rebuild with the public ID ending in `.apps.googleusercontent.com`.
