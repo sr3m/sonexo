@@ -14,6 +14,7 @@
 - **Minor** Fly from the music map to My Orbit and return through a black hole.
 - **Minor** Reduce background rendering and reuse unchanged search results and playback controls.
 - **Minor** Start shared YouTube queues with the playing song and follow it with its closest connections.
+- **Minor** Build temporary YouTube queues from My Orbit with up to 100 videos, ranked by plays or sampled at random for larger orbits.
 
 ## 1.1.4 · 2026-12-17
 

@@ -573,6 +573,8 @@ A story entry has the form `{"artist":"…","title":"…","album":"…","url":"h
 
 #### Export to YouTube
 
+In **My Orbit → Share My Orbit**, choose **YouTube Queue** to open up to 100 unique videos in orbit order. For larger orbits, choose **Top 100 by plays** or **100 at random**. Sonexo skips unavailable matches and duplicates, filling gaps from the same orbit. Preparing a queue does not publish an orbit link or save a playlist.
+
 **YouTube Queue** starts with the song playing when you press the button, or the selected song if playback is idle. Direct connections follow in descending affinity order, then additional matches fill up to 20 unique videos. If the first video is unavailable, choose another video and retry.
 
 Open a similar or personal playlist, edit its title and choose YouTube. **Open in YouTube** passes available IDs as a temporary queue. **Create private playlist** requests permission, writes videos in order and reports unresolved tracks. [YouTube Music](https://support.google.com/youtubemusic/answer/7205933?hl=en) displays the videos it recognizes as music. [Text import](https://soundiiz.com/tutorial/import-text-to-youtube) is another option.

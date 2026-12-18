@@ -155,25 +155,39 @@ function galaxyQueueTracks(seed,edges){
  for(const v of makeMix(seed,[],30).tracks)add(v);
  return tracks;
 }
-async function shareAffinityQueue(seed,edges){
+function orbitVideoTracks(rows,shuffle,random=Math.random){
+ const ordered=rows.slice();
+ if(shuffle){
+  for(let i=ordered.length-1;i>0;i--){
+   const j=Math.floor(random()*(i+1));
+   [ordered[i],ordered[j]]=[ordered[j],ordered[i]];
+  }
+ }else if(rows.length>100)ordered.sort((a,b)=>(b.plays||0)-(a.plays||0));
+ return ordered.map(row=>row.v);
+}
+function shareAffinityQueue(seed,edges){
+ return prepareSharedQueue(galaxyQueueTracks(seed,edges),20,seed);
+}
+async function prepareSharedQueue(tracks,limit,seed){
+ const alternate=seed?null:$('randomOrbitQueue');
  const button=$('shareYouTubeQueue'),status=$('shareQueueStatus');
  if(!button||button.disabled)return;
  const active=()=>button===$('shareYouTubeQueue');
  button.disabled=true;
+ if(alternate)alternate.disabled=true;
  status.hidden=false;
  status.textContent=tr('Preparando la cola…','Preparing queue…');
  try{
   // Buscar suplentes solo si faltan videos. Respetar el orden del mapa.
-  const tracks=galaxyQueueTracks(seed,edges);
   const ids=new Set();
-  for(let i=0;i<tracks.length&&ids.size<20&&active();){
-   const batch=tracks.slice(i,i+20-ids.size);
+  for(let i=0;i<tracks.length&&ids.size<limit&&active();){
+   const batch=tracks.slice(i,i+limit-ids.size);
    const progress=n=>{
-    if(active())status.textContent=tr('Buscando videos · ','Finding videos · ')+(ids.size+n)+' / 20';
+    if(active())status.textContent=tr('Buscando videos · ','Finding videos · ')+(ids.size+n)+' / '+limit;
    };
    const result=await youtubeExport.queue(batch,progress,active);
    if(!active())return;
-   if(i===0&&seed.t&&result.skipped.includes(seed)){
+   if(i===0&&seed?.t&&result.skipped.includes(seed)){
     status.textContent=tr('No encontramos el video de «','No video found for “')+seed.title+
      tr('». Elige otro video y vuelve a intentarlo.','”. Choose another video and try again.');
     return;
@@ -182,7 +196,7 @@ async function shareAffinityQueue(seed,edges){
    i+=batch.length;
   }
   if(!ids.size){
-   status.textContent=tr('No encontramos videos afines. Prueba con otra canción.','No similar videos found. Try another song.');
+   status.textContent=!seed?tr('No encontramos videos para esta órbita.','No videos found for this orbit.'):tr('No encontramos videos afines. Prueba con otra canción.','No similar videos found. Try another song.');
    return;
   }
   const link=document.createElement('a');
@@ -190,11 +204,15 @@ async function shareAffinityQueue(seed,edges){
   link.href=queueUrl([...ids]);
   link.target='_blank';link.rel='noopener noreferrer';
   link.innerHTML=ic('youtube')+tr('Abrir en YouTube ↗','Open in YouTube ↗');
-  status.textContent=ids.size+tr(' de 20 canciones disponibles. La cola es temporal.',' of 20 songs available. This queue is temporary.');
+  status.textContent=ids.size+tr(' de ',' of ')+limit+tr(' canciones disponibles. La cola es temporal.',' songs available. This queue is temporary.');
+  if(alternate)alternate.remove();
   button.replaceWith(link);
  }catch{
   if(active())status.textContent=tr('No se pudo preparar la cola. Vuelve a intentarlo.','Could not prepare the queue. Try again.');
  }finally{
-  if(active())button.disabled=false;
+  if(active()){
+   button.disabled=false;
+   if(alternate)alternate.disabled=false;
+  }
  }
 }

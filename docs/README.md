@@ -334,6 +334,8 @@ The transport groups controls and tools in `#playerRows`. Without embedded video
 
 The service bar checks available sessions. A failed YouTube attempt can fall back to an Apple preview while preserving the track and queue. Change video can show up to ten results. Lyrics mount below the viewer to keep the map visible.
 
+In **My Orbit → Share My Orbit**, choose **YouTube Queue** to open up to 100 unique videos in orbit order. For larger orbits, choose **Top 100 by plays** or **100 at random**. Sonexo skips unavailable matches and duplicates, filling gaps from the same orbit. Preparing a queue does not publish an orbit link or save a playlist.
+
 **YouTube Queue** starts with the song playing when you press the button, or the selected song if playback is idle. Direct connections follow in descending affinity order, then additional matches fill up to 20 unique videos. If the first video is unavailable, choose another video and retry.
 
 When the visible and audible songs differ, identify the map center, `queue[position]` and the actual provider separately. The player checks the index, chooses video or audio, reuses a preview transition when possible and assigns a request ID. Late responses for older tracks must be discarded.

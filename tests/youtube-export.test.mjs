@@ -217,3 +217,26 @@ test('Compartir muestra la cantidad disponible, permite reintentar y descarta re
  await pending;
  assert.equal(closed.ui.link,undefined);
 });
+
+test('Orbit queues preserve small orbits, rank larger ones by plays and support a fresh shuffle',async()=>{
+ const rows=Array.from({length:105},(_,i)=>({plays:i,v:song('Track '+i,'V'+String(i).padStart(10,'0'))}));
+ const {api,approvals}=setup();
+ const ui={shareQueueStatus:{},randomOrbitQueue:{remove(){delete ui.randomOrbitQueue}},
+  shareYouTubeQueue:{replaceWith(link){ui.link=link;delete ui.shareYouTubeQueue}}};
+ const {orbitVideoTracks,prepareSharedQueue}=Function('$','youtubeExport','document','tr','ic',transfer+'\nreturn {orbitVideoTracks,prepareSharedQueue}')(
+  id=>ui[id],api,{createElement:()=>({})},es=>es,()=> '');
+ assert.deepEqual(orbitVideoTracks(rows.slice(0,100),false),rows.slice(0,100).map(r=>r.v));
+ const shuffled=orbitVideoTracks(rows,true,()=>0);
+ assert.equal(shuffled[0],rows[1].v);
+ assert.equal(new Set(shuffled).size,105);
+ assert.equal(rows[0].plays,0);
+ rows[103].v.id=rows[104].v.id;
+ rows[102].v.id='';
+ const tracks=orbitVideoTracks(rows,false);
+ assert.equal(tracks[0],rows[104].v);
+ await prepareSharedQueue(tracks,100);
+ const videos=new URL(ui.link.href).searchParams.get('video_ids').split(',');
+ assert.deepEqual(videos,[rows[104].v,...rows.slice(3,102).reverse().map(r=>r.v)].map(v=>v.id));
+ assert.equal(approvals.length,0);
+ assert.equal(ui.randomOrbitQueue,undefined);
+});

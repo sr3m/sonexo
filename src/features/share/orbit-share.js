@@ -63,6 +63,8 @@ const orbitShare=(()=>{
  }
  function panelView(view,ranked,albums,story,code,card={}){
   const songs=ranked.map(row=>row.v);
+  const queueSize=Math.min(100,songs.length);
+  const choose=songs.length>100;
   const items=[...songs,...albums];
   const data={view,orbit:songs.map(galaxies.encodeTrack),albums:albums.map(galaxies.encodeTrack)};
   const points=card.points||(!code&&capture(items));
@@ -85,7 +87,17 @@ const orbitShare=(()=>{
     '<input id="orbitUrl" aria-label="URL" readonly hidden><small role="status" id="orbitStatus"></small>':
     '<p>'+ (items.length>orbitShareLimit?tr('El límite por enlace es de 500 canciones y álbumes.','Each link supports up to 500 songs and albums.'):
      tr('Revisa los datos de tu música antes de compartirla.','Check the music details before sharing.'))+'</p>')+
+   (queueSize?'<button id="shareYouTubeQueue" class="chip">'+ic('youtube')+
+    (choose&&!code?tr('YouTube · 100 más reproducidas','YouTube · Top 100 by plays'):
+     tr('Cola de YouTube','YouTube Queue')+' · '+queueSize)+'</button>'+
+    (choose?'<button id="randomOrbitQueue" class="chip">'+ic('youtube')+tr('YouTube · 100 al azar','YouTube · 100 at random')+'</button>':'')+
+    '<small role="status" id="shareQueueStatus" hidden></small>':'')+
    (code?'':'<button id="orbitMedia" class="chip">'+ic('film')+tr('Imagen o video para redes','Social image or video')+ic('next')+'</button>')+'</div>');
+  if(queueSize){
+   const prepare=shuffle=>prepareSharedQueue(orbitVideoTracks(ranked,shuffle),queueSize);
+   $('shareYouTubeQueue').onclick=()=>prepare(false);
+   if(choose)$('randomOrbitQueue').onclick=()=>prepare(true);
+  }
   const field=$('orbitUrl'),status=$('orbitStatus');
   const input=$('orbitAlias');
   const alias=()=>input?input.value.trim():initial;
