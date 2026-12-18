@@ -4,27 +4,28 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const script=readFileSync(new URL('../src/features/map/display.js',import.meta.url),'utf8');
-function setup(touch,userAgent='',mediaDevices,device={}){
+function setup(touch,userAgent='',mediaDevices,device={},sessionStorage,pathname='/'){
  let html;
 
  const viewport={content:'width=device-width,initial-scale=1'};
- const buttons={mirrorLaunch:{},mirrorTab:{},mirrorStatus:{},displayToggle:{},displaySelect:{},displayList:{replaceChildren(){},append(el){this.item=el}}};
+ const buttons={tvViewToggle:{},mirrorLaunch:{},mirrorTab:{},mirrorStatus:{},displayToggle:{},displaySelect:{},displayList:{replaceChildren(){},append(el){this.item=el}}};
  const target={label:'TV',width:1920,height:1080};
  const notices=[],events={},view={width:393,scale:1};
+ const classes=new Set(),style={removeProperty(key){delete this[key]},setProperty(key,value){this[key]=value}};
  const document={
   querySelector:()=>viewport,fullscreenEnabled:true,createElement:()=>({}),
-  documentElement:{classList:{add(){},remove(){}},requestFullscreen({screen}){
+  documentElement:{style,classList:{add:k=>classes.add(k),remove:k=>classes.delete(k),contains:k=>classes.has(k)},requestFullscreen({screen}){
    document.fullscreenElement=this;
    document.target=screen;
   }},
   addEventListener(k,fn){events[k]=fn}
  };
- const window={visualViewport:view,addEventListener(k,fn){events[k]=fn},
+ const window={location:{pathname},innerWidth:1920,innerHeight:1080,visualViewport:view,addEventListener(k,fn){events[k]=fn},
   getScreenDetails:async()=>({screens:[target]})};
- const mode=vm.runInNewContext(script+';displayMode',{window,document,navigator:{userAgent,mediaDevices,maxTouchPoints:touch,...device},
+ const mode=vm.runInNewContext(script+';displayMode',{window,document,sessionStorage,navigator:{userAgent,mediaDevices,maxTouchPoints:touch,...device},
   $:id=>buttons[id],notify:text=>notices.push(text),tr:s=>s,ic:()=>'',dismiss(){},showPanel:(title,icon,body)=>{html=body;return 1},panelVersion:1,panelCleanup:null});
  mode.open();
- return {viewport,buttons,events,view,document,target,mode,html,notices};
+ return {viewport,buttons,events,view,document,target,mode,html,notices,classes,style,window};
 }
 test('Transmitir ofrece la vista de escritorio solo en teléfonos y tabletas, incluido iPadOS en modo Mac',()=>{
  for(const [agent,touch,device,visible] of [
@@ -101,4 +102,44 @@ test('Se descarta una pantalla completa y se libera la pestaña al detener la ca
  await buttons.mirrorTab.onclick();
  assert.equal(stopped,2);
  assert.equal(buttons.mirrorLaunch.hidden,true);
+});
+test('La vista TV detecta televisores y solo cambia el escritorio cuando se solicita',()=>{
+ for(const agent of ['SMART-TV; Linux; Tizen 7.0','Web0S.TV','Android TV','GoogleTV','Android; AFTMM','HbbTV/1.5']){
+  const tv=setup(0,agent,undefined,{userAgentData:{mobile:true}});
+  assert.equal(tv.mode.tvScale,1.5,agent);
+  assert.ok(tv.classes.has('tvView'));
+  assert.match(tv.html,/Salir de la vista TV/);
+  assert.doesNotMatch(tv.html,/id="displayToggle"/);
+  tv.buttons.tvViewToggle.onclick();
+  assert.equal(tv.mode.tvScale,0);
+  assert.ok(!tv.classes.has('tvView'));
+ }
+ const laptop=setup(0,'Macintosh');
+ assert.equal(laptop.mode.tvScale,0);
+ laptop.buttons.tvViewToggle.onclick();
+ assert.equal(laptop.style['--tv-tag'],'24px');
+ assert.equal(laptop.document.fullscreenElement,undefined);
+ assert.equal(laptop.viewport.content,'width=device-width,initial-scale=1');
+ laptop.window.innerHeight=480;laptop.events.resize();
+ assert.equal(laptop.mode.tvScale,0);
+ assert.equal(laptop.style['--tv-tag'],undefined);
+ Object.assign(laptop.window,{innerWidth:3840,innerHeight:2160});
+ laptop.events.resize();
+ assert.equal(laptop.mode.tvScale,3);
+ laptop.buttons.tvViewToggle.onclick();
+ assert.equal(laptop.mode.tvScale,0);
+ assert.doesNotMatch(setup(5,'Android; Pixel Tablet').html,/id="tvViewToggle"/);
+});
+
+test('El ajuste se conserva por pestaña y el receptor siempre usa la vista TV',()=>{
+ const prefs=new Map();
+ const storage={getItem:key=>prefs.get(key)??null,setItem:(key,value)=>prefs.set(key,value)};
+ const open=path=>setup(0,'Macintosh',undefined,{},storage,path);
+ open('/').buttons.tvViewToggle.onclick();
+ const again=open('/');
+ assert.equal(again.mode.tvScale,1.5);
+ again.buttons.tvViewToggle.onclick();
+ assert.equal(open('/').mode.tvScale,0);
+ assert.equal(open('/tv').mode.tvScale,1.5);
+ assert.equal(prefs.get('sonexo.tvView'),'false');
 });

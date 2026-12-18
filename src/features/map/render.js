@@ -240,20 +240,22 @@ function overviewLabels(level,first,depth){
  }
  const measure=graph.measure;
  if(!measure)return;
- measure.font='600 13px Arial';
+ const font=graph.tagSize||13,half=graph.tagSize?Math.ceil(font*.65):10;
+ measure.font='600 '+font+'px Arial';
  for(const {p,o} of list){
   const el=p.el;if(!el)continue;
   let tagWidth=0,above=false;
   if(o.s>=minimumLabelSize(p,p===records[graph.leader],p.number?19:w<681?27:24,zoom,w)){
    const width=p.titleWidth??=Math.ceil(measure.measureText(p.v.title).width)+10;
-   const max=Math.min(width,p.l*(p.number?1.25:1),2*Math.min(o.x+tx-4,w-o.x-tx-4));
+   const edge=Math.min(o.x+tx,w-o.x-tx)-(graph.tagSize?w*.025:4);
+   const max=Math.min(width,p.l*(p.number?1.25:1),2*edge);
    for(const k of [1,-1]){
-    const y=o.y+k*(o.s/2+14);
-    if(y+ty<11||y+ty>h-11)continue;
+    const y=o.y+k*(o.s/2+half+4);
+    if(y+ty<half+1||y+ty>h-half-1)continue;
     for(let a=max;a>=Math.min(width,58);a-=12){
-     if(!free(box(o.x,y,a/2,10)))continue;
+     if(!free(box(o.x,y,a/2,half)))continue;
      tagWidth=Math.floor(a);above=k<0;
-     rects.push(box(o.x,y,a/2+4,10));break;
+     rects.push(box(o.x,y,a/2+4,half));break;
     }
     if(tagWidth)break;
    }
@@ -523,10 +525,11 @@ function draw(animate=true,depth=-1,stored=null){
   suggestionCache??=songBranches(active,cur.a);
   graph=albumLayout(w,h,active,suggestionCache,cur);g=graph.g;
  }else{
-  g=geometry(w,h,active.length);
+  g=geometry(w,h,active.length,displayMode.tvScale);
   graph=chartRoot(g,cur,active,w,h,cur.id===currentSample?.id?queuedNext?.id:null);
  }
  graph.g=g;visibleDepth=-1;
+ graph.tagSize=Math.round(displayMode.tvScale*16);
  if(carryOrbit)graph.carryOrbit=true;
  if(planets&&!disc&&!atlas)graph.planetTime=planets;
  graph.tempo=mode==='sound'?active.find(p=>p.seedBpm)?.seedBpm||cur.bpm:cur.bpm;
@@ -581,7 +584,9 @@ function draw(animate=true,depth=-1,stored=null){
  if(depth<=retained)addBranch(0,graph.bands[0],animate);
  if($('showLyrics'))$('showLyrics').onclick=()=>openLyricReader(cur);
  if($('centerLoop'))$('centerLoop').onclick=()=>toggleLoop(cur);
- syncPlayer();
+ // En el receptor solo showMusic actualiza la barra. Redimensionar el
+ // mapa no debe sustituir el progreso remoto por los servicios locales.
+ if(location.pathname!=='/tv')syncPlayer();
  syncMapTabs(disc);
  if(typeof myOrbit!=='undefined'&&myOrbit.active)myOrbit.showTab();
  syncFullscreenLabel();

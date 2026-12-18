@@ -38,6 +38,7 @@ const tvSession=(()=>{
   refresh=null;
   if(receiver){
    tvMap.reset();
+   $('player').hidden=true;
    if($('tvSound'))$('tvSound').hidden=true;
    if(video)video.hidden=true;
    if(bar)bar.hidden=true;
@@ -73,7 +74,7 @@ const tvSession=(()=>{
  }
  function showMusic(state){
   if(!state){
-   if(lastSong){lastSong=null;syncPlayer()}
+   if(lastSong){lastSong=null;$('player').hidden=true}
    return;
   }
   if(!galaxies.validTrack(state.song)||!Number.isFinite(state.fraction)||
@@ -318,7 +319,14 @@ const tvSession=(()=>{
    if(e.key==='Escape'&&pair&&!document.fullscreenElement){e.stopImmediatePropagation();unlink();return}
    if(pair&&screen.hidden){
     controls();
-    if(e.key==='Enter'&&sound.hidden&&!bar.contains(document.activeElement)){e.preventDefault();(full.hidden?$('tvEnd'):full).focus()}
+    const focus=document.activeElement;
+    if(e.key==='Enter'&&sound.hidden&&!bar.contains(focus)){e.preventDefault();(full.hidden?$('tvEnd'):full).focus()}
+    if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){
+     e.preventDefault();
+     const next=e.key==='ArrowDown'&&!sound.hidden?sound:
+      full.hidden||e.key==='ArrowRight'&&bar.contains(focus)?$('tvEnd'):full;
+     next.focus();
+    }
    }
    if(!['Tab','Enter',' '].includes(e.key))e.stopImmediatePropagation();
   },true);

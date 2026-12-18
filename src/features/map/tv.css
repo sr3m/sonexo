@@ -19,7 +19,6 @@
 #tvStatus { font-size: 14px; color: #ffacb5 }
 #tvStatus:empty { display: none }
 .tvReceiver #player :is(#closeAudio,#listenMore,#volumeButton,#storeLink) { display: none }
-.tvReceiver #playerCast { color: var(--accent) }
 #tvScreen,#tvFeed {
  position: fixed; z-index: 20000; inset: 0; width: 100%; height: 100%; background: #05060c;
  object-fit: contain;
@@ -53,3 +52,103 @@
 #tvAudioChoice { display:flex; align-items:center; gap:8px; cursor:pointer }
 #tvAudio { margin:0; height:19px; width:19px; accent-color:var(--accent) }
 #tvSound { position:fixed; bottom:8vh; left:50%; transform:translateX(-50%); z-index:20002; padding:1em 1.6em; border-radius:2em; background:#252532; font-size:clamp(16px,2.5vh,36px) }
+
+/* Escalar las barras por separado mantiene las coordenadas de la cámara,
+   el arrastre y las ventanas libres en píxeles del navegador. */
+.displayOptions #tvViewToggle { background: var(--ink); color: #15151b }
+.tvView {
+  & #backdrop:has(#panel[aria-modal=true]) { z-index: 23 }
+  & #panel { zoom: var(--tv-scale) }
+  /* Evitar que los avisos tapen el reproductor al cambiar de proveedor. */
+  & #toast {
+    top: calc(72px * var(--tv-scale)); bottom: auto !important;
+    max-width: 40%; font-size: calc(15px * var(--tv-scale));
+  }
+  & header { --edge: 3%; --height: 66px; padding-top: 8px; zoom: var(--tv-scale) }
+  & main:not(.orbitMode) .bottom { inset: 6px 3% auto; zoom: var(--tv-scale) }
+  & .bottom .hint { display: none }
+  & #transportDock { --player-glass: #141623f2; --player-blur: none }
+  & #mediaDock:has(> #youtubeDock:is([hidden],.detached)) + #player {
+    zoom: var(--tv-scale); width: min(760px,94%); bottom: 16px;
+  }
+  & #player .playing #now { font-size: 20px; letter-spacing: -.3px }
+  & #player .playing #by { font-size: 15px; color: #dedee8 }
+  & #player #playerMain #toggleAudio { width: 46px; height: 46px }
+  & :focus-visible { outline: 3px solid white; outline-offset: 2px }
+  & #plane:not(.wide,.discMap) .node:not(.entity) .label strong { font-size: calc(16px * var(--tv-scale)) }
+  & #plane:not(.wide,.discMap) .node.center:not(.entity) .label strong { font-size: calc(24px * var(--tv-scale)) }
+  & #plane:not(.wide,.discMap) .node:not(.entity) .label span { font-size: calc(14px * var(--tv-scale)); color: #dfdfeb }
+  & #stage.compactFocus #plane:not(.wide,.discMap) .node.center:not(.entity) .label {
+    display: block; margin-top: 10px;
+    & strong { font-size: 21px; line-height: 1.2 }
+    & span { margin-top: 3px; font-size: 15px; line-height: 1.2 }
+  }
+  & #stage.compactFocus #plane:not(.wide,.discMap) .node:not(.center,.entity) .label span { display: none }
+  & #plane.far .band .node.tagged .label strong { font-size: var(--tv-tag); line-height: 1.2; font-weight: 650; color: white }
+  & #stage #plane.far .node.center:not(.entity) .label strong {
+    font-size: calc(var(--tv-tag) * 1.25 * var(--inverse)); line-height: 1.2;
+  }
+  & #plane.far .node.center .label { width: calc(220px * var(--inverse) * var(--tv-scale)) }
+  & body:has(#player.matchesCenter:not([hidden],.minimized)) #plane .node.center .focus-actions:has(#centerLoop) { display: none }
+  & body:has(main.idlePlayback) header:not(.finding,:has(:focus-visible),:hover),
+  & main.idlePlayback .bottom:not(:has(:focus-visible),:hover) {
+    opacity: 0; visibility: hidden;
+  }
+}
+
+/* Un visor 16:9 y una fila compartida para las opciones del video.
+   Conservar el iframe y su área interna mínima al cambiar de vista. */
+.tvView #transportDock:has(#youtubeDock:not([hidden],.floating,.detached)):has(#youtubeFrame iframe) {
+  zoom: var(--tv-scale);
+  width: min(1010px,94%);
+  bottom: 16px;
+  --screen-width: 284px;
+  grid-template-columns: var(--screen-width) minmax(0,1fr) auto;
+  grid-template-rows: auto 1fr auto;
+  gap: 4px 12px;
+  & #youtubeFrame {
+    grid-area: 1 / 1 / 4 / 2;
+    width: var(--screen-width); aspect-ratio: 16 / 9; position: relative;
+  }
+  & #youtubeFrame iframe {
+    position: absolute; inset: 0; width: 356px; height: 200.25px;
+    transform: scale(calc(284 / 356)); transform-origin: top left;
+  }
+  & #youtubeDock .videoTools { grid-area: 1 / 2; min-width: 0 }
+  & #youtubeDock .videoTools #youtubeOpen { padding: 0 4px; white-space: nowrap }
+  & #youtubeDock .videoTools #youtubeReplace { font-size: 14px; padding: 0 6px }
+  & #youtubeOptions { grid-area: 1 / 3; padding-inline: 4px }
+  & #youtubeOptions :is(.youtubeBackground,.videoPicker) { flex: auto; font-size: 14px }
+  & #playerMain { grid-area: 2 / 2 / 3 / 4 }
+  & #playerTools { grid-area: 3 / 2 / 4 / 4 }
+  & #queuedNext { grid-area: 4 / 2 / 5 / 4 }
+  &:has(#youtubePip[aria-pressed=true]) #player.withSong #playerMain #playerArt {
+    width: 160px; height: 160px; left: 71px;
+  }
+  @container transport (max-width: 930px) {
+    & #youtubeOptions #youtubeMinimize span { display: none }
+    & #youtubeDock .videoTools #youtubeSound { font-size: 0; gap: 0; padding: 0 6px }
+  }
+}
+
+/* El receptor solo muestra información. Los mandos de reproducción
+   pertenecen al dispositivo emisor. */
+.tvReceiver {
+  & header, & main .bottom, & #plane .node .focus-actions, & #plane .node .coverPlay,
+  & #player #playerTools, & #player #playerMain :is(#prevAudio,#nextAudio,#playerExplore,#playerHeart),
+  & #player.servicesOnly { display: none }
+  & #tvBar { top: 4vh; font-size: clamp(16px,2.4vh,52px) }
+  & #player.withSong #playerMain #seek { opacity: 1 }
+  & #player.withSong #playerMain #toggleAudio { background: transparent; color: var(--accent) }
+  & #tvBar button:focus-visible, & #tvAgain:focus-visible, & #tvSound:focus-visible {
+    outline: 3px solid white; outline-offset: 4px;
+  }
+}
+.tvReceiver.tvView #transportDock #mediaDock + #player.withSong {
+  width: min(600px,88%);
+  bottom: 22px;
+  & #playerRows { --cover-size: 76px }
+  & #playerMain #toggleAudio { order: 1 }
+  & #playerMain #now { font-size: 24px }
+  & #playerMain #by { font-size: 17px }
+}

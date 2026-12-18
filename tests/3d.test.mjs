@@ -885,3 +885,22 @@ test('Bachata con tres ramas deja libre la columna de Canciones en el encuadre i
   });
  }
 });
+
+test('La vista TV reserva espacio para los títulos con video acoplado y al girar en 3D',()=>{
+ for(const [w,h,scale,n] of [[960,280,1,6],[1280,460,1,6],[1920,690,1.5,6],[3840,1380,3,6],[1280,600,1,8]]){
+  const g=geometry(w,h,8,scale);
+  assert.equal(g.spots.length,n);
+  const records=g.spots.map(p=>({...p,depth:0}));
+  const net={w,h,g,center:{x:g.cx,y:g.cy,s:g.size},records,bands:[records.map((_,i)=>i)]};
+  for(const [i,p] of records.entries()){
+   assert.ok(p.x-p.l/2>=w*.025&&p.x+p.l/2<=w*.975);
+   assert.ok(p.y-p.s/2>=50*scale&&p.y+p.s/2<=h-39*scale);
+   for(const yaw of [0,.6,1.5,2.2,Math.PI]){
+    const q=mapCamera(net,1,0,yaw,.16).point(p,i);
+    const half=p.s*q.size/2;
+    assert.ok(q.x-half>w*.025&&q.x+half<w*.975);
+    assert.ok(q.y-half>0&&q.y+half<h);
+   }
+  }
+ }
+});

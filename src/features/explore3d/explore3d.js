@@ -85,6 +85,12 @@ function orbitLayer(net,depth){
  const padding=short?50:mobile?72:depth?74:94;
  let ry=Math.max(h*.22,h/2-padding-maxCover*.48);
  let shift=depth?0:h/2-center.y-(short?17:mobile?6:15);
+ if(net.g?.tvScale&&!depth){
+  const scale=net.g.tvScale;
+  rx=w*.39;
+  ry=h/2-maxCover*.5-50*scale;
+  shift=h/2-center.y;
+ }
  if(shortDisc){
   rx=w*.42;
   ry=count<=2?center.y*.8:h*.46;
@@ -316,7 +322,7 @@ function mapCamera(net,zoom,level,yaw,pitch,shear=0){
    v=moved;
   }
   const q=onOrbit(v,net.disc&&!p.depth&&p.number?inner:1);
-  const size=!p.depth&&(net.g?.orbit||net.g?.shortDisc)?.9:net.h<460?.69:net.w<=680&&!net.disc?.8:.9;
+  const size=!p.depth&&(net.g?.orbit||net.g?.shortDisc||net.g?.tvScale)?.9:net.h<460?.69:net.w<=680&&!net.disc?.8:.9;
   q.size=Math.min(s,1.26)*size*(1+q.z*.31)*(1-.28*edge);
   return q;
  }
@@ -685,7 +691,7 @@ const explorer3d=(()=>{
   }
   const rects=pose.covers.slice();
   for(const c of graph.controls)rects.push({x:(c.x-tx-graph.w/2)/z+graph.w/2,y:(c.y-ty-graph.h/2)/z+graph.h/2,a:c.a/z,b:c.b/z});
-  if(graph.measure)graph.measure.font='600 13px Arial';
+  if(graph.measure)graph.measure.font='600 '+(graph.tagSize||13)+'px Arial';
   for(const row of rows){
    const {q,p,behind}=row;
    const el=p.el,s=q.size*p.s;
@@ -698,11 +704,13 @@ const explorer3d=(()=>{
      widths.set(p,measured);
     }
     const x=graph.w/2+(q.x-graph.w/2)*z+tx;
-    const edge=Math.min(x,graph.w-x)/z;
+    const edge=(Math.min(x,graph.w-x)-(graph.tagSize?graph.w*.025:0))/z;
     const max=Math.min(p.l*(far?1:q.size),measured+16,far?2*edge-6:Infinity);
-    const h=far?10:(graph.disc?14:22)*q.size;
-    if(max>0)for(const dir of far?[1,-1]:[1]){
-     const y=q.y+dir*(s*.5+(far?14:10*q.size+h));
+    const h=far?(graph.tagSize?Math.ceil(graph.tagSize*.65):10):(graph.disc?14:22)*q.size;
+    const minimum=graph.tagSize&&far?Math.min(measured,graph.tagSize*3):0;
+    if(max>0&&max>=minimum)for(const dir of far?[1,-1]:[1]){
+     const y=q.y+dir*(s*.5+(far?h+4:10*q.size+h));
+     if(graph.tagSize&&far&&(y+ty<h+2||y+ty>graph.h-h-2))continue;
      for(let a=max;a>=Math.min(max,58);a-=16){
       if(rects.some(b=>Math.abs(q.x-b.x)<a/2+b.a&&Math.abs(y-b.y)<h+b.b))continue;
       width=a;above=dir<0;rects.push({x:q.x,y,a:a/2+3,b:h});break;

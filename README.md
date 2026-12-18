@@ -155,6 +155,8 @@ Imports process up to 100 videos. Partial results can mean more pages remain or 
 
 ### Sonexo on TV
 
+For HDMI or screen mirroring, open **More options → View → Cast screen → Enable TV view** on your computer. This enlarges titles, widens the docked video to 16:9 and leaves more room for the map. Use the arrow keys to move between controls and Enter to select. Choose **Exit TV view** in the same panel to switch back. Recognized smart TV browsers start in TV view automatically.
+
 On the same Wi-Fi network, open [sonexo.app/tv](https://sonexo.app/tv) on the TV. On your phone or computer, choose **More options → View → Cast screen** or select the cast icon in the player. Under **Sonexo on TV**, enter the ten digits and link the TV.
 
 | What to display | How |

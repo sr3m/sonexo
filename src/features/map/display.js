@@ -5,8 +5,69 @@ const displayMode=(()=>{
  const original=viewport.content;
  // iPadOS puede identificarse como un Mac. Una ventana estrecha o una pantalla táctil por sí solas no indican un móvil.
  const ipad=(navigator.platform==='MacIntel'||/Macintosh/.test(navigator.userAgent))&&navigator.maxTouchPoints>1;
- const phoneOrTablet=ipad||navigator.userAgentData?.mobile||/iPhone|iPod|iPad|Tablet|Windows Phone/i.test(navigator.userAgent)||
-  (/Android/i.test(navigator.userAgent)&&!/Android TV|GoogleTV|SmartTV|AFT[A-Z]/i.test(navigator.userAgent));
+ const smartTV=/Smart[ _-]?TV|Android TV|Google[ ]?TV|HbbTV|Web[0O]S[ ._-]?TV|Tizen.+TV|\bAFT[A-Z]|BRAVIA|NetCast|CrKey/i.test(navigator.userAgent);
+ const phoneOrTablet=!smartTV&&(ipad||navigator.userAgentData?.mobile||/iPhone|iPod|iPad|Tablet|Windows Phone|Android/i.test(navigator.userAgent));
+ // Un monitor y una TV por HDMI pueden anunciar las mismas dimensiones.
+ // Conservar la elección solo en esta pestaña, sin sincronizarla con el móvil.
+ const receiver=window.location?.pathname==='/tv';
+ let tv=smartTV;
+ try{
+  const preference=sessionStorage.getItem('sonexo.tvView');
+  if(preference!==null)tv=preference==='true';
+ }catch{}
+ let tvScale=0;
+ function fitTV(){
+  const root=document.documentElement;
+  const enabled=receiver||(tv&&!phoneOrTablet);
+  if(!enabled||window.innerWidth<900||window.innerHeight<501||window.innerWidth<=window.innerHeight){
+   if(!tvScale)return;
+   tvScale=0;
+   root.classList.remove('tvView');
+   root.style.removeProperty('--tv-scale');
+   root.style.removeProperty('--tv-tag');
+   return;
+  }
+  const scale=Math.max(1,Math.min(window.innerWidth/1280,window.innerHeight/720));
+  if(tvScale===scale)return;
+  tvScale=scale;
+  root.classList.add('tvView');
+  root.style.setProperty('--tv-scale',String(tvScale));
+  root.style.setProperty('--tv-tag',Math.round(tvScale*16)+'px');
+ }
+ fitTV();
+ // En la app completa, respetar las flechas de búsqueda, los deslizadores,
+ // Mi Órbita y las ventanas que ya procesaron la pulsación.
+ window.addEventListener('keydown',event=>{
+  if(!tvScale||receiver||event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+  const {key,target}=event;
+  const horizontal=key==='ArrowLeft'||key==='ArrowRight';
+  if(!horizontal&&key!=='ArrowUp'&&key!=='ArrowDown')return;
+  if(target.isContentEditable||target.matches('textarea,#query')||horizontal&&target.matches('input,select'))return;
+  const scope=document.querySelector('dialog[open],#saveBubble:not([hidden]),#backdrop:not([hidden]) #panel')||document;
+  const origin=target.getBoundingClientRect();
+  const direction=key==='ArrowLeft'||key==='ArrowUp'?-1:1;
+  let next,distance=Infinity;
+  for(const button of scope.querySelectorAll('button,a[href],summary,input,select')){
+   if(button===target||button.disabled||button.tabIndex<0||button.closest('[inert]'))continue;
+   const rect=button.getBoundingClientRect();
+   if(!rect.width||!rect.height||rect.right<0||rect.left>innerWidth)continue;
+   if(scope===document&&(rect.bottom<0||rect.top>innerHeight))continue;
+   const dx=rect.x+rect.width/2-origin.x-origin.width/2;
+   const dy=rect.y+rect.height/2-origin.y-origin.height/2;
+   const forward=(horizontal?dx:dy)*direction;
+   const side=Math.max(0,horizontal?Math.abs(dy)-rect.height/2:Math.abs(dx)-rect.width/2);
+   if(forward<2||side>forward*2)continue;
+   const score=forward+side*2;
+   if(score>=distance)continue;
+   const style=getComputedStyle(button);
+   if(style.visibility!=='visible'||(style.opacity==='0'&&!button.matches('select')))continue;
+   distance=score;next=button;
+  }
+  if(next){
+   event.preventDefault();
+   next.focus({preventScroll:scope===document});
+  }
+ });
  let active=false,ownsFullscreen=false,wake=null;
  async function keepAwake(){
   if((!active&&!mirror)||document.hidden||wake||!navigator.wakeLock)return;
@@ -37,7 +98,7 @@ const displayMode=(()=>{
   const content=width>=1440?original:'width=1440,initial-scale='+(width/1440)+',viewport-fit=cover';
   if(viewport.content!==content)viewport.content=content;
  }
- window.addEventListener('resize',fitDesktop);
+ window.addEventListener('resize',()=>{fitDesktop();fitTV()});
  async function enter(screen){
   dismiss();
   active=true;
@@ -189,14 +250,26 @@ const displayMode=(()=>{
    '<button id="displayToggle">'+ic(active?'shrink':'full')+(active?tr('Salir de la vista de escritorio','Exit desktop view'):tr('Activar vista de escritorio','Enable desktop view'))+'</button>':'';
   const native='<h3>'+tr('Duplicar toda la pantalla','Mirror your entire screen')+'</h3>'+
    routes[0].replace('<details>','<details open>')+desktopView;
+  const tvView=phoneOrTablet?'':'<button id="tvViewToggle" aria-pressed="'+tv+'">'+ic('cast')+
+   (tv?tr('Salir de la vista TV','Exit TV view'):tr('Activar vista TV','Enable TV view'))+'</button>'+
+   '<small>'+tr('Para ver Sonexo a distancia en una pantalla horizontal o al duplicar esta pestaña.',
+    'For viewing from a distance on a landscape display or when mirroring this tab.')+'</small>';
   const version=showPanel(tr('Transmitir pantalla','Cast screen'),'cast',
-   '<div class="displayOptions">'+(systemFirst?native+pairing:pairing+native)+
+   '<div class="displayOptions">'+tvView+(systemFirst?native+pairing:pairing+native)+
    routes.slice(1).join('')+
    (canMirror?'<div class="mirrorControls"><button id="mirrorLaunch" hidden>'+tr('Abrir ventana espejo','Open mirror window')+'</button><button id="mirrorTab"></button><p id="mirrorStatus" role="status"></p></div>':'')+
    (extended?'<button id="displaySelect">'+ic('cast')+tr('Elegir monitor conectado','Choose connected display')+'</button><div id="displayList" role="status"></div>':'')+
    '<small>'+tr('La duplicación puede mostrar notificaciones. Para detenerla, usa el mismo menú de Chrome o del sistema.',
     'Mirroring may show notifications. Stop mirroring from the same Chrome or system menu.')+'</small></div>');
   if(phoneOrTablet)$('displayToggle').onclick=()=>{if(active){dismiss();leave()}else enter()};
+  if(!phoneOrTablet)$('tvViewToggle').onclick=()=>{
+   tv=!tv;
+   try{sessionStorage.setItem('sonexo.tvView',String(tv))}catch{}
+   dismiss();
+   fitTV();
+   if(tv&&!tvScale)notify(tr('Amplía la ventana en horizontal para usar la vista TV.',
+    'Enlarge the window in landscape to use TV view.'));
+  };
   if(canMirror)mirrorControls(version);
   if(typeof tvSession!=='undefined')tvSession.bind(version);
   if(!extended)return;
@@ -221,5 +294,5 @@ const displayMode=(()=>{
    }
   };
  }
- return {open};
+ return {open,get tvScale(){return tvScale}};
 })();

@@ -52,7 +52,31 @@ function phoneGeometry(w,h,n){
  return {cx,cy,size,label,spots,orbit:spots.length?{count,high,low}:null};
 }
 // En escritorio el alto ya descuenta el espacio ocupado por el reproductor.
-function geometry(w,h,n){
+function geometry(w,h,n,tvScale=0){
+ // En TV la altura libre depende del video. Reservar la franja superior
+ // para el zoom y la inferior para los títulos de la primera órbita.
+ if(tvScale&&h>=240*tvScale){
+  const short=h<380;
+  const s=Math.round(Math.min(h*.18,w*.067,104*tvScale));
+  const high=Math.max(56*tvScale+s/2,h*.2),low=h-s/2-(short?40:64)*tvScale;
+  const cy=h*.445,spots=[];
+  function pair(x,y){
+   for(const left of [x,1-x])if(spots.length<n)spots.push({
+    x:Math.round(w*left),y:Math.round(y),s,l:Math.round(w*.157)
+   });
+  }
+  if(n<=2||low-high<s+24*tvScale)pair(.18,cy);
+  else{
+   pair(.26,high);
+   pair(.24,low);
+   if(h>=560*tvScale&&n>6){
+    pair(.11,h*.35);
+    pair(.11,h*.65);
+   }else if(h>=275*tvScale)pair(.106,(high+low)/2);
+  }
+  return {cx:w/2,cy,size:Math.round(Math.min(w*.112,h*.285)),label:w*.31,spots,tvScale};
+ }
+
  if(phoneMap(w,h))return phoneGeometry(w,h,n);
  const short=h<430,tablet=w<900;
  const spec={cx:w*.5,cy:h*.442,size:Math.round(Math.min(w*.168,h*.209,198)),label:Math.min(w*.273,334),spots:[]};

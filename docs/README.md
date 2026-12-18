@@ -100,11 +100,15 @@ With `SONEXO_YOUTUBE_API_KEY`, the server requests up to two pages of 50 `playli
 
 [Pairing instructions](../README.md#sonexo-on-tv)
 
+**TV view** starts on recognized smart TV browsers and on the paired receiver. Computers can opt in from **Cast screen**. The switch stores a per-tab preference in session storage and leaves the viewport and capture permissions unchanged. The layout requires a landscape viewport of at least 900 × 501 CSS pixels. The [TV styles](../src/features/map/tv.css) scale the controls against a 1280 × 720 reference. The map keeps its own pixel coordinates and measures the space above the player. The dock uses the same YouTube iframe across layout changes.
+
+Check 960 × 540, HD, Full HD and 4K with a song playing. Verify the video stays in place when changing views and that arrow keys leave native seeking available. On the paired map, resize the window and check that the remote song and progress remain visible. Run `node --test tests/display.test.mjs tests/3d.test.mjs tests/tv-*.test.mjs`.
+
 The [Cast screen panel](../src/features/map/display.js) shows the rotation tip and **Enable desktop view** only on phones and tablets. It checks device information from the browser, including multi-touch support when iPadOS reports a Mac identity. A narrow desktop window or a touchscreen alone keeps the controls hidden. TV pairing and monitor selection remain independent of this setting.
 
 The receiver opens `/tv` and displays ten digits. Browsers derive keys at both ends. `/api/galaxy?tv=1` temporarily stores encrypted signaling for 180 seconds and the latest encrypted compatibility state for 30 seconds. Decryption keys remain at the endpoints.
 
-- **Direct map.** The receiver validates the selection and camera before rebuilding the desktop scene. Orbital views, including imported lists, suspend map updates.
+- **Direct map.** The receiver validates the selection and camera before drawing the map. The sender owns playback. The receiver shows track information and progress, with full screen and disconnect available from the remote. Orbital views, including imported lists, suspend map updates.
 - **Compatibility.** When direct WebRTC fails, devices exchange encrypted state through the server less frequently. Tab video and audio need a different transport.
 - **Entire tab.** Direct connectivity, capture support and an explicit user action are required. Select the Sonexo tab and optionally share audio. Canceling leaves the map available.
 
