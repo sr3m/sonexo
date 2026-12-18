@@ -896,11 +896,11 @@ const myOrbit=(()=>{
    const spot=arm[i];
    const {row,local,layer,index,via}=spot;
    if(local){
-    spot.point=orbitMoonPoint(point,plane,radius,turn,index,near);
+    spot.point=orbitMoonPoint(point,plane,radius,turn,index,near,spot.point);
     spot.width=diameter*(row.best?1.15:1)*(1+.21*spot.point.z);
    }else if(!scene.bands[layer]?.alpha)continue;
    else if(row.satellite){
-    spot.point=orbitMoonPoint(via.point,via.plane,via.width*1.2,via.turn,index,via.moons);
+    spot.point=orbitMoonPoint(via.point,via.plane,via.width*1.2,via.turn,index,via.moons,spot.point);
     spot.width=Math.max(scene.compact?5:7,via.width*.45)*(1+.16*spot.point.z);
    }else{
     const movement=planetMotion(time,index+layer*7,0,Math.max(12,spot.count),cameraTime);
@@ -1282,7 +1282,10 @@ const myOrbit=(()=>{
      light.style.animationDelay=(-.95-beam*1.31)+'s';
      world.append(light);
     }
-    el.light.style.offsetPath='path("'+path+'")';
+    if(el.light.route!==path){
+     el.light.route=path;
+     el.light.style.offsetPath='path("'+path+'")';
+    }
    }else if(el.light){el.light.remove();el.light=null}
    const size=sizeOf(i,point);
    if(labels)scene.covers.push({x:px,y:py,r:size/2});

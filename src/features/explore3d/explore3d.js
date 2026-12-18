@@ -358,6 +358,7 @@ const explorer3d=(()=>{
  const widths=new WeakMap();
  const groups=new WeakMap();
  const lens=new WeakMap();
+ const flatOrigins=new WeakMap();
  const number=v=>Math.round(v*10)/10;
  const pair=q=>number(q.x)+' '+number(q.y);
  function setPath(path,d){
@@ -456,9 +457,16 @@ const explorer3d=(()=>{
    for(const i of ids){
     const p=records[i];
     const {turn,radius,ease}=planetMotion(planetTime,i,depth,ids.length);
-    const theta=Math.atan2((p.y-cy)/h,(p.x-cx)/w);
-    const length=Math.hypot((p.x-cx)/w,(p.y-cy)/h);
-    const reach=depth?length:Math.min(length,Math.max(.28,.49-p.s/(2*Math.min(w,h))));
+    // Camera motion changes the phase, not the original position.
+    let origin=flatOrigins.get(p);
+    if(!origin||origin.w!==w||origin.h!==h||origin.cy!==cy||origin.depth!==depth||
+       origin.x!==p.x||origin.y!==p.y||origin.s!==p.s){
+     const dx=(p.x-cx)/w,dy=(p.y-cy)/h,length=Math.hypot(dx,dy);
+     const reach=depth?length:Math.min(length,Math.max(.28,.49-p.s/(2*Math.min(w,h))));
+     origin={w,h,cy,depth,x:p.x,y:p.y,s:p.s,theta:Math.atan2(dy,dx),length,reach};
+     flatOrigins.set(p,origin);
+    }
+    const {theta,length,reach}=origin;
     const r=(length+(reach-length)*ease)*radius;
     const x=cx+w*r*Math.cos(theta+turn),y=cy+h*r*Math.sin(theta+turn);
     points.set(i,{x,y,depth});
@@ -626,7 +634,8 @@ const explorer3d=(()=>{
      // Una sola cúbica sirve también para los destellos y Affinity Loop.
      const a=projected.get(side?j:records[i].parent)||camera.center;
      const [u,v]=camera.controls(a,b,wire);
-     const d='M'+pair(a)+'C'+pair(u)+' '+pair(v)+' '+pair(b);
+     // Projected endpoints are shared by adjacent curves for this frame only.
+     const d='M'+(a.svgPair??=pair(a))+'C'+pair(u)+' '+pair(v)+' '+(b.svgPair??=pair(b));
      let held=false;
      if(batch&&!side&&records[i].parent>=0){
       strokes+=d;

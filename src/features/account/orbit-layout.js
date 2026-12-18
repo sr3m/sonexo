@@ -58,15 +58,22 @@ function satellitePlane(parent,turn,pitch){
  const angle=.39*Math.sin(parent*2.4+.8+turn);
  return {angle,cos:Math.cos(angle),sin:Math.sin(angle),ratio:Math.cos(tilt),depth:Math.sin(tilt)};
 }
-function satellitePoint(plane,radius,theta){
+function satellitePoint(plane,radius,theta,out={}){
  const x=radius*Math.cos(theta),t=Math.sin(theta),y=radius*t*plane.ratio;
- return {x:x*plane.cos-y*plane.sin,y:x*plane.sin+y*plane.cos,z:t*plane.depth};
+ out.x=x*plane.cos-y*plane.sin;
+ out.y=x*plane.sin+y*plane.cos;
+ out.z=t*plane.depth;
+ return out;
 }
 
 // La cámara, la guía y cada luna comparten el mismo centro proyectado.
-function orbitMoonPoint(center,plane,radius,turn,index,count){
- const {x,y,z}=satellitePoint(plane,radius,turn+index*2*Math.PI/count);
- return {x:center.x+x,y:center.y+y,z,depth:z};
+function orbitMoonPoint(center,plane,radius,turn,index,count,out){
+ // Each moon owns its projection. Never reuse the parent or a sibling.
+ const point=satellitePoint(plane,radius,turn+index*2*Math.PI/count,out);
+ point.x+=center.x;
+ point.y+=center.y;
+ point.depth=point.z;
+ return point;
 }
 
 // Las sugerencias de una sola canción ocupan a lo sumo tres elipses

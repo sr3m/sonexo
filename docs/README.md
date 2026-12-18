@@ -268,6 +268,8 @@ Chromium simulated a 390 × 844 screen at 2× density with [Blinding Lights](htt
 | Event handlers with the view open | 1,665 | 711 |
 | DOM nodes after closing | 3,367 | 988 |
 
+The 2D renderer caches the initial angle and radius per record until its layout changes. Each 3D projection formats shared curve endpoints once. Each moon owns a reusable position object. Affinity Loop skips unchanged CSS values while the audio envelope keeps its own clock. Flight rendering rejects a trail only when its entire control triangle lies beyond one viewport edge, with clearance for the glow.
+
 The orbit canvas can keep a temporary sky bitmap up to 820,000 pixels in lightweight mode or 1,650,000 otherwise. Small accumulated movements reuse it. A resize, theme change or incoming nebula invalidates it. Links and beams still draw every frame. Exiting releases the auxiliary surface. Unsupported browsers draw directly.
 
 My Orbit reuses the curved SVG links as CSS motion paths for up to five solar pulses, three in lightweight views and one on constrained devices. The artwork clips to a circle after defocus so the selection ring stays sharp.

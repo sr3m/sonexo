@@ -279,9 +279,11 @@ const loopMotion=(()=>{
   const {el,from,to,edges}=binding;
   const pose=loopPose(f,from,to,duration);
   binding.f=f;
-  el.style.translate=pose.x.toFixed(2)+'px '+pose.y.toFixed(2)+'px';
-  el.style.setProperty('--arrival-scale',pose.scale.toFixed(4));
-  el.style.setProperty('--arrival-label',pose.caption.toFixed(3));
+  const translate=pose.x.toFixed(2)+'px '+pose.y.toFixed(2)+'px';
+  const scale=pose.scale.toFixed(4),label=pose.caption.toFixed(3);
+  if(binding.translate!==translate){el.style.translate=translate;binding.translate=translate}
+  if(binding.scale!==scale){el.style.setProperty('--arrival-scale',scale);binding.scale=scale}
+  if(binding.label!==label){el.style.setProperty('--arrival-label',label);binding.label=label}
   if(binding.outgoing!==pose.outgoing){
    const wasFading=binding.outgoing<1;
    binding.outgoing=pose.outgoing;

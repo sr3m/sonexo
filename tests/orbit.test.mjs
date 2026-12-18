@@ -555,3 +555,12 @@ test('El cálculo por etapas conserva el orden de las lunas y las afinidades al 
  assert.ok(count>groups.length);
  assert.deepEqual(step.value,env.orbitSongSystems(groups,undefined,{discover:true}));
 });
+
+test('Moon projection can reuse one output per satellite without moving its center',()=>{
+ const project=Function(read('features/account/orbit-layout.js')+';return orbitMoonPoint')();
+ const center=Object.freeze({x:20,y:30}),plane={cos:1,sin:0,ratio:.6,depth:.8};
+ const out=project(center,plane,10,0,0,4);
+ assert.deepEqual(out,{x:30,y:30,z:0,depth:0});
+ assert.equal(project(center,plane,10,0,1,4,out),out);
+ assert.deepEqual(out,{x:20,y:36,z:.8,depth:.8});
+});

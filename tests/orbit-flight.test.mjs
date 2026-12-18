@@ -264,3 +264,20 @@ test('Launch and dive draw through missing and late disk artwork without rebuild
  assert.equal(draws,3);
  assert.equal(tiles,5);
 });
+
+test('A star field skips distant trails while retaining visible points and curves',()=>{
+ const code=readFileSync(new URL('../src/features/share/flight-sky.js',import.meta.url),'utf8');
+ const sky=Function(code+';return flightSky')();
+ let strokes=0,points=0;
+ const ctx={globalAlpha:1,save(){},restore(){},translate(){},beginPath(){},moveTo(){},
+  quadraticCurveTo(){},stroke(){strokes++},fillRect(){points++}};
+ const {field}=sky(ctx,390,844,true);
+ field(195,422,.25,0,0,0);
+ field(195,422,.25,.55,.3,.6);
+ assert(points>0&&points<420);
+ assert(strokes>0);
+ const visible=[points,strokes];
+ field(-5000,-5000,.25,0,0,0);
+ field(-5000,-5000,.25,.55,.3,.6);
+ assert.deepEqual([points,strokes],visible);
+});

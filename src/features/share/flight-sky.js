@@ -82,27 +82,41 @@ function flightSky(ctx,w,h,compact){
   const outbound=phase!==undefined;
   const front=outbound&&phase<1?waveRadius(phase)*.89:0;
   const strength=ctx.globalAlpha;
-  const far=Math.hypot(Math.max(cx,w-cx),Math.max(cy,h-cy))/(1-warp*(outbound?.68:.42))+3;
+  const stretch=1-warp*(outbound?.68:.42);
+  const far=Math.hypot(Math.max(cx,w-cx),Math.max(cy,h-cy))/stretch+3;
+  const left=-cx-8,right=w-cx+8,top=-cy-8,bottom=h-cy+8;
   ctx.save();ctx.translate(cx,cy);
   for(const star of stars){
    const z=(star.depth+travel+1)%1,r=z*z*reach;
    if(r>far)continue;
    const arc=twist/(1+8*(r/size)**2),a=star.angle+arc;
-   const lens=warp*size*.085*Math.exp(-r/size*3);
    const dx=Math.cos(a),dy=Math.sin(a);
+   const d=star.weight*(.55+z);
+   const alpha=strength*Math.min(1,(.24+z)*star.weight*Math.min(1,z*9));
+   if(warp<.025){
+    const x=dx*r,y=dy*r;
+    if(x<left||x>right||y<top||y>bottom)continue;
+    ctx.globalAlpha=alpha;
+    ctx.fillStyle=star.blue?'#b7d7ff':'#ffe4c7';
+    ctx.fillRect(x,y,d,d);continue;
+   }
+   const lens=warp*size*.085*Math.exp(-r/size*3);
    // Refract starlight at the moving front. The outer limb compresses
    // approaching rays, then releases them as long streaks behind the ship.
    const delta=front?(r*Math.sqrt(1+.29*dy*dy)-front)/(.16*front):0;
    const pulse=front?warp*Math.exp(-delta*delta):0;
-   const end=r*(1+.13*pulse)+lens,tail=(1-warp*(outbound?.68:.42))*r+lens;
+   const end=r*(1+.13*pulse)+lens,tail=stretch*r+lens;
    const bend=arc*.72*warp+pulse*dx*.13;
-   ctx.globalAlpha=strength*Math.min(1,(.24+z)*star.weight*Math.min(1,z*9));
-   ctx.fillStyle=ctx.strokeStyle=star.blue?'#b7d7ff':'#ffe4c7';
-   const d=star.weight*(.55+z);
-   if(warp<.025){ctx.fillRect(dx*r,dy*r,d,d);continue}
-   ctx.lineWidth=d;ctx.beginPath();ctx.moveTo(dx*end,dy*end);
-   ctx.quadraticCurveTo(dx*(tail+end)/2-dy*end*bend*.28,dy*(tail+end)/2+dx*end*bend*.28,
-    Math.cos(a+bend)*tail,Math.sin(a+bend)*tail);
+   const x0=dx*end,y0=dy*end,x1=dx*(tail+end)/2-dy*end*bend*.28,y1=dy*(tail+end)/2+dx*end*bend*.28;
+   const x2=Math.cos(a+bend)*tail,y2=Math.sin(a+bend)*tail;
+   // A quadratic stays inside its control triangle, including curved trails
+   // with both endpoints outside. The margin covers the widest glow.
+   if((x0<left&&x1<left&&x2<left)||(x0>right&&x1>right&&x2>right)||
+      (y0<top&&y1<top&&y2<top)||(y0>bottom&&y1>bottom&&y2>bottom))continue;
+   ctx.globalAlpha=alpha;
+   ctx.strokeStyle=star.blue?'#b7d7ff':'#ffe4c7';
+   ctx.lineWidth=d;ctx.beginPath();ctx.moveTo(x0,y0);
+   ctx.quadraticCurveTo(x1,y1,x2,y2);
    ctx.stroke();
    if(outbound&&star.weight>1.04){
     ctx.globalAlpha*=warp*.18;
