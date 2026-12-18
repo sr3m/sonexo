@@ -317,31 +317,31 @@ button.sample[aria-busy="true"]::after {
 }
 
 /* El marcador abre una burbuja fuera de los contenedores que recortan el video. */
-#saveBubble {
+:is(#saveBubble,#playerOptions) {
   position: fixed; z-index: 100; width: min(264px, 100vw - 16px);
   padding: 6px; border-radius: 18px; border: 1px solid #ffffff29;
   background: #22232d; color: var(--ink); box-shadow: 0 10px 32px #0008;
   transform-origin: var(--tip) bottom;
 }
-#saveBubble::after {
+:is(#saveBubble,#playerOptions)::after {
   content: ""; position: absolute; bottom: -7px; left: calc(var(--tip) - 7px);
   width: 12px; height: 12px; transform: rotate(45deg);
   background: inherit; border: solid #ffffff29; border-width: 0 1px 1px 0;
 }
-#saveBubble button {
+:is(#saveBubble,#playerOptions) button {
   display: flex; width: 100%; gap: 11px; align-items: center; min-height: 44px;
   background: transparent; border: 0; border-radius: 12px; padding: 9px 11px;
   color: inherit; text-align: start; font-size: 14px;
 }
 #saveBubble > button { justify-content: flex-start }
-#saveBubble button:is(:hover,:focus-visible) { background: #ffffff10 }
-#saveBubble .ic { flex: none; color: var(--accent) }
+:is(#saveBubble,#playerOptions) button:is(:hover,:focus-visible) { background: #ffffff10 }
+:is(#saveBubble,#playerOptions) .ic { flex: none; color: var(--accent) }
 #saveBubble span { min-width: 0 }
 #saveBubble small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #bdbecb; margin-top: 3px }
 #saveBubble label { display: block; padding: 8px; font-size: 13px }
 #saveBubble input { display: block; margin-top: 6px; width: 100%; font-size: 16px; color: inherit; background: #101119; border: 1px solid #ffffff26; border-radius: 9px; padding: 8px }
 @media (prefers-reduced-motion: no-preference) {
-  #saveBubble:not([hidden]) { animation: saveBubbleIn 140ms ease-out }
+  :is(#saveBubble,#playerOptions):not([hidden]) { animation: saveBubbleIn 140ms ease-out }
   @keyframes saveBubbleIn { from { opacity: 0; transform: scale(.92) } }
 }
 
@@ -477,3 +477,27 @@ body:has(#player.matchesCenter:not([hidden])) main.idlePlayback .center .focus-a
 @media (min-width:681px) and (min-height:501px) {
   #player.servicesOnly.minimized :is(#playerTools,#volumeButton,#seek) { display: none }
 }
+
+#player #playerTools #playerMore { display: none }
+@media (max-width:680px), (max-height:500px) {
+  #player #playerTools #playerMore { display: flex }
+  #player.withSong #playerTools .icon { width: 100%; max-width: 42px; height: 42px }
+  #playerMore[aria-expanded=true] { background: #ffffff18; color: var(--accent) }
+}
+#playerOptions { width: min(230px,100vw - 16px) }
+#playerOptions > div { overflow-y: auto; overscroll-behavior: contain }
+#playerOptions button { justify-content: flex-start; aspect-ratio: auto; max-width: none }
+#playerOptions button.icon::after { content: attr(aria-label) }
+#playerOptions button[aria-pressed=true] { color: var(--accent) }
+#playerOptions button:disabled { display: none }
+#playerOptions .ic { width: 20px; height: 20px }
+
+#playerOptions #listenMore::before, #playerOptions #storeLink::before {
+  content: '↗'; color: var(--accent); width: 20px; text-align: center; font-size: 19px;
+}
+#playerOptions #storeLink { display: none }
+body:has(#player.withSong:not(.servicesOnly):has(:is(#playApple,#playSpotify)[aria-current=true]):has(#spotifyFrame[hidden])) #playerOptions #storeLink {
+  display: flex; align-items: center; min-height: 44px; gap: 11px; padding: 9px 11px;
+  color: inherit; font-size: 14px;
+}
+body:has(#player.servicesOnly) #playerOptions :is(#listenMore,#volumeButton) { display: none }

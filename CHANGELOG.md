@@ -6,6 +6,9 @@
 
 - **Important** Link Spotify playback to an eligible Sonexo profile with encrypted renewal and a separate unlink control.
 - **Important** Share My Orbit by link with a skippable rocket flight and let visitors save individual songs and albums.
+
+## 1.1.5 · 2026-12-17
+
 - **Minor** Fade the home orbit down and left before the spacecraft appears in the center.
 - **Minor** Ease the exit from the black hole into the home Sun with continuous arcs of light.
 - **Minor** Load flights on demand and reduce repeated work across maps, mobile displays and paired TVs.
@@ -15,6 +18,7 @@
 - **Minor** Reduce background rendering and reuse unchanged search results and playback controls.
 - **Minor** Start shared YouTube queues with the playing song and follow it with its closest connections.
 - **Minor** Build temporary YouTube queues from My Orbit with up to 100 videos, ranked by plays or sampled at random for larger orbits.
+- **Minor** Group secondary mobile player actions under More and keep playback controls in one row.
 
 ## 1.1.4 · 2026-12-17
 

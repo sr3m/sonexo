@@ -330,6 +330,8 @@ On phones, **Adjust affinity** comes first under **More options → Your music**
 
 The [panel controller](../src/shared/panel.js) keeps a stack of callbacks for menus that can be reopened. **Back** rebuilds the previous panel with current settings and restores its scroll position and triggering button when available. Reopening a panel after a service refresh adds no extra step. **×**, **Escape** and a click on the backdrop clear the stack. To check this, open **More → Playback → Change video**, go back twice and confirm that Playback has focus in More.
 
+On phones, use the bottom row to switch music sources, toggle Affinity Loop, save or open **More (⋯)**. More groups lyrics, the next song preview, album details, sharing, casting and volume. Video and service links appear there when available. Tap outside the menu or press Escape to dismiss it.
+
 The transport groups controls and tools in `#playerRows`. Without embedded video, the cover spans their height outside official Spotify and SoundCloud widgets. With YouTube, `display: contents` preserves the grid and the same iframe.
 
 The service bar checks available sessions. A failed YouTube attempt can fall back to an Apple preview while preserving the track and queue. Change video can show up to ten results. Lyrics mount below the viewer to keep the map visible.

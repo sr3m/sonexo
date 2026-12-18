@@ -135,11 +135,15 @@ function setupPlayerTools(){
  const code=readFileSync(new URL('../src/features/player/player-tools.js',import.meta.url),'utf8');
  const nodes={},events={},opened=[];
  let selected,focus;
- const $=id=>nodes[id]??={id,hidden:true,dataset:{},getBoundingClientRect:()=>({width:0}),classList:{toggle(k,v){this[k]=v}},
+ const $=id=>nodes[id]??={id,hidden:true,dataset:{},before(){},addEventListener(){},getBoundingClientRect:()=>({width:0}),classList:{toggle(k,v){this[k]=v}},
   setAttribute(k,v){this[k]=v},getAttribute(k){return this[k]},focus(){focus=id},
   contains(el){return this===el||id==='musicServices'&&el===selected},querySelector(){return selected}};
- const env={$,keyOf:v=>v.t,document:{addEventListener:(k,fn)=>events[k]=fn},
-  matchMedia:()=>({addEventListener:(k,fn)=>events[k]=fn}),graph:{},cur:track,
+ const media={matches:false,addEventListener:(k,fn)=>events[k]=fn};
+ const actions=new Set();
+ $('playerOptions').firstElementChild={style:{},append:el=>actions.add(el)};
+ const env={$,keyOf:v=>v.t,document:{addEventListener:(k,fn)=>events[k]=fn,
+  createComment:()=>({replaceWith:el=>actions.delete(el)})},
+  matchMedia:()=>media,graph:{},cur:track,
   currentSample:null,loadingSample:false,sampleRequest:0,idleSource:()=>'youtube',
   streaming:{},awaitingVideo:false,fullProblem:'',previewRetry:false,myOrbit:{exploreSong:v=>opened.push(v)},openRecord:v=>opened.push(v),
   names:{youtube:'YouTube',apple:'Apple Music',spotify:'Spotify',soundcloud:'SoundCloud'},
@@ -147,7 +151,7 @@ function setupPlayerTools(){
  const app=localizedModule({language:'es'},...Object.keys(env),code+
   '\nreturn {...playerTools,browse:(center,sample,atlas=null)=>{cur=center;currentSample=sample;graph.atlas=atlas;playerTools.sync()}}')(...Object.values(env));
  $('player').hidden=false;
- return {...app,$,events,opened,select:id=>{selected=$(id)},get focus(){return focus}};
+ return {...app,$,events,opened,media,actions,select:id=>{selected=$(id)},get focus(){return focus}};
 }
 test('Ver álbum abre la ficha de la canción que suena aunque cambie el mapa',()=>{
  const app=setupPlayerTools();
@@ -244,4 +248,23 @@ test('Explorar canciones abre la galaxia de la pista activa solo si no está cen
  assert.deepEqual(opened,[track,other]);
  browse(record,null);
  assert.equal(explore.hidden,true);
+});
+
+test('El menú móvil conserva las acciones originales y las devuelve al ampliar la pantalla',()=>{
+ const {media,actions,$,events,browse,opened}=setupPlayerTools();
+ browse(track,null);
+ assert.equal(actions.size,0);
+ const album=$('playerAlbum');
+ media.matches=true;
+ events.change();
+ assert.deepEqual([...actions].map(el=>el.id),[
+  'playerLyrics','peekNext','playerAlbum','playerShare','playerCast','volumeButton','listenMore','storeLink'
+ ]);
+ assert(actions.has(album));
+ album.onclick();
+ assert.deepEqual(opened,[track]);
+ media.matches=false;
+ events.change();
+ assert.equal(actions.size,0);
+ assert.equal($('playerAlbum'),album);
 });
