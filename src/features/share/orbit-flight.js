@@ -183,11 +183,12 @@ function orbitFlight(arrive,route='return'){
     {...focus,r:Math.min(focus.r,size*.18)}:{x:w/2,y:h/2,r:size*.07};
    points=Array.from(nodes.querySelectorAll('.node:not(.center) .art')).slice(0,32)
     .map(center).filter(p=>p.r&&p.x>0&&p.x<w&&p.y>0&&p.y<h);
-  }else{
-   target=center($('orbitSun'));
-   points=covers();
-  }
+  }else if(returning)measureArrival();
   destination.classList.add('landing');
+ }
+ function measureArrival(){
+  target=center($('orbitSun'));
+  points=covers();
  }
  function finish(){
   if(done)return;
@@ -214,7 +215,6 @@ function orbitFlight(arrive,route='return'){
     departure.style.scale=String(1-.57*away);
     departure.style.opacity=String(1-fade);
    }
-   if(t>=.31)transfer();
   }
   const focus=ease(t,.47,.695),dive=ease(t,.49,.795);
   const x=mix(w*.5,target?.x??w*.5,focus);
@@ -311,6 +311,12 @@ function orbitFlight(arrive,route='return'){
   nextFrame=(!nextFrame||now-nextFrame>interval?now:nextFrame)+interval;
   start??=now;
   const t=Math.min(1,(now-start)/duration);
+  // Separate the collection swap from reading the newly laid out covers.
+  // Check both milestones before settling, even after a long frame.
+  if(!returning&&t>=.31){
+   transfer();
+   if(!target&&t>=.41)measureArrival();
+  }
   if(t>=.85&&readyAt===undefined&&points){
    const waiting=!local&&points.some(p=>p.el.querySelector('img:not(.ready)'));
    if(!waiting||now-start>=duration+200){
@@ -319,7 +325,8 @@ function orbitFlight(arrive,route='return'){
    }
   }
   if(readyAt!==undefined&&now-readyAt>=settleTime)return finish();
-  ctx.clearRect(0,0,w,h);
+  // Outbound frames paint the whole sky opaquely once the map fades.
+  if(returning||t<.205)ctx.clearRect(0,0,w,h);
   if(!returning&&t<.84)outbound(t);
   else if(returning&&t<.60)inward(t);
   else{

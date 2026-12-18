@@ -153,7 +153,7 @@ test('La canción central comparte la luz del planeta activo sin textura solar n
 
 test('La cámara de fondo acompaña el giro, se reinicia en 2D y respeta reducir movimiento',()=>{
  const output=compile();
- for(const file of ['nebula-soft.webp','nebula-mist.webp','orbit-sky.webp', 'orbit-dust-384.webp', 'orbit-dust-640.webp'])assert.equal(output['assets/'+file].toString('ascii',8,12),'WEBP');
+ for(const file of ['nebula-soft.webp','nebula-mist.webp','orbit-sky.webp', 'orbit-dust-384.webp', 'orbit-dust-640.webp','flight-disk.webp'])assert.equal(output['assets/'+file].toString('ascii',8,12),'WEBP');
  assert.equal(output['assets/nebula.webp'],undefined);
  assert.doesNotMatch(output['assets/sonexo.css'],/nebula\.webp/);
  const motion=readFileSync(new URL('../src/features/motion/motion.js',import.meta.url),'utf8');

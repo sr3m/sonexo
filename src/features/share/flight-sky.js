@@ -1,7 +1,6 @@
-// Build the stellar disk once per journey. The arms follow a logarithmic
-// spiral, with small clusters, dark lanes and a much warmer central bulge.
-function flightDisk(random,compact){
- const n=compact?560:840,layer=solarCanvas(n,n),g=layer.getContext('2d');
+// The disk is baked on black for additive blending. Only the stars
+// that separate from the disk during approach need individual positions.
+function flightGrains(random,compact){
  const spread=()=>random()+random()+random()-1.5;
  const brush=color=>{
   const tile=solarCanvas(48,48),c=tile.getContext('2d');
@@ -11,30 +10,14 @@ function flightDisk(random,compact){
   return tile;
  };
  const grains=[],dust=['#8aabff','#ffd8af','#f98da9','#667def','#190e27'].map(brush);
- g.translate(n/2,n/2);g.scale(n/2,n/2);
- for(let pass=0;pass<3;pass++){
-  g.globalCompositeOperation=pass===1?'source-over':'lighter';
-  const count=[2100,1050,3500][pass];
-  for(let i=0;i<count;i++){
-   const r=.036+.86*random()**1.25;
-   const a=(i%2)*Math.PI-3.8*Math.log(r+.17)+.10*Math.sin(23*r)+
-    (i%7===0?1.15:0)+(pass===1?.21:0)+spread()*[.53,.15,.26][pass];
-   const x=r*Math.cos(a),y=r*Math.sin(a);
-   const extent=(.15+.85*random())*[.15,.082,.039][pass];
-   const ink=pass===1?4:r<.23?1:i%11===0?2:i%3===0?3:0;
-   g.globalAlpha=(1-r*r)*[.049,.42,.23][pass]*Math.min(1,.14+2*r);
-   g.drawImage(dust[ink],x-extent,y-extent,2*extent,2*extent);
-   if(pass!==2)continue;
-   if(i%(compact?10:5)===0)grains.push({x,y,ink,depth:(i%79)/79});
-   g.globalAlpha=(1-r*r)*(.11+random()*.72)*Math.min(1,.08+2.8*r);
-   g.fillStyle=ink===1?'#ffe2be':ink===2?'#ffb3cf':'#bfdcff';
-   for(let j=0;j<5;j++){
-    const d=(.26+random()**5*1.65)*2/n;
-    g.fillRect(x+spread()*.06,y+spread()*.06,d,d);
-   }
-  }
+ for(let i=0;i<(compact?350:700);i++){
+  const r=.036+.86*random()**1.25;
+  const a=(i%2)*Math.PI-3.8*Math.log(r+.17)+.10*Math.sin(23*r)+
+   (i%7===0?1.15:0)+spread()*.26;
+  const ink=r<.23?1:i%11===0?2:i%3===0?3:0;
+  grains.push({x:r*Math.cos(a),y:r*Math.sin(a),ink,depth:(i%79)/79});
  }
- return {layer,grains,dust};
+ return {grains,dust};
 }
 
 // The star field is projected around the vanishing point. Differential
@@ -46,7 +29,7 @@ function flightSky(ctx,w,h,compact){
   angle:random()*Math.PI*2,depth:random(),weight:.35+random()**2,blue:random()>.32
  }));
  const reach=Math.hypot(w,h),size=Math.min(w,h);
- let texture;
+ let texture,visibleAt;
  function glow(x,y,r,color,strength=1){
   if(r<=0||strength<=0)return;
   ctx.save();ctx.globalAlpha*=strength;
@@ -56,15 +39,24 @@ function flightSky(ctx,w,h,compact){
   ctx.fillStyle=light;ctx.fillRect(x-r,y-r,r*2,r*2);ctx.restore();
  }
  function galaxy(x,y,r,tilt,spin,aspect,dive=0){
-  texture??=flightDisk(random,compact);
+
   ctx.save();ctx.translate(x,y);ctx.rotate(tilt);ctx.globalCompositeOperation='lighter';
   ctx.scale(1,aspect);
   glow(0,0,r*.97,'#92446c',.44);
   ctx.save();ctx.rotate(spin);
-  ctx.globalAlpha*=.82;ctx.drawImage(texture.layer,-r,-r,2*r,2*r);
+  ctx.globalAlpha*=.82;
+  // Never stall ignition for network or decoding. Fade in a late disk.
+  if(flightBackdrop?.ready){
+   const now=performance.now();
+   visibleAt??=now;
+   ctx.save();ctx.globalAlpha*=Math.min(1,(now-visibleAt)/90);
+   ctx.drawImage(flightBackdrop.image,-r,-r,2*r,2*r);
+   ctx.restore();
+  }
   // Resolve the disk into individual stars at different distances. Nearby
   // grains overtake the camera while the core stays fixed on the new Sun.
   if(dive>0){
+   texture??=flightGrains(random,compact);
    const opacity=ctx.globalAlpha*Math.min(1,dive*7);
    for(const grain of texture.grains){
     const depth=1-dive*(.32+grain.depth*1.39);

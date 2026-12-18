@@ -13,7 +13,7 @@ const env=spanishModule('SEED','matchMedia','limit',[
  read('features/motion/idle-orbit.js').split('const idleOrbit=')[0],
  read('features/account/orbit-layout.js'),
  read('core/orbit.js').replace('export function','function'),
- 'return {savedLibraryRows,orbitDefocus,orbitArms,spiralPoint,spiralOrigin,orbitHandles,orbitLoopRoute,orbitGroups,orbitRadii,orbitBonds,coverDefocus,orbitViewport,orbitProject,orbitDisk,flatOrbitMatrix,orbitDiscover,orbitSongSystems,match,affinityKey,orbitEntry,orbitQueue,orbitRanking,galaxies,keyOf,linkedScore,related,musicNetwork,allSongs:()=>albums.flatMap(a=>a.tracks.map(t=>item(a,t))),songs:SEED.map(a=>item(a,a.tracks[1]))}'
+ 'return {savedLibraryRows,orbitDefocus,orbitArms,spiralPoint,spiralOrigin,orbitHandles,orbitLoopRoute,orbitGroups,orbitRadii,orbitBonds,coverDefocus,orbitViewport,orbitProject,orbitDisk,flatOrbitMatrix,orbitDiscover,orbitSongSystems,orbitSystemSteps,match,affinityKey,orbitEntry,orbitQueue,orbitRanking,galaxies,keyOf,linkedScore,related,musicNetwork,allSongs:()=>albums.flatMap(a=>a.tracks.map(t=>item(a,t))),songs:SEED.map(a=>item(a,a.tracks[1]))}'
 ].join('\n'))(JSON.parse(read('data/catalog.json')),()=>({matches:false}),(x,a,b)=>Math.min(b,Math.max(a,x)));
 const {orbitQueue,orbitRanking,songs,keyOf,galaxies}=env;
 const event=(i,kind='like',liked=true)=>({
@@ -545,4 +545,13 @@ test('Saved includes likes and bookmarks once, excluding play-only tracks',()=>{
  assert.equal(rows[3].bookmark,undefined);
  assert.equal(env.savedLibraryRows(entries,[]).length,2);
  assert.equal(env.savedLibraryRows([],[]).length,0);
+});
+
+test('El cálculo por etapas conserva el orden de las lunas y las afinidades al viajar',()=>{
+ const groups=songs.slice(0,22).map(v=>({v,key:keyOf(v),liked:true,plays:23}));
+ const stages=env.orbitSystemSteps(groups,undefined,{discover:true});
+ let count=0,step;
+ do{step=stages.next();count++}while(!step.done);
+ assert.ok(count>groups.length);
+ assert.deepEqual(step.value,env.orbitSongSystems(groups,undefined,{discover:true}));
 });

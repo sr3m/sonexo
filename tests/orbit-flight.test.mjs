@@ -222,3 +222,38 @@ test('Local travel handles interruptions exactly once before and after switching
   }
  }
 });
+
+test('The outward disk loads independently, once, and is absent on a return-only trip',async()=>{
+ const code=readFileSync(new URL('../src/features/share/flight-loader.js',import.meta.url),'utf8');
+ const images=[];
+ class Picture{constructor(){images.push(this)}}
+ const api=Function('motion','document','Image','loadFlight',code+';return {prepareFlight,disk:()=>flightBackdrop}')(
+  {enabled:true},{hidden:false},Picture,async()=>({}));
+ await api.prepareFlight(450,false);
+ assert.equal(images.length,0);
+ await api.prepareFlight();
+ assert.equal(api.disk().ready,false);
+ images[0].naturalWidth=704;
+ await images[0].onload();
+ assert.equal(api.disk().ready,true);
+ await api.prepareFlight();
+ assert.equal(images.length,1);
+});
+
+test('Launch and dive draw through missing and late disk artwork without rebuilding the spiral',()=>{
+ const code=readFileSync(new URL('../src/features/share/flight-sky.js',import.meta.url),'utf8');
+ const disk={image:{},ready:false};
+ let tiles=0,draws=0;
+ const ctx={globalAlpha:1,save(){},restore(){},scale(){},translate(){},rotate(){},
+  createRadialGradient(){return {addColorStop(){}}},fillRect(){},
+  drawImage(image){if(image===disk.image)draws++}};
+ const sky=Function('flightBackdrop','solarCanvas',code+';return flightSky')(disk,()=>{
+  tiles++;return {getContext:()=>ctx};
+ })(ctx,390,844,true);
+ sky.galaxy(195,240,100,0,0,.5);
+ assert.equal(tiles+draws,0);
+ disk.ready=true;
+ for(const dive of [0,.1,.6])sky.galaxy(195,240,100,0,0,.5,dive);
+ assert.equal(draws,3);
+ assert.equal(tiles,5);
+});

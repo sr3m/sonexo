@@ -252,7 +252,16 @@ function orbitGroups(kind,ranked,bookmarks=[]){
 // Una órbita por canción, también para marcadores y escuchas sin corazón.
 // El mapa puede pedir solo los centros cercanos a la cámara. Excluir siempre
 // la colección completa, incluidas otras ediciones de cada título.
-function orbitSongSystems(groups,indices=groups.keys(),{discover=false,previous}={}){
+function orbitSongSystems(...args){
+ const steps=orbitSystemSteps(...args);
+ let result;
+ do{result=steps.next()}while(!result.done);
+ return result.value;
+}
+
+// During flight, yield between rankings without changing the order in
+// which the systems reserve songs. Other callers finish synchronously.
+function* orbitSystemSteps(groups,indices=groups.keys(),{discover=false,previous}={}){
  const systems=new Map(),sources=[];
  if(!groups.length)return systems;
  const personal=new Set(groups.map(g=>g.key)),seen=new Set(groups.map(g=>affinityKey(g.v)));
@@ -303,6 +312,7 @@ function orbitSongSystems(groups,indices=groups.keys(),{discover=false,previous}
   const from=groups[parent],source={parent,from,near,outer,choices:choicesFor(from),next:0};
   sources.push(source);
   if(!near.length)take(source,near);
+  yield;
  }
  // Repartir por rondas evita que una canción agote las afinidades de otro
  // centro del mismo estilo antes de que este reciba su primera sugerencia.
@@ -357,6 +367,7 @@ function orbitSongSystems(groups,indices=groups.keys(),{discover=false,previous}
    if(!center)continue;
    center.layer=layer;
    const child={parent,from:center,outer,choices:choicesFor(center),next:0};
+   yield;
    const moon=take(child,outer);
    if(!moon){
     // No dibujar un sistema vacío ni retener la canción para otras ramas.

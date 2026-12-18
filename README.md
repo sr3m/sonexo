@@ -173,7 +173,7 @@ In [My Orbit](https://github.com/sr3m/sonexo/wiki/My-Orbit), **you are the Sun**
 
 > *Your gravity. Your journey. Your music.*
 
-Select the gold person beside the 3D cube on desktop or the three-dot menu on mobile. A short spacecraft flight takes you to your Sun. Tap the Sun to recenter. Close My Orbit to return through a black hole to the same map and zoom. Choose **Skip** or press Escape during either trip to arrive immediately. Reduced motion skips both trips. Exploring a song opens its map directly.
+Select the gold person beside the 3D cube on desktop or the three-dot menu on mobile. A short spacecraft flight takes you to your Sun while Sonexo prepares the moons in small batches. Tap the Sun to recenter. Close My Orbit to return through a black hole to the same map and zoom. Choose **Skip** or press Escape during either trip to arrive immediately. Reduced motion skips both trips. Exploring a song opens its map directly.
 
 On large displays and devices that struggle to draw the map, the nebula and distant stars stay still while the planets and beams keep moving. Search keeps the covers in place when online results match the local list. Playback controls reuse their icons until the playback state changes.
  Like a search result or save a track to add it immediately. When signed in, starting play **21** adds a track automatically without liking or saving it. Pausing and resuming count as a single play. Search selections influence ranking.

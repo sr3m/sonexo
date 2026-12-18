@@ -14,6 +14,7 @@
 - **Minor** Keep YouTube results in provider order when no preferred recording matches the requested edition.
 - **Minor** Run the version command through symbolic links on macOS and other systems.
 - **Minor** Add TV view for smart TVs and mirrored desktops with larger map labels, widescreen video, arrow navigation and a simplified paired display.
+- **Minor** Smooth spacecraft launch by reusing the spiral disk and preparing orbit recommendations across frames.
 
 ## 1.1.5 · 2026-12-17
 

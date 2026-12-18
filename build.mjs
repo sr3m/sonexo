@@ -221,7 +221,7 @@ const textures=drawSolarLayers((w,h)=>new OffscreenCanvas(w,h)).map(layer=>layer
 self.postMessage(textures,textures);`);
   new Script(solarWorker, {filename:'solar-worker.js'});
   const flight = compact([
-    'export default function run(arrive,route,{$,motion,tr,ic,myOrbit,idleOrbit,solarCanvas,solarLayers}){',
+    'export default function run(arrive,route,{$,motion,tr,ic,myOrbit,idleOrbit,solarCanvas,solarLayers,flightBackdrop}){',
     bundle(['features/share/solar-lens.js','features/share/flight-sky.js','features/share/orbit-flight.js']),
     'return orbitFlight(arrive,route);}'
   ].join('\n'));
@@ -269,7 +269,7 @@ self.postMessage(textures,textures);`);
     'assets/sonexo-wordmark.svg': source('assets/sonexo-wordmark.svg'),
     ...Object.fromEntries([
       'apple-touch-icon.png', 'sonexo-192.png', 'sonexo-512.png', 'sonexo-maskable.png',
-      'nebula-soft.webp', 'nebula-mist.webp', 'orbit-sun.png', 'orbit-sky.webp', 'orbit-dust-384.webp', 'orbit-dust-640.webp',
+      'nebula-soft.webp', 'nebula-mist.webp', 'orbit-sun.png', 'orbit-sky.webp', 'orbit-dust-384.webp', 'orbit-dust-640.webp', 'flight-disk.webp',
     ].map(name => {
       const path = 'assets/' + name;
       return [path, readFileSync(new URL('./src/' + path, import.meta.url))];

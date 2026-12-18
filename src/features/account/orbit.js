@@ -288,7 +288,7 @@ const myOrbit=(()=>{
   preparing=true;
   const initial=renderId,sky=$('orbitSky');
   try{
-   await prepareFlight(450);
+   await prepareFlight(450,!leaving);
    // Ignore a late download after navigation, another trip or a new search.
    if(active()!==leaving||$('orbitFlight')||$('orbitSky')!==sky||renderId!==initial||
       !overlay.hidden||!results.hidden||query.value)return;
@@ -441,8 +441,12 @@ const myOrbit=(()=>{
   gestures($('orbitSky'));
   // Enfocar la barra antes de crear las lunas para no obligar al navegador
   // a medir todas las portadas durante el mismo clic de apertura.
-  if(opening)$('orbitClose').focus({preventScroll:true});
-  measure();
+  // During a flight the dialog owns focus. The initial ResizeObserver
+  // notification measures the new map after the browser lays it out.
+  if(!opening||view||!$('orbitFlight')){
+   if(opening)$('orbitClose').focus({preventScroll:true});
+   measure();
+  }
   if(kind==='songs'&&selected&&Number.isFinite(selected.angle)){
    const index=groups.findIndex(row=>row.key===selected.key);
    if(index>=0){
@@ -711,19 +715,43 @@ const myOrbit=(()=>{
   // Al restaurar una lista, el panel desplaza la barra sin cambiar el mapa.
   if(overlay.hidden)app.classList.toggle('orbitSideControls',floor<rect.bottom&&margin>=324);
   app.style.setProperty('--orbit-floor',Math.max(0,rect.bottom-floor)+'px');
+  // Let the flight paint between mounting the toolbar and laying out planets.
+  if($('orbitFlight')&&!$('orbitSky').scene&&!system)return schedule();
   if(frame)cancelAnimationFrame(frame);
   layout();
  }
  const observer=new ResizeObserver(measure);
  function songLinks(indices,previous){
   const systems=orbitSongSystems(groups,indices,{discover:true,previous});
+  return linkArms(systems);
+ }
+ function linkArms(systems){
   const arms=orbitArms(systems,groups.length);
   let depth=0;
   for(const {outer} of systems.values())depth=Math.max(depth,outer.at(-1)?.layer||0);
   return {arms,systems,depth};
  }
- function loadSystems(indices){
-  const snapshot=songLinks(indices,links?.systems);
+ let preparingGroups;
+ function prepareSystems(indices){
+  if(preparingGroups===groups)return;
+  const source=preparingGroups=groups;
+  const steps=orbitSystemSteps(source,indices,{discover:true});
+  function advance(){
+   if(source!==groups||links||!active()){
+    if(preparingGroups===source)preparingGroups=null;
+    return;
+   }
+   const until=performance.now()+3;
+   let result;
+   do{result=steps.next()}while(!result.done&&performance.now()<until);
+   if(!result.done)return requestAnimationFrame(advance);
+   preparingGroups=null;
+   loadSystems(indices,linkArms(result.value));
+   schedule();
+  }
+  requestAnimationFrame(advance);
+ }
+ function loadSystems(indices,snapshot=songLinks(indices,links?.systems)){
   links=snapshot;
   const dead=()=>!active()||links!==snapshot;
   expandOrbitCatalog(groups,snapshot.systems,dead).then(changed=>{
@@ -1126,7 +1154,12 @@ const myOrbit=(()=>{
   const compact=h<270,density=limit(Math.sqrt(8/(radii.length||1)),.76,1);
   const unit=limit(Math.min(w,h)*.185,compact?40:50,142)*density;
   const songs=kind==='songs'&&groups.length>0;
-  if(songs&&!links)loadSystems(groups.slice(0,orbitWindowSize).map((_,i)=>i));
+  const flying=songs&&!!$('orbitFlight');
+  if(songs&&!links){
+   const indices=groups.slice(0,orbitWindowSize).map((_,i)=>i);
+   if(flying)prepareSystems(indices);
+   else loadSystems(indices);
+  }
   const tracking=following&&following.start!==null&&camera.playing;
   const target=tracking&&orbitPlaybackTarget(following.key,groups,links?.arms);
   let blend=1;
@@ -1172,7 +1205,7 @@ const myOrbit=(()=>{
    strong:'',faint:''
   })):[];
   const labels=songs&&unfold===1&&w>=720&&h>=390;
-  const scene={lean,opening,activeElement:document.activeElement,dots:[],dotPath:'',remaining:motion.lightweight?36:60,projection,rx:rx*zoom/fit,ry:Math.max(ry/fit,54)*zoom,phase,unfold,unit,small,compact,inner,step,bands,
+  const scene={lean,opening,activeElement:document.activeElement,dots:[],dotPath:'',remaining:flying?16:motion.lightweight?36:60,projection,rx:rx*zoom/fit,ry:Math.max(ry/fit,54)*zoom,phase,unfold,unit,small,compact,inner,step,bands,
    labels,labelHalf:Math.min(108,screenWidth*.3),favorites:[],candidates:[],covers:[{x:0,y:0,r:diameter/2+22}],focus:'',trace:''};
   visibleSongs=0;
   planets.classList.toggle('captions',labels);
@@ -1228,7 +1261,7 @@ const myOrbit=(()=>{
    if(remote)outerLinks+=path;
    else sunLinks+=path;
    const px=point.x,py=point.y;
-   const arm=songs&&links.arms.get(i);
+   const arm=songs&&links?.arms.get(i);
    const margin=arm?.length?Math.max(220,Math.max(scene.rx,scene.ry)*5*unfold):140;
    if(i!==target?.index&&(px<view.left-margin||px>view.right+margin||py<view.top-margin||py>view.bottom+margin))return;
    let el=mounted.get(i);
@@ -1278,7 +1311,7 @@ const myOrbit=(()=>{
   });
   if(scene.pending)schedule();
   if(labels&&!scene.pending)orbitCaptions(scene.favorites.concat(scene.candidates),scene.covers,view,panY);
-  if(!scene.pending&&songs&&groups.length>orbitWindowSize&&!pointers.size&&!automatic&&!target?.spot&&blend===1)updateWindow(slots);
+  if(!scene.pending&&songs&&links&&groups.length>orbitWindowSize&&!pointers.size&&!automatic&&!target?.spot&&blend===1)updateWindow(slots);
   if(groups.length){
    setOrbitPath(wires.sun,sunLinks);
    setOrbitPath(wires.outer,outerLinks);
