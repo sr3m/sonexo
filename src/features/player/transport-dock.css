@@ -51,29 +51,35 @@
     @media (max-width:500px) {
       --cover-size: var(--phone-cover);
     }
-    /* Keep skips beside Play even when only the forward action is available. */
+    /* Preserve the 102px transport height with or without queue controls. */
     @container transport (max-width:355px) {
       &:not(.servicesOnly) #playerRows #playerMain {
         display: grid;
-        grid-template-columns: repeat(5,minmax(0,1fr));
-        grid-template-rows: 20px 18px 24px 40px;
+        grid-template-columns: 40px repeat(3,minmax(0,1fr)) 40px;
+        grid-template-rows: 20px 18px 26px 38px;
+        &:has(#prevAudio[hidden]):has(#nextAudio[hidden]):has(#playerExplore[hidden]) {
+          grid-template-rows: 36px 26px 40px 0;
+          & #now { align-self: end }
+        }
         align-items: center;
         justify-items: center;
         gap: 0;
         & .playing { display: contents }
-        & :is(#now,#by) { grid-column: 1 / -1; width: 100%; min-width: 0; padding-inline: 4px 36px }
+        & :is(#now,#by) { grid-column: 2 / -2; width: 100%; min-width: 0; padding-inline: 7px }
         & #now { grid-row: 1 }
         & #by { grid-row: 2 }
-        & #closeAudio { grid-area: 1 / -2 / 3 / -1; justify-self: end }
-        & #seek { grid-area: 3 / 1 / 4 / -1; width: calc(100% - 12px); height: 24px; margin: 0 }
+        & #closeAudio { grid-area: 1 / -2 / 3 / -1; align-self: start }
+        & #seek { grid-area: 3 / 2 / 4 / -2; width: calc(100% - 14px); height: 100%; margin: 0 }
         & :is(#prevAudio,#toggleAudio,#nextAudio,#playerExplore,#playerHeart,#closeAudio) {
           width: min(100%,40px); height: auto; aspect-ratio: 1;
         }
-        & #playerExplore { grid-area: 4 / 1 }
+        & #playerExplore { grid-area: 4 / 3 }
         & #prevAudio { grid-area: 4 / 2 }
-        & #toggleAudio { grid-area: 4 / 3 }
+        & #toggleAudio { grid-area: 1 / 1 / 4 / 2 }
         & #nextAudio { grid-area: 4 / 4 }
-        & #playerHeart { grid-area: 4 / 5 }
+        & #playerHeart { grid-area: 3 / 5 / 5 / 6; align-self: center }
+        & :is(#prevAudio,#nextAudio,#playerExplore) { max-width: 38px }
+        & #closeAudio { max-width: 38px }
       }
     }
   }

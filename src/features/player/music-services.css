@@ -467,7 +467,7 @@ body:has(#player.matchesCenter:not([hidden])) main.idlePlayback .center .focus-a
   #player.servicesOnly.withSong #playerMain { flex-wrap: nowrap; gap: 8px }
   #player.servicesOnly.withSong :is(#volumeButton,#closeAudio,#seek) { display: none }
   #player.servicesOnly.withSong #playerArt { margin: 0 }
-  #player.servicesOnly.withSong #playerStart { order: 1; flex: none; width: 40px; height: 40px }
+  #player.servicesOnly.withSong #playerStart { order: -1; flex: none; width: 40px; height: 40px }
   #player.servicesOnly.withSong .playing { order: 0; flex: 1; min-width: 0; text-align: center }
   #player.servicesOnly.withSong #now {
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
