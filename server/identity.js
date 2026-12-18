@@ -40,7 +40,7 @@ export function identityService({env=process.env,fetchToken=fetch,publicKeys=key
   googleRedirect:()=>config('google',env)?.popup===false,
   begin(provider,origin,local,remove=false,link=false){
    const service=config(provider,env);
-   if(!service||link&&(remove||provider!=='google'))return null;
+   if(!service||link&&(remove||!['google','github'].includes(provider)))return null;
    const verifier=randomBytes(32).toString('base64url');
    const flow=[provider,link?'link':remove?'delete':'login',Date.now(),verifier].join('.');
    const ticket={cookie:flowCookie(local,flow),...(link?{linkKey:sha('link:'+flow)}:{})};
@@ -84,7 +84,7 @@ export function identityService({env=process.env,fetchToken=fetch,publicKeys=key
      if(!user.ok)throw Error();
      const {id}=await user.json();
      if(!Number.isSafeInteger(id)||id<=0)throw Error();
-     return {provider,action,subject:String(id)};
+     return {provider,action,subject:String(id),...(action==='link'?{linkKey:sha('link:'+flow)}:{})};
     }
     id_token=token.id_token;
    }

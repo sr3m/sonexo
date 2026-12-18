@@ -57,52 +57,88 @@ async function authorizeProfile(provider,button,remove=false){
   $('authMsg').textContent=err.status>=500?profileFailure(err.status):tr('No se pudo iniciar la conexión. Vuelve a intentarlo.','Could not connect. Try again.');
  }
 }
-async function googleAccount(){
+async function accountMethods(){
  const box=$('googleAccount');
- function linked(){
-  box.innerHTML='<p class="googleLinked" role="status">'+ic('ok')+tr('Cuenta de Google vinculada','Google account linked')+'</p>';
+ const primary=profileSession.provider;
+ const labels={google:'Google',github:'GitHub',apple:'Apple'};
+ const confirmAgain=tr('Vuelve a entrar con ','Sign in again with ')+labels[primary]+tr(' y reintenta en los próximos 10 minutos.',' and try again within 10 minutes.');
+ function linked(label){
+  const item=document.createElement('p');
+  item.className='googleLinked';
+  item.setAttribute('role','status');
+  item.innerHTML=ic('ok')+esc(label);
+  box.append(item);
  }
- if(profileSession.googleLinked)return linked();
- try{
-  const {providers}=await profileSession.providers();
-  if(!box.isConnected||!providers.includes('google'))return;
- }catch{return}
- const external=['apple','github'].includes(profileSession.provider);
- box.innerHTML='<details><summary>'+tr('Vincular cuenta de Google','Link Google account')+'</summary>'+
-  '<p>'+tr('Podrás entrar con Google o con tu acceso actual. Conservarás tu biblioteca y tus ajustes.',
-   'Sign in with Google or keep using your current sign-in method. Your library and settings stay with this profile.')+'</p>'+
-  '<form id="googleLinkForm">'+(external?'':'<label>'+tr('Confirma tu contraseña de Sonexo','Confirm your Sonexo password')+
-   '<input name="password" required type="password" autocomplete="current-password" minlength="12" maxlength="128"></label>')+
-  '<button type="submit" class="chip">'+tr('Continuar','Continue')+'</button></form>'+
-  '<small role="status"></small></details>';
- const form=$('googleLinkForm'),button=form.querySelector('button'),msg=box.querySelector('small');
- form.onsubmit=async e=>{
-  e.preventDefault();
-  if(button.disabled)return;
-  button.disabled=true;
-  const slot=document.createElement('div');
-  slot.className='googleSignIn';
-  form.after(slot);
-  const password=form.elements.password?.value;
-  form.reset();
-  msg.textContent=tr('Un momento…','One moment…');
-  function failed(err,fromGoogle=false){
-   slot.remove();form.hidden=false;button.disabled=false;
-   msg.textContent=err.status>=500?profileFailure(err.status):
-    err.status===409&&fromGoogle?tr('Esa cuenta de Google ya pertenece a otro perfil de Sonexo. Elige otra.','That Google account already belongs to another Sonexo profile. Choose another one.'):
-    err.status===409?tr('Tu perfil cambió. Recarga la página antes de volver a intentarlo.','Your profile changed. Reload the page before trying again.'):
-    fromGoogle?tr('No se pudo confirmar la cuenta de Google. Inténtalo de nuevo.','Could not confirm the Google account. Try again.'):
-    err.status===429?tr('Espera un minuto antes de reintentar.','Wait a minute before retrying.'):
-    err.status===401&&external?tr('Vuelve a iniciar sesión para confirmar tu identidad.','Sign in again to confirm your identity.'):
-    err.status===401?tr('Verifica tu contraseña y vuelve a intentarlo.','Check your password and try again.'):
-    tr('No se pudo vincular Google. Inténtalo de nuevo.','Could not link Google. Try again.');
-  }
-  try{
-   await profileSession.authorize('google',{host:slot,link:true,password,onLinked:linked,onError:err=>failed(err,true)});
-   form.hidden=true;
-   msg.textContent=tr('Elige la cuenta de Google que quieres vincular.','Choose the Google account you want to link.');
-  }catch(err){failed(err)}
- };
+ function section(label,html){
+  const details=document.createElement('details');
+  details.innerHTML='<summary>'+esc(label)+'</summary><form>'+html+'</form><small role="status"></small>';
+  box.append(details);
+  const form=details.querySelector('form');
+  return {form,msg:details.querySelector('small'),button:form.querySelector('button')};
+ }
+ function failure(err){
+  if(err.status===401)return primary?confirmAgain:tr('Verifica tu contraseña.','Check your password.');
+  if(err.status===429)return tr('Espera un minuto antes de reintentar.','Wait a minute before retrying.');
+  if(err.status===409)return tr('Ese acceso ya está en uso. Los perfiles se mantienen separados.','That sign-in is already in use. Profiles remain separate.');
+  return tr('No se pudo vincular. Inténtalo de nuevo.','Could not link. Try again.');
+ }
+ box.innerHTML='<h3>'+tr('Métodos de acceso','Sign-in methods')+'</h3><p>'+tr('Todos abren la misma biblioteca y Mi Órbita.','All open the same library and My Orbit.')+'</p>';
+ if(primary)linked(labels[primary]+tr(' · Principal',' · Primary'));
+ const username=primary?profileSession.localUsername:profileSession.name;
+ if(username)linked(tr('Usuario · ','Username · ')+username);
+ if(primary!=='google'&&profileSession.googleLinked)linked('Google');
+ if(primary!=='github'&&profileSession.githubLinked)linked('GitHub');
+ if(!username){
+  const {form,msg,button}=section(tr('Añadir usuario y contraseña','Add username and password'),
+   '<label>'+tr('Nuevo usuario de Sonexo','New Sonexo username')+
+   '<input required name="username" autocomplete="username" pattern="[a-zA-Z0-9_\\-]{3,32}" minlength="3" maxlength="32"></label>'+
+   '<label>'+tr('Contraseña · 12 caracteres como mínimo','Password · At least 12 characters')+
+   '<input required type="password" name="password" autocomplete="new-password" minlength="12" maxlength="128"></label>'+
+   '<label>'+tr('Repite la contraseña','Repeat password')+
+   '<input required type="password" name="repeat" autocomplete="new-password" minlength="12" maxlength="128"></label>'+
+   '<button class="chip" type="submit">'+tr('Añadir acceso','Add sign-in')+'</button>');
+  form.onsubmit=async e=>{
+   e.preventDefault();
+   if(button.disabled)return;
+   const {username,password,repeat}=form.elements;
+   if(password.value!==repeat.value){msg.textContent=tr('Las contraseñas no coinciden.','Passwords do not match.');return}
+   button.disabled=true;
+   try{
+    await profileSession.linkLocal(username.value,password.value);
+    if(box.isConnected)accountMethods();
+   }catch(err){msg.textContent=failure(err);button.disabled=false}
+  };
+ }
+ let providers;
+ try{({providers}=await profileSession.providers())}catch{return}
+ if(!box.isConnected)return;
+ for(const kind of ['google','github']){
+  if(!providers.includes(kind)||profileSession[kind+'Linked'])continue;
+  const {form,msg,button}=section(tr('Vincular cuenta de ','Link ')+labels[kind]+tr('',' account'),
+   (primary?'':'<label>'+tr('Confirma tu contraseña de Sonexo','Confirm your Sonexo password')+
+    '<input name="password" required type="password" autocomplete="current-password" minlength="12" maxlength="128"></label>')+
+   '<button type="submit" class="chip">'+tr('Continuar','Continue')+'</button>');
+  form.onsubmit=async e=>{
+   e.preventDefault();
+   if(button.disabled)return;
+   button.disabled=true;
+   const slot=document.createElement('div');
+   slot.className='googleSignIn';
+   form.after(slot);
+   const password=form.elements.password?.value;
+   form.reset();
+   msg.textContent=tr('Un momento…','One moment…');
+   function failed(err){
+    slot.remove();form.hidden=false;button.disabled=false;
+    msg.textContent=failure(err);
+   }
+   try{
+    await profileSession.authorize(kind,{host:slot,link:true,password,onLinked:accountMethods,onError:failed});
+    form.hidden=true;
+    msg.textContent=tr('Elige la cuenta que quieres vincular.','Choose the account you want to link.');
+   }catch(err){failed(err)}
+  };
+ }
 }
 function profilePanel(register=false,like=null){
  const user=profileSession.name;
@@ -200,7 +236,7 @@ function libraryPanel(){
  $('importPlaylist').onclick=()=>showPlaylistImport();
  if(user){
   if(profileSession.signIn==='unavailable')$('authMsg').textContent=profileFailure(503);
-  googleAccount();
+  accountMethods();
   $('profileMusic').onclick=accountPanel;
   $('openOrbit').onclick=myOrbit.enter;
   $('clearOrbit').onclick=()=>{

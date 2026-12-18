@@ -62,6 +62,8 @@ function passwordHash(password,salt){
 }
 function view(row){
   return {name:row.name,preferences:row.preferences,revision:row.revision,
+    ...(row.githubLink?{githubLinked:true}:{}),
+    ...(row.localLink?{localUsername:row.localLink.name}:{}),
     ...(row.googleLink?{googleLinked:true}:{}),
     ...(row.provider?{provider:row.provider}:{}),...(row.orbit?{orbit:row.orbit}:{})};
 }
@@ -109,64 +111,70 @@ function unavailable(e){
   console.error('profile-store '+e.message);
   return true;
 }
-async function startSession(store,id,row,etag){
+async function startSession(store,id,row,etag,method){
   const token=secret();
   row.sessions=row.sessions.filter(s=>s.expires>Date.now()).slice(-4);
-  row.sessions.push({id:hash(token),expires:Date.now()+life*1000});
+  row.sessions.push({id:hash(token),method,expires:Date.now()+life*1000});
   await store.write(id,row,etag);
   return id+'.'+token;
 }
 
-// El identificador de Google ocupa el mismo espacio que una cuenta creada
-// con Google. Solo contiene una referencia. Las dos partes deben coincidir
-// incluso si se elimina el perfil y se vuelve a registrar el mismo nombre.
-async function resolveIdentity(store,id){
+// Alias records grant access only when the owner has the matching random key.
+function recentOwner(row,session){
+  return row.provider&&session.method===row.provider&&session.expires>=Date.now()+(life-600)*1000;
+}
+async function resolveIdentity(store,id,kind){
   const entry=await store.load(id);
   const ref=entry?.data;
   if(!ref?.linkedTo)return {id,entry};
   const owner=await store.load(ref.linkedTo);
-  const link=owner?.data.googleLink;
+  if((ref.kind||'google')!==kind)throw Error();
+  const link=owner?.data[kind+'Link'];
   if(link?.id===id&&link.key===ref.key)return {id:ref.linkedTo,entry:owner};
   // Evitar usar o retirar la reserva entre las dos escrituras del vínculo.
-  if(ref.until>Date.now()&&owner?.data.sessions.some(s=>s.googleFlow===ref.flow))throw Error();
+  if(ref.until>Date.now()&&(kind==='local'||owner?.data.sessions?.some(s=>s[kind+'Flow']===ref.flow)))throw Error();
   // Recuperar una reserva abandonada o un borrado interrumpido.
   await store.remove(id,entry.etag);
   return {id};
 }
-async function linkGoogle(store,auth,googleId,linkKey){
+async function linkIdentity(store,auth,kind,aliasId,linkKey,credentials={}){
   if(!auth.id||!linkKey)throw Error();
   const owner=await store.load(auth.id);
   const session=validSession(owner?.data,auth.session);
-  if(!session||session.googleFlow!==linkKey||owner.data.provider==='google')throw Error();
-  if(owner.data.googleLink||(await resolveIdentity(store,googleId)).entry)return 'conflict';
+  if(!session||owner.data.provider===kind)throw Error();
+  if(kind==='local'){
+    if(!recentOwner(owner.data,session))throw Error();
+  }else if(session[kind+'Flow']!==linkKey)throw Error();
+  if(owner.data[kind+'Link']||(await resolveIdentity(store,aliasId,kind)).entry)return 'conflict';
   const key=secret();
   try{
-    await store.write(googleId,{linkedTo:auth.id,key,flow:linkKey,until:Date.now()+600000});
+    await store.write(aliasId,{linkedTo:auth.id,kind,key,flow:linkKey,until:Date.now()+600000});
   }catch(e){
     if(conflict(e))return 'conflict';
-    if((await store.load(googleId))?.data.key!==key)throw e;
+    if((await store.load(aliasId))?.data.key!==key)throw e;
   }
-  delete session.googleFlow;
-  owner.data.googleLink={id:googleId,key};
+  delete session[kind+'Flow'];
+  owner.data[kind+'Link']={id:aliasId,key,...credentials};
   try{
     await store.write(auth.id,owner.data,owner.etag);
   }catch(e){
     // Ante un fallo de red, la escritura pudo haberse completado.
     const latest=await store.load(auth.id);
-    if(latest?.data.googleLink?.key===key)return 'linked';
-    const alias=await store.load(googleId);
-    if(alias?.data.key===key)await store.remove(googleId,alias.etag);
+    if(latest?.data[kind+'Link']?.key===key)return 'linked';
+    const alias=await store.load(aliasId);
+    if(alias?.data.key===key)await store.remove(aliasId,alias.etag);
     throw e;
   }
   return 'linked';
 }
 async function removeProfile(store,id,existing){
-  const link=existing.data.googleLink;
-  const alias=link&&await store.load(link.id);
   await store.remove(id,existing.etag);
-  if(alias?.data.linkedTo===id&&alias.data.key===link.key){
-    // El perfil ya se eliminó. Si falla la limpieza, resolveIdentity la reintenta.
-    try{await store.remove(link.id,alias.etag)}catch{}
+  for(const link of [existing.data.googleLink,existing.data.githubLink,existing.data.localLink]){
+    if(!link)continue;
+    try{
+      const alias=await store.load(link.id);
+      if(alias?.data.linkedTo===id&&alias.data.key===link.key)await store.remove(link.id,alias.etag);
+    }catch{} // resolveIdentity retries interrupted cleanup.
   }
 }
 
@@ -191,8 +199,8 @@ export function identityCallback(store=privateStore,local=false,identity=identit
       const id=hash(provider+':'+subject);
       const auth=readSession(req,local);
       if(action==='link'){
-        if(provider!=='google')throw Error();
-        result=await linkGoogle(store,auth,id,linkKey);
+        if(!['google','github'].includes(provider))throw Error();
+        result=await linkIdentity(store,auth,provider,id,linkKey);
       }else if(action==='delete'){
         const existing=await store.load(id);
         if(auth.id!==id||existing?.data.provider!==provider||!validSession(existing.data,auth.session))throw Error();
@@ -200,10 +208,10 @@ export function identityCallback(store=privateStore,local=false,identity=identit
         cookies.push(sessionCookie(local,''));
         result='deleted';
       }else{
-        const owner=await resolveIdentity(store,id);
+        const owner=await resolveIdentity(store,id,provider);
         const row=owner.entry?.data||{provider,name:({github:'GitHub',apple:'Apple',google:'Google'})[provider]+' · '+id.slice(0,16),
           sessions:[],preferences:{},revision:0};
-        cookies.push(sessionCookie(local,await startSession(store,owner.id,row,owner.entry?.etag)));
+        cookies.push(sessionCookie(local,await startSession(store,owner.id,row,owner.entry?.etag,provider)));
         result='ok';
       }
     }catch(e){
@@ -249,35 +257,46 @@ export function profileHandler(store=privateStore,local=false,identity=identityS
           const owner=await store.load(auth.id),row=owner?.data;
           const session=validSession(row,auth.session);
           if(!session||row.name!==name)return send(401);
-          if(row.provider==='google'||row.googleLink)return send(409);
-          if(row.provider==='apple'||row.provider==='github'){
-            // La sesión externa debe haberse iniciado en los últimos diez minutos.
-            if(session.expires<Date.now()+(life-600)*1000)return send(401);
+          if(row.provider===body.provider||row[body.provider+'Link'])return send(409);
+          if(row.provider){
+            if(!recentOwner(row,session))return send(401);
           }else{
             if(typeof password!=='string'||password.length<12||password.length>128)return send(401);
             if(throttle(auth.id,8))return send(429);
             if(!timingSafeEqual(await passwordHash(password,row.salt),Buffer.from(row.verifier,'hex')))return send(401);
           }
-          session.googleFlow=flow.linkKey;
+          session[body.provider+'Flow']=flow.linkKey;
           await store.write(auth.id,row,owner.etag);
         }
         res.setHeader('Set-Cookie',flow.cookie);
         return send(200,flow.url?{url:flow.url}:{clientId:flow.clientId,nonce:flow.nonce});
       }
-      if(action==='register'||action==='login'){
+      if(action==='register'||action==='login'||action==='linkLocal'){
         if(typeof name!=='string'||!/^[a-z0-9_-]{3,32}$/i.test(name)||typeof password!=='string'||
            password.length<12||password.length>128)return send(400);
         const id=hash(name.toLowerCase());
         const ip=req.headers['x-vercel-forwarded-for']||req.socket?.remoteAddress||'unknown';
         if(throttle('ip:'+ip,18)||throttle(id,8))return send(429);
-        const existing=await store.load(id);
-        const current=existing?.data;
-        const salt=current?.salt||secret();
+        if(action==='linkLocal'){
+          const auth=readSession(req,local);
+          if(!auth.id)return send(401);
+          const owner=(await store.load(auth.id))?.data;
+          const active=validSession(owner,auth.session);
+          if(!active||!recentOwner(owner,active)||body.batchKey!==hash('orbit:'+auth.session).slice(0,24))return send(401);
+          if(owner.localLink)return send(409);
+          const salt=secret(),verifier=(await passwordHash(password,salt)).toString('hex');
+          const result=await linkIdentity(store,auth,'local',id,secret(),{name,salt,verifier});
+          return result==='linked'?send(200,{localUsername:name}):send(409);
+        }
+        const owner=await resolveIdentity(store,id,'local');
+        const current=owner.entry?.data;
+        const credentials=owner.id===id?current:current.localLink;
+        const salt=credentials?.salt||secret();
         const derived=await passwordHash(password,salt);
-        if(action==='login'&&(!current||!timingSafeEqual(derived,Buffer.from(current.verifier,'hex'))))return send(401);
+        if(action==='login'&&(!credentials||!timingSafeEqual(derived,Buffer.from(credentials.verifier,'hex'))))return send(401);
         if(action==='register'&&current)return send(409);
         const row=current||{name,salt,verifier:derived.toString('hex'),sessions:[],preferences:{},revision:0};
-        setCookie(await startSession(store,id,row,existing?.etag));
+        setCookie(await startSession(store,owner.id,row,owner.entry?.etag,'local'));
         return send(200,view(row));
       }
       const {id,session}=readSession(req,local);

@@ -27,7 +27,7 @@
 .libraryPanel :is(#authMsg,#galaxyStatus):empty { display: none }
 .libraryPanel :is(#authMsg,#galaxyStatus) { color: var(--accent) }
 #googleAccount:empty { display: none }
-#googleAccount { border-bottom: 1px solid var(--line); padding-bottom: 8px }
+#googleAccount { display: grid; gap: 8px; overflow-wrap: anywhere; border-bottom: 1px solid var(--line); padding-bottom: 8px }
 #googleAccount summary { font-weight: 600 }
 #googleAccount :is(form,.googleSignIn,small) { margin-top: 12px }
 #googleAccount small { display: block; margin-bottom: 8px }

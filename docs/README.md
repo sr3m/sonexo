@@ -28,6 +28,12 @@ Register a dedicated GitHub OAuth App with homepage `https://www.sonexo.app/` an
 
 The server validates state and exchanges the code using PKCE S256. It requests no additional scopes and uses the temporary token only for GET /user. The account key hashes the provider and numeric GitHub ID. Changing the GitHub username preserves the same library. Deletion requires a matching GitHub identity and active Sonexo session.
 
+### Linked sign-in methods
+
+Start in My library → Sign-in methods. The original profile owns the library, settings and orbit. Local owners confirm their password before adding an OAuth identity. External owners must authenticate with their primary provider within ten minutes. Secondary logins do not count as primary confirmation. Only the original method can confirm profile deletion.
+
+A provider callback must match the pending link in the initiating session. Adding a local username uses the session batch key and a new salted scrypt verifier. Alias records and their owner must share a random key. Legacy aliases without a provider type resolve as Google. The server checks for conflicts before writing and never replaces an existing identity. Deletion releases all aliases.
+
 ## Startup and search
 
 ~~~mermaid

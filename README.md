@@ -258,11 +258,11 @@ The [artwork loader](src/shared/artwork.js) requests visible images, shares resu
 
 ### Storage and privacy
 
-Choose **Continue with GitHub** in **My profile** to create or reopen a separate Sonexo library. Matching email addresses never merge profiles. [Configure GitHub sign-in](docs/README.md#github-sign-in).
+Choose **Continue with GitHub** in **My profile** to create or reopen your Sonexo library. Matching email addresses never merge profiles. [Configure GitHub sign-in](docs/README.md#github-sign-in).
 
 Guest saves live in the browser. Accounts keep their own library, galaxies, playlists, selected videos and preferences in private storage. Recent account searches remain in the tab. My Orbit syncs likes and per-recording counters. A resume link can remain available locally for 24 hours. See the [privacy notice](https://www.sonexo.app/privacidad).
 
-Create an account under **More → My profile**. Store the password securely because local accounts have no email recovery. The server uses scrypt with a random salt and a 30-day HttpOnly session cookie. Deletion requires the original password or identity confirmation. To add Google, first sign in to the existing account, choose **Link Google account** and confirm your password or a recent Apple or GitHub session within ten minutes. Use a Google identity without a Sonexo profile. Existing profiles stay separate. [Accounts and sync](https://github.com/sr3m/sonexo/wiki/Accounts)
+Create an account under **More → My profile**. Store the password securely because local accounts have no email recovery. The server uses scrypt with a random salt and a 30-day HttpOnly session cookie. Deletion requires the original password or identity confirmation. Open **My library → Sign-in methods** from the profile you want to keep. GitHub users can add Google, a new username and password, or both. Google and local users can link GitHub here before using it on the welcome screen. Confirm your original Sonexo password or sign in through your primary provider within the last ten minutes. Each method opens the same library and My Orbit. Use identities without an existing Sonexo profile. Existing profiles stay separate. [Accounts and sync](https://github.com/sr3m/sonexo/wiki/Accounts)
 
 [Local storage](src/core/storage.js) keys use the `sonexo.v1.` prefix. Session keys below are shown in full for Spotify.
 

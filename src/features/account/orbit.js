@@ -75,7 +75,7 @@ const myOrbit=(()=>{
  function ready(view){
   if(profileSession.signIn==='linked'||profileSession.signIn==='conflict'){
    if(profileSession.name)libraryPanel();
-   if(profileSession.signIn==='conflict')notify(tr('Esa cuenta de Google ya pertenece a otro perfil.','That Google account already belongs to another profile.'));
+   if(profileSession.signIn==='conflict')notify(tr('Esa cuenta ya pertenece a otro perfil.','That account already belongs to another profile.'));
   }
   if(profileSession.signIn==='error')notify(tr('No se pudo confirmar tu identidad. Inténtalo de nuevo.','Could not verify your identity. Try again.'));
   if(profileSession.signIn==='deleted')notify(tr('Cuenta eliminada','Account deleted'));

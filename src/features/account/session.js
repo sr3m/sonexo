@@ -217,6 +217,13 @@ const profileSession=(()=>{
  return {init,change,flush,set,status,prefix,record,authorize,signIn,spotify,
   get spotifyPlayback(){return current?.spotifyPlayback},
   providers:()=>request('providers'),
+  async linkLocal(name,password){
+   if(!current||!await flush())throw Error();
+   const result=await request('linkLocal',{name,password,batchKey:current.batchKey});
+   current.localUsername=result.localUsername;
+  },
+  get localUsername(){return current?.localUsername},
+  get githubLinked(){return current?.provider==='github'||!!current?.githubLinked},
   get googleLinked(){return current?.provider==='google'||!!current?.googleLinked},
   get provider(){return current?.provider},get orbit(){return current?.orbit||[]},
   get name(){return current?.name},get issue(){return issue},
