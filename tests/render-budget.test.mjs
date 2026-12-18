@@ -31,7 +31,7 @@ test('Miniaturas de ramas con respaldo, sin contaminar la portada completa de Me
  assert(!readyArt.has(1)&&readyArt.has(999));
 });
 
-test('Affinity Loop conserva los enlaces durante la órbita y restaura la última curva al salir',()=>{
+for(const space of [false,true])test('Affinity Loop conserva los enlaces en '+(space?'3D':'2D')+' y restaura la última curva al salir',()=>{
  const element=()=>({style:{setProperty(k,v){this[k]=v},removeProperty(k){delete this[k]},getPropertyValue(){return 1}},
   classList:{add(){},remove(){},toggle(){}}});
  let scans=0;
@@ -42,11 +42,11 @@ test('Affinity Loop conserva los enlaces durante la órbita y restaura la últim
  const graph={loopIndex:0,center:{s:100},centerEl:element(),mounted:new Map([[0,{lines}]]),
   records:[{s:50,el:element(),parent:-1},{parent:0}]};
  const cur={id:'a'},motion={enabled:true},plane=element();
- const env={graph,plane,loopOn:true,cur,loopSeed:cur,motion,explorer3d:{enabled:true},zoom:1,
+ const env={graph,plane,loopOn:true,cur,loopSeed:cur,motion,explorer3d:{enabled:space},zoom:.73,layerScale:()=>1,
   document:{hidden:false},streaming:{},limit:n=>n};
  const drive=Function(...Object.keys(env),source('features/player/loop-motion')+';return loopMotion')(...Object.values(env));
  drive.seek(.3,180);
- const pt=(x,y)=>({x,y,size:1});
+ const pt=(x,y)=>({x,y,size:space?1:undefined});
  for(let n=0;n<100;n++){
   const snap=drive.reproject(),x=200+n;
   assert(snap(route,'M100 100C150 100 180 100 '+x+' 100',pt(100,100),pt(150,100),pt(180,100),pt(x,100)));
@@ -56,6 +56,7 @@ test('Affinity Loop conserva los enlaces durante la órbita y restaura la últim
   const coordinates=p=>p.d.match(/[-.\d]+/g).map(Number);
   assert.deepEqual(coordinates(route).slice(-2),coordinates(child).slice(0,2));
   assert(coordinates(route).at(-2)<x);
+  assert(Number.isFinite(Number(graph.records[0].el.style['--arrival-scale'])));
  }
  assert.equal(scans,1);
  motion.suspended=true;assert.equal(drive.reproject(),undefined);motion.suspended=false;
@@ -72,7 +73,8 @@ test('El cielo comparte una superficie acotada, conserva la afinidad y vuelve al
  const sheet=()=>({style:{},setAttribute(){},getContext:()=>ctx,addEventListener(){},remove(){this.removed=true}});
  const path={getAttribute:()=>'M0 0L1 1',classList:new Set(),parentNode:{classList:new Set(),style:{getPropertyValue:()=>2}}};
  const env={app:{classList:{contains:c=>classes.has(c),add:c=>classes.add(c),remove:c=>classes.delete(c)}},
-  graph:{w:2056,h:1341,mounted:new Map([[0,{}]]),leader:3},quickMap:false,zoom:1,tx:0,ty:0,level:0,
+  graph:{w:2056,h:1341,center:{y:500},records:{3:{depth:1}},mounted:new Map([[0,{}]]),leader:3},
+  layerScale:(depth,level)=>.73**(level-depth),quickMap:false,zoom:1,tx:0,ty:0,level:0,
   document:{documentElement:{dataset:{}},createElement:sheet},window:{devicePixelRatio:2},
   stage:{prepend:s=>sheets.push(s)},plane:{classList:{contains:c=>classes.has(c)},style:{getPropertyValue:()=>'.25'}},
   Path2D:class{constructor(path){this.path=path}}};
@@ -97,6 +99,18 @@ test('El cielo comparte una superficie acotada, conserva la afinidad y vuelve al
  env.graph.mounted.set(1,{alpha:.5});
  surface.paint(paths,0,0);
  assert.deepEqual(strokes.slice(-4).map(s=>s[2]),[.19*.25,.25,.19*.125,.125]);
+ // En 2D la inclinación se aplica una vez. Las dos ramas y el haz
+ // del segundo anillo comparten las escalas de sus portadas.
+ const scales=[],matrices=[];
+ ctx.scale=(x,y)=>scales.push([x,y]);
+ ctx.transform=(...values)=>matrices.push(values);
+ const matrix=[.99,.02,-.02,.98];
+ const beforeFlat=strokes.length;
+ surface.paint(paths,0,0,matrix);
+ assert.deepEqual(matrices,[[...matrix,0,0]]);
+ assert.deepEqual(scales,[[1,1],[1/.73,1/.73],[1/.73,1/.73]]);
+ assert.equal(strokes.length-beforeFlat,2);
+ assert(Math.abs(strokes.at(-1)[1]-3.5*.73)<1e-9);
  env.graph.mounted.get(1).alpha=0;
  const previous=strokes.length;
  surface.paint(paths,0,0);

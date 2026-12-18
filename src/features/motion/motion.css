@@ -292,6 +292,11 @@ main.orbitMoving + #transportDock {
   transform: var(--orbit-inverse);
 }
 
+/* WebKit puede reutilizar la portada al compensar la inclinación del
+   plano. Soltar las capas al detener el giro o al abrir el mapa profundo. */
+main.orbitMoving #plane.flatOrbit:not(.deep) .node > .unit,
+main.orbitMoving #plane.spaceView:not(.deep) .band .node .art { will-change: transform }
+
 /* En el giro, una sola textura sustituye las superficies grandes del visor.
    Al tocar una rama, las reglas de resaltado siguen usando las rutas SVG. */
 .orbitSurfaceLayer {

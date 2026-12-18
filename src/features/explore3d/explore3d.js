@@ -420,6 +420,7 @@ const explorer3d=(()=>{
  // El mapa 2D conserva sus capas y su escala. Proyectar las curvas en
  // coordenadas de cada anillo, sin volver a crear botones ni nodos SVG.
  function clearFlat(){
+  motion.surface?.clear();
   if(!graph?.mounted)return;
   for(const [depth,{lines}] of graph.mounted){
    const bundle=groups.get(lines);
@@ -431,7 +432,7 @@ const explorer3d=(()=>{
   }
   for(const light of motion.lights||[])light.style.removeProperty('offset-path');
  }
- function flatPlanets(){
+ function flatPlanets(automatic){
   const {w,h,records,center,planetTime}=graph;
   // El paneo y la escala los aplica el plano. Solo cambia la geometría
   // local al avanzar el reloj o al montar o reconstruir un anillo.
@@ -441,7 +442,8 @@ const explorer3d=(()=>{
    if(bundle?.flatTime!==planetTime||bundle.guide!==lines.firstChild){changed=true;break}
   }
   if(!changed)return;
-  if(graph.loopIndex>=0)loopMotion.release();
+  const capture=automatic&&graph.loopIndex>=0&&loopMotion.reproject?.();
+  if(!capture&&graph.loopIndex>=0)loopMotion.release();
   const points=new Map(),curves=new Map();
   for(const [depth,{lines,collapsed}] of graph.mounted){
    const ids=graph.bands[depth],cx=w/2,cy=depth?h/2:center.y;
@@ -460,31 +462,36 @@ const explorer3d=(()=>{
     const r=(length+(reach-length)*ease)*radius;
     const x=cx+w*r*Math.cos(theta+turn),y=cy+h*r*Math.sin(theta+turn);
     points.set(i,{x,y,depth});
-    if(p.el)p.el.style.transform='translate(-50%,-50%) translate('+number(x-p.x)+'px,'+number(y-p.y)+'px)';
+    if(p.el)p.el.style.transform='translate(-50%,-50%) translate3d('+number(x-p.x)+'px,'+number(y-p.y)+'px,0)';
    }
    for(const {path,i,j,side} of bundle.items){
     const b=points.get(i),target=points.get(side?j:records[i].parent);
     if(!b)continue;
     const a=collapsed&&!side?{x:cx,y:cy}:target?projectPoint(graph,target,depth):center;
-    const [x1,y1,x2,y2]=flatArc(graph,a,b,side||depth>0);
-    const d='M'+pair(a)+'C'+number(x1)+' '+number(y1)+' '+number(x2)+' '+number(y2)+' '+pair(b);
-    path.setAttribute('d',d);
+    // Conservar el sentido de data-between para desplazar el extremo de
+    // Affinity Loop que corresponde a la portada en el mapa plano.
+    const start=side?b:a,end=side?a:b;
+    const [x1,y1,x2,y2]=flatArc(graph,start,end,side||depth>0);
+    const d='M'+pair(start)+'C'+number(x1)+' '+number(y1)+' '+number(x2)+' '+number(y2)+' '+pair(end);
+    if(capture&&capture(path,d,start,{x:x1,y:y1},{x:x2,y:y2},end))continue;
+    setPath(path,d);
     if(!side)curves.set(i,d);
    }
   }
   for(const light of motion.lights||[]){
    const d=curves.get(+light.dataset.routeIndex);
-   if(d)light.style.offsetPath='path("'+d+'")';
+   if(d&&!motion.surface?.track(light,d))light.style.offsetPath='path("'+d+'")';
   }
  }
  function render(automatic=false){
-  if(!automatic||!enabled)motion.surface?.clear();
+  if(!automatic||!graph)motion.surface?.clear();
   if(!graph)return;
   if(!enabled){
    if(graph.planetTime&&!graph.atlas&&!graph.disc){
-    flatPlanets();
+    flatPlanets(automatic);
     if(graph.loopIndex>=0)loopMotion.project();
-   }
+    if(automatic)motion.surface?.paint(paths,0,0,graph.flatMatrix);
+   }else if(automatic)motion.surface?.clear();
    return;
   }
   if(lastGraph!==graph){

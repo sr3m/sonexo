@@ -9,6 +9,7 @@
 - **Important** Add GitHub sign-in with PKCE and separate Sonexo profiles.
 - **Important** Link GitHub, Google and a local username to the same library and My Orbit.
 - **Minor** Group Like, Volume and Close on the right of the player on phones and desktops.
+- **Minor** Target 60 fps across the 2D and 3D maps, My Orbit, flights, Affinity Loop and paired TV motion, including during video playback.
 
 ## 1.1.6 · 2026-12-18
 

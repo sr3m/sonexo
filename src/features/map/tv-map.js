@@ -162,7 +162,8 @@ const tvMap=(()=>{
  // evita enviar más paquetes y no crea un segundo reloj de reproducción.
  function glide(from,to){
   const start=performance.now();
-  let last=-Infinity;
+  let nextFrame=start;
+  const interval=1000/(motion.saving?30:60);
   const delta=to.map((v,i)=>{
    const d=v-from[i];
    return i===4||i===5?Math.atan2(Math.sin(d),Math.cos(d)):d;
@@ -172,8 +173,8 @@ const tvMap=(()=>{
    if(displayed!==graph||document.hidden)return;
    const f=Math.max(0,(now-start)/115);
    if(f>=1){paint(to);return}
-   if(now-last>=(motion.limited?46:30)){
-    last=now;
+   if(now>=nextFrame-1){
+    nextFrame=(now-nextFrame>=interval?now:nextFrame)+interval;
     paint(from.map((v,i)=>v+f*delta[i]));
    }
    frame=requestAnimationFrame(step);

@@ -172,13 +172,18 @@ test('El reloj interpola entre avisos del SDK, respeta pausa y movimiento reduci
  const controller=spanishModule(...Object.keys(env),source+';return {...loopMotion,stop(){loopOn=false;loopMotion.sync()}}')(...Object.values(env));
  const first={style:{}},second={style:{}};
  env.motion.lightFor=i=>i===0?first:null;
- // En móvil los avisos del SDK mueven la rama sin otro bucle de dibujo.
+ // En móvil la rama interpola los avisos del SDK cuando la cámara descansa.
  // Abrir la letra congela la imagen, sin alterar el reloj de la canción.
  controller.sync();controller.seek(.05,180);
  assert(!frame, "La cámara ya proyecta la portada durante la órbita");
  env.idleOrbit.moving=false;env.motion.lightweight=true;
  controller.sync();controller.seek(.1,180);
- assert(!frame);
+ const positions=new Set();
+ for(let i=0;i<60;i++){
+  assert(frame);frame(now+=1000/120);
+  positions.add(el.style.translate);
+ }
+ assert.equal(positions.size,30);
  const firstPose=route.d;
  env.motion.suspended=true;
  controller.seek(.25,180);
@@ -190,7 +195,7 @@ test('El reloj interpola entre avisos del SDK, respeta pausa y movimiento reduci
  assert(!frame);assert.equal(route.d,firstPose);
  assert(Math.abs(controller.elapsed(now)-63)<.0001);
  env.stage.inert=false;env.motion.lightweight=true;controller.project();
- assert(!frame);assert.notEqual(route.d,firstPose);
+ assert(frame);assert.notEqual(route.d,firstPose);
  controller.sync();controller.seek(.95,30);
  assert(frame);
  const frozenPose=route.d;

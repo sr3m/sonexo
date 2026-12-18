@@ -182,7 +182,7 @@ const motion=(()=>{
  const pulses=[],byRoute=new Map();
  const active=()=>allowed&&!reduced.matches;
  let deferred=false,covered=false,paced=false,orbiting=false;
- let timer=0,frame=0,last=0,slowTicks=0,flying=false,calmSky=false,skyArea=0;
+ let frame=0,last=0,nextLight=0,slowTicks=0,flying=false,calmSky=false,skyArea=0;
  // Safari puede enviar pagehide antes de visibilitychange. Volver de la
  // caché o descongelar el documento tampoco implica que la pestaña se vea.
  let away=false,frozen=false,backgrounded=!!document.hidden;
@@ -205,30 +205,27 @@ const motion=(()=>{
    light.style.opacity=(alpha*(.25+.73*Math.min(1,f*10,(1-f)*10))).toFixed(2);
   }
  }
+ function drawLights(now){
+  frame=0;
+  if(now>=nextLight-1){
+   const interval=1000/60;
+   nextLight=(now-nextLight>=interval?now:nextLight)+interval;
+   if(!calmSky&&!compact()){
+    slowTicks=last&&now-last>40?slowTicks+1:0;
+    if(slowTicks===3){calmSky=true;app.classList.toggle('calmSky',true)}
+   }
+   advanceLights(now);
+  }
+  scheduleLights();
+ }
  function scheduleLights(){
   if(!paced||!pulses.length||asleep()||orbiting||stage.inert){
-   if(timer)clearTimeout(timer);
    if(frame)cancelAnimationFrame(frame);
-   timer=frame=0;
-   slowTicks=0;
-   if(!paced||asleep())last=0;
+   frame=slowTicks=nextLight=0;
+   if(!paced||asleep()||stage.inert)last=0;
    return;
   }
-  if(timer||frame)return;
-  timer=setTimeout(()=>{
-   timer=0;
-   frame=requestAnimationFrame(now=>{
-    frame=0;
-    // Usar el reloj existente para detectar retrasos sostenidos en el mapa.
-    // Conservar la textura en su sitio sin animar dos superficies completas.
-    if(!calmSky&&!compact()){
-     slowTicks=last&&now-last>90?slowTicks+1:0;
-     if(slowTicks===3){calmSky=true;app.classList.toggle('calmSky',true)}
-    }
-    advanceLights(now);
-    scheduleLights();
-   });
-  },limited?75:58);
+  if(!frame)frame=requestAnimationFrame(drawLights);
  }
  function paint(){
   if(offscreen()){deferred=true;return}

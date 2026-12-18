@@ -478,7 +478,7 @@ Pointers track drag after 6 px. Pinch midpoint pans, distance ratio zooms and an
 
 The renderer batches updates through `requestAnimationFrame`, adding at most one layer per frame. Pan reuses paths. A fast pinch with unchanged angle and Loop off can transform HTML and SVG groups until final projection. Touch drags and dense maps with at least four visible layers defer guide and opacity updates. Wheel bursts end after 130 ms.
 
-Beams reuse up to six elements on desktop, four on phones and three on constrained devices or dense maps. Gold follows the leader. Other beams select available paths in the outer two visible layers with staggered, tempo-sensitive timing. Mobile targets 30 updates per second. My Orbit can reach 60 in playback and targets 30 with video or while idle. Automatic mobile 3D zoom updates every 100 ms of animation. Data saver, idle time and missed frames reduce background work. Interaction or recovery restores detail.
+Beams reuse up to six elements on desktop, four on phones and three on constrained devices or dense maps. Gold follows the leader. Other beams select available paths in the outer two visible layers with staggered, tempo-sensitive timing. The 2D and 3D maps, My Orbit, flight transitions, Affinity Loop and paired TV camera target 60 fps. Video playback and screen size no longer impose a lower frame rate. The map simplifies effects first and can temporarily draw fewer frames under sustained load. Data saver limits automatic camera updates to 30 fps. Reduced motion and hidden tabs still suspend automatic movement.
 
 [Camera implementation](docs/README.md#map-and-camera) · [Performance measurements](docs/README.md#performance-measurements)
 

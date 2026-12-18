@@ -1380,7 +1380,6 @@ const myOrbit=(()=>{
  const camera={
   get moonAnimations(){return system?.animations||drift?.layers},
   get count(){return groups.length+visibleSongs},
-  get area(){return width*height},
   get playing(){return !!currentSample&&isRunning()},
   get canMove(){
    return groups.length&&!pointers.size&&!(drift&&app.classList.contains('orbitGesture'))&&

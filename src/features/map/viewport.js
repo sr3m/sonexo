@@ -144,8 +144,8 @@ function orbitZoom(ms,amount,returning=false,duration=0,direct=false){
  // Espaciar solo las actualizaciones subpíxel del zoom. Las portadas,
  // las líneas y los haces continúan moviéndose a la frecuencia de dibujo.
  lens.elapsed=(lens.elapsed||0)+ms;
- const threshold=motion.lightweight?.002:.0005;
- if(nextLevel===level||!direct&&lens.elapsed<100&&Math.abs(nextLevel-level)<threshold&&lens.target>0&&lens.target<1){
+ const threshold=1/Math.max(graph.w,graph.h);
+ if(nextLevel===level||!direct&&lens.elapsed<50&&Math.abs(nextLevel-level)<threshold&&lens.target>0&&lens.target<1){
   explorer3d.render(true);
   return;
  }

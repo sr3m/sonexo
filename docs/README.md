@@ -252,6 +252,12 @@ Checks covered ordered IDs, scores, criteria and affinity flags where applicable
 
 ### Rendering and memory
 
+The [orbit clock](../src/features/motion/idle-orbit.js) targets 60 updates per second on both maps and in My Orbit. It uses animation timestamps to pace faster displays and elapsed time to preserve the rotation speed. Video, idle playback and large views share this target. Data saver sets a 30 fps ceiling. Under sustained load the clock first simplifies effects, then can step down to 30 or 20 fps. Each run of 60 stable draws restores one step. Gestures, reduced motion and background tabs still stop automatic rotation.
+
+During automatic rotation at or below 100% zoom, eligible 2D and 3D song maps draw links and light beams on the [orbit canvas](../src/features/motion/orbit-surface.js). The 2D surface applies the same tilt and per-ring scale as the covers. The latest curves return to SVG when the user takes control. Affinity Loop reuses the moving curves and interpolates between player updates when the camera is stationary. The paired TV interpolates locally without increasing the sender rate.
+
+Run `node --test tests/idle-orbit.test.mjs tests/motion-budget.test.mjs tests/render-budget.test.mjs tests/loop-motion.test.mjs tests/orbit-flight.test.mjs tests/tv-map.test.mjs` to check frame pacing, recovery and curve alignment. To measure actual draw rates, compare completed projections with browser refresh callbacks at the same zoom, viewport and playback position. A 60 Hz callback rate alone does not establish 60 distinct map frames.
+
 Chromium simulated a 390 × 844 screen at 2× density with [Blinding Lights](https://www.sonexo.app/#ejemplo=blinding-lights), fixture artwork and 20 saved songs. Each initial-zoom automatic rotation sample lasted about 3.5 seconds.
 
 | Metric | Before | After |
@@ -262,7 +268,7 @@ Chromium simulated a 390 × 844 screen at 2× density with [Blinding Lights](htt
 | Event handlers with the view open | 1,665 | 711 |
 | DOM nodes after closing | 3,367 | 988 |
 
-The orbit canvas can keep a temporary sky bitmap up to 820,000 pixels. Small accumulated movements reuse it. A resize, theme change or incoming nebula invalidates it. Links and beams still draw every frame. Exiting releases the auxiliary surface. Unsupported browsers draw directly.
+The orbit canvas can keep a temporary sky bitmap up to 820,000 pixels in lightweight mode or 1,650,000 otherwise. Small accumulated movements reuse it. A resize, theme change or incoming nebula invalidates it. Links and beams still draw every frame. Exiting releases the auxiliary surface. Unsupported browsers draw directly.
 
 In My Orbit, choosing **Discover** moves the song map as one interactive layer. The renderer groups small moons into a single SVG path at zoom 0.52 or below (up to 13 CSS pixels per moon). A tap is mapped through the inverse screen transform to the nearest point. Keyboard focus on a branch restores its controls. Best matches, the playing song, the next track and system centers keep separate buttons. Narrow views under 600 CSS pixels, lightweight or limited devices and screens above 2.2 million physical pixels reuse a 384 × 384 spiral texture with 1,050 dust particles and no independent drift, with wider thresholds (zoom 0.68 and 16 CSS pixels). Other screens use a 640 × 640 texture with 2,100 particles and animate it separately up to 1.6 million CSS pixels. Run `node scripts/orbit-dust.mjs` offline to bake both transparent WebP files. Only the selected size loads when dust first becomes visible. Zooming back out reuses the texture. The star field stays fixed and the foreground dust replaces the full-screen nebula. The [idle controller](../src/features/motion/idle-orbit.js) suspends its camera loop while the browser animates these layers. Opening a track pauses the drift. The regular camera still handles playback transitions and zoom cycles that start in the close view.
 

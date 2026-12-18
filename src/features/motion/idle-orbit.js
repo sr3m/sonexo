@@ -18,9 +18,8 @@ const idleOrbit=(()=>{
  let personal=null;
  const held=new Set(),pipGuide=$('pipGuide');
  let timer=0,wake=0,frame=0,idleDue=0,playDue=0,last=0,started=0,phase=0,root,space;
- const intervals=[1000/30,50,1000/15,1000/12];
- const personalIntervals=[1000/60,1000/30,50,1000/15];
- let quality=0,pressure=0,steady=0,cost=-1,lite=false,credit=0;
+ const intervals=[1000/60,1000/60,1000/30,1000/20];
+ let quality=0,pressure=0,steady=0,cost=-1,lite=false,nextFrame=0;
  let idlePlayback=false;
  function setIdlePlayback(on){
   if(on===idlePlayback)return;
@@ -111,7 +110,8 @@ const idleOrbit=(()=>{
  function tiltMap(){
   // La misma proyección en el SVG y en las portadas da velocidades
   // angulares distintas según la posición, sin separar los enlaces.
-  const [a,b,c,d]=flatOrbitMatrix(graph.w,graph.h,phase);
+  graph.flatMatrix=flatOrbitMatrix(graph.w,graph.h,phase);
+  const [a,b,c,d]=graph.flatMatrix;
   const det=a*d-b*c;
   const matrix=(...values)=>'matrix('+values.map(n=>n.toFixed(7)).join(',')+',0,0)';
   plane.style.setProperty('--orbit-matrix',matrix(a,b,c,d));
@@ -131,54 +131,41 @@ const idleOrbit=(()=>{
    tiltMap();
   }
  }
+ function compactView(){
+  return motion.lightweight||motion.limited||(personal?personal.count>48:
+   graph.mounted.size>2||graph.w*graph.h>1600000);
+ }
  function tick(now){
   if(!eligible()){stop();return}
-  // Medir la proyección y el siguiente cuadro del navegador. Si se atrasa
-  // repetidamente, dibujar menos veces sin cambiar la velocidad musical.
-  const mobile=motion.lightweight;
-  // Al despertar, el sello de rAF puede ser el del refresco anterior.
-  // Leer el reloj actual evita pedir otro fotograma para la misma posición.
-  now=performance.now();
+  // Usar el sello del refresco para no perder un cuadro por el tiempo que
+  // otro callback pasó en el hilo principal. A 90/120 Hz conservar la fase.
   const playing=playingHere();
   setIdlePlayback(playing&&!personal&&!graph.disc&&!graph.atlas&&!held.size&&now>=idleDue);
-  // El video y la órbita comparten el presupuesto del compositor.
-  // Mantener el reloj musical y la velocidad aun si hay más anillos.
-  const resting=!playing&&(!!personal||now-started>15000);
-  const video=typeof youtubePlayback!=='undefined'&&streaming===youtubePlayback&&streamPlaying;
-  const cadence=personal?personalIntervals:intervals;
-  let minimum;
-  if(personal){
-   // Contar las portadas visibles sin tratar cada grupo de lunas como
-   // un anillo del mapa. El coste real de cada cuadro ajusta el límite.
-   minimum=motion.limited?3:personal.count>240?2:
-    resting||video||personal.area>1600000||personal.count>96?1:0;
-  }else{
-   const rings=graph.mounted.size,large=graph.w*graph.h>1600000;
-   minimum=video&&large?3:
-    motion.limited||rings>2||video&&rings>1||resting&&large?2:
-    resting||video||large||rings>1?1:0;
-  }
-  if(cost>=0){
-   const budget=cadence[Math.max(minimum,quality)];
-   const elapsed=now-last-budget;
-   if(cost>5||elapsed>Math.max(personal?12:26,budget*.78)){
-    steady=0;
-    if(++pressure>=3){quality=Math.min(3,Math.max(minimum,quality)+1);pressure=0}
-   }else if(elapsed<=24&&cost<3){
-    pressure=Math.max(0,pressure-1);
-    if(++steady>=45){quality=Math.max(0,quality-1);steady=0}
-   }else steady=0;
-   cost=-1;
-  }
-  simplify(mobile||minimum>=2||quality>=2||personal?.count>48);
-  const interval=cadence[Math.max(minimum,quality)];
-  if(now-last+credit>=interval-(mobile?3:1)){
+  const minimum=motion.saving?2:0;
+  let interval=intervals[Math.max(minimum,quality)];
+  if(now>=nextFrame-3||pendingSeek){
+   // Primero simplificar filtros y fondo. Espaciar las proyecciones solo
+   // con retrasos sostenidos, sin penalizar un único montaje de anillo.
+   if(cost>=0){
+    const elapsed=now-last;
+    const late=quality===0?cost>9||elapsed>interval+9:cost>16||elapsed>interval+23;
+    if(late){
+     steady=0;
+     if(++pressure>=4){quality=Math.min(3,quality+1);pressure=0}
+    }else{
+     pressure=Math.max(0,pressure-1);
+     if(cost<9&&elapsed<=interval+8){
+      if(++steady>=60){quality=Math.max(0,quality-1);steady=0}
+     }else steady=0;
+    }
+    interval=intervals[Math.max(minimum,quality)];
+   }
+   simplify(compactView()||quality>0);
+   // Absorber la variación del refresco sin recuperar cuadros atrasados.
+   nextFrame=pendingSeek?now+interval:Math.max(nextFrame+interval,now+interval*.5);
    const begin=performance.now();
    // Medir la portada antes de escribir la siguiente proyección.
    if(!personal&&!trace.hidden)graph.followTrace?.();
-   // Compensar el redondeo al refresco de la pantalla. Nunca acumular
-   // cuadros pendientes que obliguen a dibujar una ráfaga al volver.
-   credit=Math.min(interval*.3,Math.max(0,now-last+credit-interval));
    const elapsed=Math.max(0,now-last);
    last=now;
    const dragging=!personal&&typeof seeking!=='undefined'&&seeking&&currentSample?.id===graph.root.id;
@@ -213,10 +200,9 @@ const idleOrbit=(()=>{
    if(!personal)motion.advanceLights?.(now);
    cost=performance.now()-begin;
   }
-  // Dormir entre dibujos también en escritorio y pantallas de alta frecuencia.
-  // Despertar antes del siguiente refresco. Esperar el intervalo completo
-  // y después otro rAF añadía un cuadro de latencia en cada paso de Safari.
-  const wait=interval-credit-(performance.now()-last)-(personal?13:8);
+  // A 60 Hz encadenar rAF directamente. Reservar el temporizador para
+  // el ahorro de datos y la recuperación bajo carga.
+  const wait=interval>20?nextFrame-performance.now()-14:0;
   if(wait>0){
    frame=0;
    wake=setTimeout(()=>{wake=0;frame=requestAnimationFrame(tick)},wait);
@@ -238,7 +224,9 @@ const idleOrbit=(()=>{
    for(const node of app.querySelectorAll('.node.on'))node.classList.remove('on');
    lightPath(-1);
   }
-  last=started=now;cost=-1;quality=pressure=steady=credit=0;
+  last=started=now;cost=-1;quality=pressure=steady=0;
+  nextFrame=now+intervals[motion.saving?2:0];
+  simplify(compactView());
   motion.setOrbit?.(true);
   frame=requestAnimationFrame(tick);
  }

@@ -90,7 +90,9 @@ test('Interpolar los ángulos por el arco corto y cancelar al desvincular',()=>{
  tv.tvMap.apply(state);
  state.camera[4]=.02;
  tv.tvMap.apply(state);
- frame(performance.now()+50);
+ const start=performance.now();
+ for(let i=1;i<=5;i++)frame(start+i*1000/60);
+ assert.equal(tv.stats().frames,6);
  assert.ok(tv.stats().angles[0]>6.25);
  assert.equal(tv.stats().renderId,1);
  tv.tvMap.reset();

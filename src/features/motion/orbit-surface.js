@@ -145,7 +145,16 @@ function orbitSurface(stars,cloud,mist){
    ctx.setTransform(width/w,0,0,height/h,0,0);
   }
  }
- function draw(paths,yaw,pitch){
+ // En 2D el giro usa el centro de la portada y cada anillo escala desde
+ // el centro del visor, igual que las capas CSS y SVG al soltar el mapa.
+ function flatBand(depth){
+  const z=layerScale(depth,Math.max(0,level));
+  ctx.save();
+  ctx.translate(graph.w*.5*(1-z),graph.h*.5*(1-z));
+  ctx.scale(z,z);
+  return z;
+ }
+ function draw(paths,yaw,pitch,flat){
   if(failed||!stars.getContext||!graph.w||!graph.h||quickMap||zoom>1||
      graph.atlas||graph.disc||!app.classList.contains('orbitMoving'))return clear();
   const {w,h}=graph;
@@ -187,20 +196,28 @@ function orbitSurface(stars,cloud,mist){
   const scale=.9+.1*zoom**.78,light=.79+.21*zoom**.82;
   const sceneFade=plane.classList.contains('loopFading')?Number(plane.style.getPropertyValue('--loop-out')):1;
   ctx.translate(tx,ty);
+  if(flat){
+   const cy=h/2+(graph.center.y-h/2)*zoom;
+   ctx.translate(w/2,cy);
+   ctx.transform(...flat,0,0);
+   ctx.translate(-w/2,-cy);
+  }
   ctx.lineCap='round';
   for(const [depth,band] of graph.mounted){
    fade=sceneFade*(band.alpha??1);
    if(!fade)continue;
    const {guide,items,batch}=paths(band.lines);
+   const z=flat?flatBand(depth):1;
+   const weight=scale/z;
    const falloff=depth?(.74+.26*.5**depth)*(.93+.07*zoom):1.35-.35*light;
    const color=depth&&neon?'#a79aff':red;
    if(batch)stroke(guide,color,1.36*scale,.4*light);
-   else stroke(guide,'#b9c7e4',1,level>.4?.125:.19);
+   else if(!flat)stroke(guide,'#b9c7e4',1,level>.4?.125:.19);
    for(const wire of items){
     if(wire.side){
      const near=wire.path.classList.contains('near');
-     ctx.setLineDash([3,6]);
-     stroke(wire.path,near?red:side,1.1*scale,near?.84:wire.path.classList.contains('muted')?.13:.23*light);
+     ctx.setLineDash([3/z,6/z]);
+     stroke(wire.path,near?red:side,1.1*weight,near?.84:wire.path.classList.contains('muted')?.13:.23*light);
      ctx.setLineDash([]);
     }else if(!batch){
      const best=wire.i===graph.leader;
@@ -210,23 +227,28 @@ function orbitSurface(stars,cloud,mist){
      const tint=neon?'#a4fff9':spotify?'#84ffb3':'#ff7284';
      const strength=muted?(best?.86:plane.classList.contains('far')?(depth?.67:.82):.14):1;
      const boost=lit?(best?1.5:.8):Number(best);
-     stroke(wire.path,best?'#ffcc60':lit?tint:color,(width+boost)*scale,
+     stroke(wire.path,best?'#ffcc60':lit?tint:color,(width+boost)*weight,
       strength*(best||lit?1:alpha*light*falloff*(+wire.light||1)));
     }
    }
+   if(flat)ctx.restore();
   }
   for(const [light,d] of beams){
    if(!light.isConnected){beams.delete(light);continue}
    const i=Number(light.dataset.routeIndex);
-   fade=sceneFade*(graph.mounted.get(graph.records?.[i]?.depth)?.alpha??1);
-   if(fade)glint(light,d,i===graph.leader?'#ffba40':red);
+   const depth=graph.records?.[i]?.depth;
+   fade=sceneFade*(graph.mounted.get(depth)?.alpha??1);
+   if(!fade)continue;
+   if(flat)flatBand(depth);
+   glint(light,d,i===graph.leader?'#ffba40':red);
+   if(flat)ctx.restore();
   }
   if(!app.classList.contains('orbitSurface'))app.classList.add('orbitSurface');
  }
- function paint(paths,yaw,pitch){
+ function paint(paths,yaw,pitch,flat){
   // Si el navegador rechaza la superficie, dejar el SVG original visible.
   if(failed)return;
-  try{draw(paths,yaw,pitch)}catch{failed=true;clear()}
+  try{draw(paths,yaw,pitch,flat)}catch{failed=true;clear()}
  }
  return {clear,paint,track,defer,readPath,get active(){return !!sheet}};
 }

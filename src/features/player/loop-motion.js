@@ -123,7 +123,7 @@ function loopEdge(d,atStart,atEnd,ratio=1){
 }
 
 const loopMotion=(()=>{
- let binding=null,frame=0,last=0,progress=0,held=false;
+ let binding=null,frame=0,nextFrame=0,progress=0,held=false;
  let branchFrame=0,deferred=false;
  const offscreen=()=>document.hidden||(typeof motion!=='undefined'&&motion.backgrounded);
  // La cámara personal cubre el mapa. Seguir preparando la pista y el
@@ -133,7 +133,7 @@ const loopMotion=(()=>{
   if(hidden){
    if(frame)cancelAnimationFrame(frame);
    if(branchFrame){cancelAnimationFrame(branchFrame);deferred=true}
-   frame=branchFrame=last=0;
+   frame=branchFrame=nextFrame=0;
   }else if(deferred){
    deferred=false;
    sync();
@@ -176,7 +176,7 @@ const loopMotion=(()=>{
   applyGain(1);
   if(frame)cancelAnimationFrame(frame);
   if(branchFrame)cancelAnimationFrame(branchFrame);
-  frame=branchFrame=last=duration=progress=reportedAt=0;
+  frame=branchFrame=nextFrame=duration=progress=reportedAt=0;
   deferred=false;
   baseVolume=lastVolume=undefined;
   locked=running=false;
@@ -225,8 +225,9 @@ const loopMotion=(()=>{
     const end=side?(explorer3d.enabled?a:b):a;
     if(start!==i&&end!==i)continue;
     const d=readPath(path);
-    edges.push({path,d,index:side?null:a,start:start===i,end:end===i,
-     move:loopEdge(d,start===i,end===i,explorer3d.enabled?1:layerScale(0,depth))});
+    const ratio=explorer3d.enabled?1:layerScale(0,depth);
+    edges.push({path,d,index:side?null:a,start:start===i,end:end===i,ratio,
+     move:loopEdge(d,start===i,end===i,ratio)});
    }
   }
   const coords=readPath(wire.querySelector('.route')).match(/-?[\d.]+(?:e[+-]?\d+)?/gi).map(Number);
@@ -245,7 +246,7 @@ const loopMotion=(()=>{
  // Usar sus puntos numéricos directamente, sin buscar ni analizar de nuevo
  // el SVG ni invalidar las clases que controlan el fundido en cada cuadro.
  function reproject(){
-  if(!binding?.projected||!canMove()||offscreen()||covered()||
+  if(!binding||binding.projected!==explorer3d.enabled||!canMove()||offscreen()||covered()||
      binding.center!==graph.centerEl||binding.bands!==graph.mounted.size||
      binding.el!==graph.records[graph.loopIndex].el)return;
   const state=binding;
@@ -255,10 +256,10 @@ const loopMotion=(()=>{
    const edge=state.byPath.get(path);
    if(!edge)return false;
    edge.d=d;
-   edge.move=loopEdge([a.x,a.y,u.x,u.y,v.x,v.y,b.x,b.y],edge.start,edge.end);
+   edge.move=loopEdge([a.x,a.y,u.x,u.y,v.x,v.y,b.x,b.y],edge.start,edge.end,edge.ratio);
    if(edge.index===graph.loopIndex){
-    state.from={x:b.x,y:b.y,s:graph.records[edge.index].s*b.size};
-    state.to={x:a.x,y:a.y,s:graph.center.s*limit(zoom,.32,1)};
+    state.from={x:b.x,y:b.y,s:graph.records[edge.index].s*(state.projected?b.size:1)};
+    state.to={x:a.x,y:a.y,s:graph.center.s*limit(zoom,.32,1)/(state.projected?1:Math.min(1,zoom))};
    }
    return true;
   };
@@ -318,8 +319,9 @@ const loopMotion=(()=>{
  function tick(now){
   frame=0;
   if(!loopOn||held||!isRunning()||offscreen())return;
-  if(now-last<(gain<1?16:32)){frame=requestAnimationFrame(tick);return}
-  last=now;
+  if(now<nextFrame-1){frame=requestAnimationFrame(tick);return}
+  const interval=1000/(motion.saving&&gain===1?30:60);
+  nextFrame=(now-nextFrame>=interval?now:nextFrame)+interval;
   project(now);
  }
  function project(now=performance.now()){
@@ -345,16 +347,15 @@ const loopMotion=(()=>{
   // Aunque el mapa duerma, el fundido sigue al reloj del audio.
   if(offscreen())return;
   paint(f);
-  // En canciones completas el reloj del proveedor y la cámara ya mueven
-  // la portada en móvil. Reservar la interpolación rápida para los fundidos.
   // La órbita ya proyecta la llegada en su propio fotograma. Mantener
   // el reloj independiente para el audio durante los fundidos.
   const orbiting=typeof idleOrbit!=='undefined'&&idleOrbit.moving;
-  const interpolate=binding&&!orbiting&&!covered()&&(!streaming||!motion.lightweight);
+  const interpolate=binding&&!orbiting&&!covered();
   const fading=fade.gain<1||(duration>0&&duration*(1-f)<=3.75);
-  if(!frame&&running&&(interpolate||fading)&&typeof requestAnimationFrame==='function'){
-   frame=requestAnimationFrame(tick);
-  }
+  if(!running||!interpolate&&!fading){
+   if(frame)cancelAnimationFrame(frame);
+   frame=nextFrame=0;
+  }else if(!frame&&typeof requestAnimationFrame==='function')frame=requestAnimationFrame(tick);
  }
  function seek(fraction,seconds){
   if(!Number.isFinite(fraction))return;

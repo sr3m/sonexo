@@ -10,8 +10,9 @@ function fixture({enabled=true,hidden=false,launch=false,enter=false,exit=false}
  const style={setProperty(k,v){this[k]=v},removeProperty(k){delete this[k]}};
  const hooks={addEventListener:(name,f)=>events.set(name,f),removeEventListener:name=>events.delete(name)};
  const button={style:{},focus(){}};
+ let draws=0;
  const ctx={translate(){},rotate(){},fill(){},beginPath(){},arc(){},ellipse(){},moveTo(){},lineTo(){},bezierCurveTo(){},quadraticCurveTo(){},createLinearGradient(x,y,u,v){if(y===0&&x===0&&v>0)jets.push(v);return {addColorStop(){}}},scale(){},clearRect(){},fillRect(){},save(){},restore(){}};
- const scene={setAttribute(){},children:[{}, {style:{}}],firstChild:{getContext:()=>ctx},lastChild:button,
+ const scene={setAttribute(){},children:[{}, {style:{set opacity(value){draws++}}}],firstChild:{getContext:()=>ctx},lastChild:button,
   showModal(){calls.push('open')},close(){calls.push('closed')},remove(){}};
  const document={...hooks,body:{classList,append(){}},hidden,createElement:()=>scene};
  let frame,waiting=true;
@@ -19,13 +20,19 @@ function fixture({enabled=true,hidden=false,launch=false,enter=false,exit=false}
  const stage={classList,style:{...style}};
  const nodes={stage,nodes:{querySelector:()=>point,querySelectorAll:()=>[point]},orbitSun:point,orbitWorld:{classList,style},orbitPlanets:{querySelectorAll:()=>[point]},orbitClose:button};
  const env={document,window:hooks,$:key=>nodes[key],Path2D:class{},myOrbit:{active:!launch&&!enter,openHome(){this.active=true;calls.push('origin')}},tr:es=>es,ic:()=>'',
-  innerWidth:390,innerHeight:844,devicePixelRatio:2,motion:{enabled},
+  innerWidth:390,innerHeight:844,devicePixelRatio:2,motion:{enabled,lightweight:true},
   flightSky:()=>({glow(){},impulse(x,y,power,phase){bursts.push({x,y,power,phase})},field(){},galaxy(x,y,r,tilt,spin){disks.push({x,y,r,spin})},passage(x,y,u){crossings.push({x,y,u})},lens(){},blackHole(){calls.push('hole')}}),
   requestAnimationFrame:f=>{frame=f},cancelAnimationFrame:()=>{frame=null}};
  const run=Function(...Object.keys(env),source+';return orbitFlight')(...Object.values(env));
  run(()=>{env.myOrbit.active=!exit;calls.push(exit?'map':launch?'destination':'home')},enter?'enter':exit?'exit':launch?'visit':'return');
- return {stage,events,scene,calls,classes,crossings,jets,bursts,disks,step:t=>frame(t),loaded(){waiting=false},style};
+ return {stage,events,scene,draws:()=>draws,calls,classes,crossings,jets,bursts,disks,step:t=>frame(t),loaded(){waiting=false},style};
 }
+
+test('Compact flight paints once per 60 Hz refresh and skips extra 120 Hz callbacks',()=>{
+ const trip=fixture({enter:true});
+ for(let i=0;i<120;i++)trip.step(i*1000/120);
+ assert.equal(trip.draws(),60);
+});
 
 test('Return switches collections once at the horizon and reveals covers when ready',()=>{
  const trip=fixture();

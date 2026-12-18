@@ -113,8 +113,8 @@ for(const space of [false,true])test('Mi Órbita '+(space?'3D':'2D')+' sin músi
     angle:()=>planetMotion(time,1,0,5,cameraTime).turn};`)(env.explorer3d,(v,a,b)=>Math.max(a,Math.min(b,v)));
  orbit.setPersonal(view);step(4500);events.pointermove({movementX:2});step(500);
  const initial=view.pose();
- step(20);assert.ok(view.angle()===0);
- step(14);assert.ok(view.angle()<0);
+ step(8);assert.ok(view.angle()===0);
+ step(9);assert.ok(view.angle()<0);
  assert.deepEqual(view.pose(),initial);
  view.playing=true;orbit.sync();
  for(let i=0;i<60;i++)step(34);
@@ -129,9 +129,9 @@ for(const space of [false,true])test('Mi Órbita '+(space?'3D':'2D')+' sin músi
 });
 
 test('Mi Órbita adapta la frecuencia sin ralentizar el giro con video o ahorro de datos',()=>{
- for(const [video,limited,fps] of [[false,false,60],[true,false,30],[false,true,15]]){
+ for(const [video,saving,fps] of [[false,false,60],[true,false,60],[false,true,30]]){
   const {orbit,step,env,pending}=setup();
-  env.motion.limited=limited;
+  env.motion.saving=saving;
   if(video)orbit.play(env.youtubePlayback,true);
   const view={count:72,area:900000,canMove:true,playing:true,time:0,draws:0,
    advance(seconds){this.time+=seconds},draw(){this.draws++}};
@@ -287,13 +287,13 @@ test('La cámara se aligera con retrasos sostenidos, conserva el tempo y recuper
  assert.equal(camera.ms,paused);
 });
 
-test('Los equipos de baja capacidad espacian los dibujos y no acumulan trabajo al ocultar la pestaña',()=>{
+test('Los equipos de baja capacidad simplifican efectos a 60 Hz y no acumulan trabajo al ocultar la pestaña',()=>{
  const {env,orbit,step,camera,classes}=setup(true);
  env.motion.limited=true;
  orbit.sync();step(5000);
  assert(classes.has('orbitLite'));
- step(50);assert.equal(camera.ms,0);
- step(17);assert(camera.ms>0);
+ step(8);assert.equal(camera.ms,0);
+ step(9);assert.equal(camera.ms,17);
  const frozen=camera.ms;
  env.document.hidden=true;orbit.sync();step(20000);
  assert.equal(camera.ms,frozen);
@@ -397,8 +397,8 @@ test('La búsqueda, los diálogos, el mapa vacío y el movimiento reducido suspe
  env.motion.enabled=true;orbit.sync();step(5000);assert(step(100)>0);
 });
 
-for(const lightweight of [false,true])test('La órbita '+(lightweight?'móvil':'de escritorio')+' comparte el reloj de los haces y descansa entre cuadros a 60 y 120 Hz',()=>{
- for(const hz of [60,120]){
+for(const lightweight of [false,true])test('La órbita '+(lightweight?'móvil':'de escritorio')+' comparte el reloj de los haces y dibuja a 60 fps en pantallas de 60 a 144 Hz',()=>{
+ for(const hz of [60,90,120,144]){
   const {env,step,events,orbit,camera,classes,pending,requests}=setup(true);
   let lights=0,orbiting=false,covered=false;
   Object.assign(env.motion,{
@@ -411,8 +411,8 @@ for(const lightweight of [false,true])test('La órbita '+(lightweight?'móvil':'
    step(1000/hz);
    assert.equal(pending(),1);
   }
-  assert(lights>=178&&lights<=181);
-  assert(requests()<=182);
+  assert.equal(lights,360);
+  assert(requests()<=hz*6+2);
   assert(camera.ms>5900&&camera.ms<6080);
   assert(env.graph.planetTime>1.65&&env.graph.planetTime<1.82);
   const frozen=camera.ms;
@@ -701,11 +701,11 @@ test('La órbita mantiene la ficha abierta y deja de medir al retirar el cursor'
  }
 });
 
-test('El vídeo y el reposo reducen dibujos en Retina sin adelantar la cámara ni el reloj',()=>{
+test('El vídeo y el reposo mantienen 60 fps en Retina sin adelantar la cámara ni el reloj',()=>{
  function run(width,provider){
   let draws=0;
   const {env,orbit,step,camera,pending}=setup(true);
-  env.graph.w=width;env.graph.h=1341;
+  env.graph.w=width;env.graph.h=1341;env.graph.mounted=new Set([0,1,2]);
   env.motion.advanceLights=()=>draws++;
   orbit.play(provider==='youtube'?env.youtubePlayback:{},provider!=='idle');
   step(5000);
@@ -725,11 +725,9 @@ test('El vídeo y el reposo reducen dibujos en Retina sin adelantar la cámara n
   assert.equal(pending(),0);
   return draws;
  }
- const desktop=run(2056,'youtube'),idle=run(2056,'idle'),music=run(2056,'music');
- assert(desktop>=110&&desktop<=121,desktop);
- assert(idle>=140&&idle<=151,idle);
- assert(music>=190&&music<=201,music);
- assert(run(390,'youtube')>desktop);
+ for(const width of [390,2056])for(const provider of ['youtube','idle','music']){
+  assert.equal(run(width,provider),600);
+ }
 });
 
 test('Cambiar de pestaña antes del primer giro conserva la espera de la galaxia aunque no haya audio',()=>{

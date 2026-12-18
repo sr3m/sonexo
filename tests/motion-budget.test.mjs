@@ -180,63 +180,59 @@ test('El paralaje escribe solo al cambiar de píxel y en móvil los halos aprove
  assert.equal(f.canvases(),0);
 });
 
-test('Los haces móviles conservan fase y rutas distintas con un solo temporizador y se duermen al cubrir el mapa',()=>{
- let timer,frame,now=100;
+test('Los haces móviles conservan fase y rutas distintas con un solo reloj a 60 fps y se duermen al cubrir el mapa',()=>{
+ let frame,now=100;
  const clock={
-  setTimeout(fn,ms){assert(!timer&&!frame);assert(ms>=50);timer=fn;return 1},
-  clearTimeout(){timer=null},
   requestAnimationFrame(fn){assert(!frame);frame=fn;return 1},
   cancelAnimationFrame(){frame=null}
  };
  const f=fixture({mobile:true,clock}),lights=[...f.lights];
  const positions=()=>lights.map(light=>light.style.offsetDistance);
  function fire(){
-  const cb=timer;timer=null;cb();
-  const draw=frame;frame=null;draw(now+=67);
+  const draw=frame;frame=null;draw(now+=1000/120);
  }
  for(let n=0;n<10;n++)f.motion.refresh();
- fire();const initial=positions();fire();
+ fire();const initial=positions();fire();assert.deepEqual(positions(),initial);fire();
  assert(positions().every((value,i)=>value!==initial[i]));
  f.motion.setOrbit(true);
- assert(!timer&&!frame);
+ assert(!frame);
  const free=lights[1],old=free.dataset.routeIndex;
  for(let n=0;n<30;n++)f.motion.advanceLights(now+=100);
  assert.notEqual(free.dataset.routeIndex,old);
  assert.equal(+lights[0].dataset.routeIndex,f.graph.leader);
  assert.equal(new Set(lights.map(el=>el.dataset.routeIndex)).size,lights.length);
- assert(!timer&&!frame);
+ assert(!frame);
  f.motion.setOrbit(false);
  // Mi Órbita también puede abrirse y cerrarse antes del giro automático.
  f.stage.inert=true;
  f.motion.setOrbit(false);
- assert(!timer&&!frame);
+ assert(!frame);
  f.stage.inert=false;
  f.motion.setOrbit(false);
- const frozen=positions(),cb=timer;timer=null;cb();
+ const frozen=positions();
  assert(frame);
- f.motion.cover(true);assert(!timer&&!frame);
+ f.motion.cover(true);assert(!frame);
  f.motion.advanceLights(now+=12000);assert.deepEqual(positions(),frozen);
  f.motion.cover(false);fire();assert.deepEqual(positions(),frozen);
  f.motion.setFlight(true);
- assert(!timer&&!frame&&f.motion.suspended);
+ assert(!frame&&f.motion.suspended);
  f.motion.cover(true);f.motion.setFlight(false);
- assert(!timer&&!frame&&f.motion.suspended);
+ assert(!frame&&f.motion.suspended);
  f.motion.cover(false);fire();assert.deepEqual(positions(),frozen);
- f.document.hidden=true;f.document.emit('visibilitychange');assert(!timer&&!frame);
+ f.document.hidden=true;f.document.emit('visibilitychange');assert(!frame);
  f.document.hidden=false;f.document.emit('visibilitychange');fire();
  f.reduced.matches=true;f.reduced.emit();
- assert(!timer&&!frame);assert.equal(f.lights.size,0);
+ assert(!frame);assert.equal(f.lights.size,0);
 });
 
 test('The sky keeps its texture on large or persistently slow displays and adapts after resizing',()=>{
- let tick,frame;
+ let frame;
  const f=fixture({clock:{
-  setTimeout(fn){tick=fn;return 1},
   requestAnimationFrame(fn){frame=fn;return 1}
  }});
  const calm=()=>f.app.classList.contains('calmSky');
- const sample=t=>{tick();frame(t)};
- for(const t of [100,210,320,390,490,590])sample(t);
+ const sample=t=>frame(t);
+ for(const t of [100,210,320,340,490,590])sample(t);
  assert(!calm());
  sample(690);
  assert(calm());
