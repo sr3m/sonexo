@@ -40,7 +40,7 @@ async function signInOptions(like){
    }
    const button=document.createElement('button');
    button.className='providerSignIn '+provider;
-   button.textContent=tr('Continuar con ','Continue with ')+(provider==='apple'?'Apple':'Google');
+   button.textContent=tr('Continuar con ','Continue with ')+({github:'GitHub',apple:'Apple',google:'Google'})[provider];
    button.onclick=()=>{myOrbit.beforeLogin(like);authorizeProfile(provider,button)};
    host.append(button);
   }
@@ -67,11 +67,11 @@ async function googleAccount(){
   const {providers}=await profileSession.providers();
   if(!box.isConnected||!providers.includes('google'))return;
  }catch{return}
- const apple=profileSession.provider==='apple';
+ const external=['apple','github'].includes(profileSession.provider);
  box.innerHTML='<details><summary>'+tr('Vincular cuenta de Google','Link Google account')+'</summary>'+
   '<p>'+tr('Podrás entrar con Google o con tu acceso actual. Conservarás tu biblioteca y tus ajustes.',
    'Sign in with Google or keep using your current sign-in method. Your library and settings stay with this profile.')+'</p>'+
-  '<form id="googleLinkForm">'+(apple?'':'<label>'+tr('Confirma tu contraseña de Sonexo','Confirm your Sonexo password')+
+  '<form id="googleLinkForm">'+(external?'':'<label>'+tr('Confirma tu contraseña de Sonexo','Confirm your Sonexo password')+
    '<input name="password" required type="password" autocomplete="current-password" minlength="12" maxlength="128"></label>')+
   '<button type="submit" class="chip">'+tr('Continuar','Continue')+'</button></form>'+
   '<small role="status"></small></details>';
@@ -93,7 +93,7 @@ async function googleAccount(){
     err.status===409?tr('Tu perfil cambió. Recarga la página antes de volver a intentarlo.','Your profile changed. Reload the page before trying again.'):
     fromGoogle?tr('No se pudo confirmar la cuenta de Google. Inténtalo de nuevo.','Could not confirm the Google account. Try again.'):
     err.status===429?tr('Espera un minuto antes de reintentar.','Wait a minute before retrying.'):
-    err.status===401&&apple?tr('Vuelve a iniciar sesión con Apple para confirmar tu identidad.','Sign in with Apple again to confirm your identity.'):
+    err.status===401&&external?tr('Vuelve a iniciar sesión para confirmar tu identidad.','Sign in again to confirm your identity.'):
     err.status===401?tr('Verifica tu contraseña y vuelve a intentarlo.','Check your password and try again.'):
     tr('No se pudo vincular Google. Inténtalo de nuevo.','Could not link Google. Try again.');
   }

@@ -12,6 +12,10 @@ const flowCookie=(local,value)=>cookieName(local)+'='+value+'; Path=/; HttpOnly;
  (value?600:0)+(local?'':'; Secure');
 
 function config(provider,env){
+ if(provider==='github'&&env.SONEXO_GITHUB_CLIENT_ID&&env.SONEXO_GITHUB_CLIENT_SECRET){
+  return {client:env.SONEXO_GITHUB_CLIENT_ID,secret:()=>env.SONEXO_GITHUB_CLIENT_SECRET,
+   authorize:'https://github.com/login/oauth/authorize',token:'https://github.com/login/oauth/access_token'};
+ }
  if(provider==='google'&&env.SONEXO_GOOGLE_CLIENT_ID){
   return {client:env.SONEXO_GOOGLE_CLIENT_ID,popup:!env.SONEXO_GOOGLE_CLIENT_SECRET,issuer:[google,'accounts.google.com'],
    authorize:google+'/o/oauth2/v2/auth',token:'https://oauth2.googleapis.com/token',
@@ -32,7 +36,7 @@ function config(provider,env){
 // ni permisos de reproducción. La cookie temporal nunca viaja al proveedor.
 export function identityService({env=process.env,fetchToken=fetch,publicKeys=keys}={}){
  return {
-  providers:()=>['google','apple'].filter(p=>config(p,env)),
+  providers:()=>['google','apple','github'].filter(p=>config(p,env)),
   googleRedirect:()=>config('google',env)?.popup===false,
   begin(provider,origin,local,remove=false,link=false){
    const service=config(provider,env);
@@ -43,7 +47,9 @@ export function identityService({env=process.env,fetchToken=fetch,publicKeys=key
    if(service.popup)return {clientId:service.client,nonce:sha('nonce:'+flow),...ticket};
    const url=new URL(service.authorize);
    url.search=new URLSearchParams({client_id:service.client,redirect_uri:origin+'/api/auth',
-    response_type:'code',response_mode:'query',state:sha(flow),nonce:sha('nonce:'+flow),
+    state:sha(flow),
+    ...(provider==='github'?{code_challenge:sha(verifier),code_challenge_method:'S256',prompt:'select_account'}:
+      {response_type:'code',response_mode:'query',nonce:sha('nonce:'+flow)}),
     ...(provider==='google'?{scope:'openid',code_challenge:sha(verifier),code_challenge_method:'S256'}:{}),
     ...(link?{prompt:'select_account'}:{})});
    return {url:String(url),...ticket};
@@ -53,7 +59,7 @@ export function identityService({env=process.env,fetchToken=fetch,publicKeys=key
    const params=new URL(req.url,origin).searchParams;
    const name=cookieName(local)+'=';
    const flow=req.headers.cookie?.split(/;\s*/).find(pair=>pair.startsWith(name))?.slice(name.length);
-   if(!/^(google|apple)\.(login|delete|link)\.\d{13}\.[\w-]{43}$/.test(flow||''))throw Error();
+   if(!/^(google|apple|github)\.(login|delete|link)\.\d{13}\.[\w-]{43}$/.test(flow||''))throw Error();
    const [provider,action,started,verifier]=flow.split('.');
    const service=config(provider,env);
    if(!service||Date.now()-started>600000||Number(started)>Date.now()+30000)throw Error();
@@ -62,12 +68,25 @@ export function identityService({env=process.env,fetchToken=fetch,publicKeys=key
     if(typeof credential!=='string'||!credential||credential.length>16384)throw Error();
    }else{
     if(credential!==null||sha(flow)!==params.get('state')||!params.get('code')||params.has('error'))throw Error();
-    const response=await fetchToken(service.token,{method:'POST',redirect:'error',signal:AbortSignal.timeout(8000),
+    const response=await fetchToken(service.token,{method:'POST',headers:{Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(8000),
      body:new URLSearchParams({grant_type:'authorization_code',code:params.get('code'),
       redirect_uri:origin+'/api/auth',client_id:service.client,client_secret:await service.secret(),
-      ...(provider==='google'?{code_verifier:verifier}:{})})});
+      ...(provider!=='apple'?{code_verifier:verifier}:{})})});
     if(!response.ok)throw Error();
-    id_token=(await response.json()).id_token;
+    const token=await response.json();
+    if(provider==='github'){
+     if(token.error||token.scope||token.token_type?.toLowerCase()!=='bearer'||
+        typeof token.access_token!=='string'||!token.access_token)throw Error();
+     const user=await fetchToken('https://api.github.com/user',{
+      redirect:'error',signal:AbortSignal.timeout(8000),
+      headers:{Accept:'application/vnd.github+json','User-Agent':'Sonexo',Authorization:'Bearer '+token.access_token}
+     });
+     if(!user.ok)throw Error();
+     const {id}=await user.json();
+     if(!Number.isSafeInteger(id)||id<=0)throw Error();
+     return {provider,action,subject:String(id)};
+    }
+    id_token=token.id_token;
    }
    const {payload}=await jwtVerify(id_token,publicKeys[provider],{
     issuer:service.issuer,audience:service.client,algorithms:['RS256'],

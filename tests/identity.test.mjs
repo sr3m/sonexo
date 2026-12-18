@@ -136,3 +136,64 @@ test('El botón de Google usa solo el ID público y exige la cookie, el origen y
  assert.equal(JSON.parse(reply.body).result,'ok');
  assert.match(reply['Set-Cookie'][1],/^__Host-sonexo=.*HttpOnly/);
 });
+
+test('GitHub uses PKCE, stable IDs and no extra scopes, and rejects mismatched deletion',async()=>{
+ const config={SONEXO_GITHUB_CLIENT_ID:'client',SONEXO_GITHUB_CLIENT_SECRET:'private-value'};
+ assert.deepEqual(identityService({env:{SONEXO_GITHUB_CLIENT_ID:'client'}}).providers(),[]);
+ let id=12345,login='first',challenge,calls=0,scope='';
+ const identity=identityService({env:config,async fetchToken(url,options){
+  calls++;
+  assert.equal(options.redirect,'error');
+  if(url==='https://github.com/login/oauth/access_token'){
+   const {body}=options;
+   assert.equal(body.get('client_secret'),config.SONEXO_GITHUB_CLIENT_SECRET);
+   assert.equal(body.get('redirect_uri'),origin+'/api/auth');
+   assert.equal(Buffer.from(await crypto.subtle.digest('SHA-256',Buffer.from(body.get('code_verifier')))).toString('base64url'),challenge);
+   return Response.json({token_type:'bearer',access_token:'temporary-token',scope});
+  }
+  assert.equal(url,'https://api.github.com/user');
+  assert.equal(options.headers.Authorization,'Bearer temporary-token');
+  return Response.json({id,login});
+ }});
+ assert.deepEqual(identity.providers(),['github']);
+ function start(session=''){
+  const {cookie,url}=identity.begin('github',origin,false,!!session);
+  const params=new URL(url).searchParams;
+  challenge=params.get('code_challenge');
+  assert.equal(params.get('code_challenge_method'),'S256');
+  assert.equal(params.has('scope'),false);
+  assert.ok(!url.includes('private-value'));
+  return {method:'GET',headers:{host:'www.sonexo.app',cookie:cookie.split(';')[0]+'; '+session},
+   url:'/api/auth?code=test&state='+params.get('state')};
+ }
+ const req=start();
+ for(const suffix of ['x','&error=access_denied'])await assert.rejects(identity.finish({...req,url:req.url+suffix},origin,false));
+ assert.equal(calls,0);
+ scope='repo';
+ await assert.rejects(identity.finish(start(),origin,false));
+ scope='';
+ id=null;
+ await assert.rejects(identity.finish(start(),origin,false));
+ id=12345;
+ const rows=new Map(),callback=identityCallback({
+  async load(key){return rows.get(key)},async write(key,data){rows.set(key,{data,etag:1})},async remove(key){rows.delete(key)}
+ },false,identity);
+ async function run(session){
+  const res={setHeader(k,v){this[k]=v},end(){}};
+  await callback(start(session),res);
+  return res;
+ }
+ const first=await run();
+ assert.equal(first.Location,'/#signin=ok');
+ const session=first['Set-Cookie'][1].split(';')[0];
+ login='renamed-user';
+ assert.equal((await run()).Location,'/#signin=ok');
+ assert.equal(rows.size,1);
+ assert.match([...rows.values()][0].data.name,/^GitHub · /);
+ assert.doesNotMatch(JSON.stringify([...rows]),/temporary-token|renamed-user/);
+ id=789;
+ assert.equal((await run(session)).Location,'/#signin=error');
+ id=12345;
+ assert.equal((await run(session)).Location,'/#signin=deleted');
+ assert.equal(rows.size,0);
+});

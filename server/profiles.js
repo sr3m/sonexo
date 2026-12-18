@@ -201,7 +201,7 @@ export function identityCallback(store=privateStore,local=false,identity=identit
         result='deleted';
       }else{
         const owner=await resolveIdentity(store,id);
-        const row=owner.entry?.data||{provider,name:(provider==='apple'?'Apple':'Google')+' · '+id.slice(0,16),
+        const row=owner.entry?.data||{provider,name:({github:'GitHub',apple:'Apple',google:'Google'})[provider]+' · '+id.slice(0,16),
           sessions:[],preferences:{},revision:0};
         cookies.push(sessionCookie(local,await startSession(store,owner.id,row,owner.entry?.etag)));
         result='ok';
@@ -250,8 +250,8 @@ export function profileHandler(store=privateStore,local=false,identity=identityS
           const session=validSession(row,auth.session);
           if(!session||row.name!==name)return send(401);
           if(row.provider==='google'||row.googleLink)return send(409);
-          if(row.provider==='apple'){
-            // La sesión de Apple debe haberse iniciado en los últimos diez minutos.
+          if(row.provider==='apple'||row.provider==='github'){
+            // La sesión externa debe haberse iniciado en los últimos diez minutos.
             if(session.expires<Date.now()+(life-600)*1000)return send(401);
           }else{
             if(typeof password!=='string'||password.length<12||password.length>128)return send(401);

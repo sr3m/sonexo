@@ -22,6 +22,12 @@ Why can a 90% match miss the star? What survives a shared link? What happens whe
 4. Shuffle around the same track, restore the original and enable Loop. Watch the indicator, queue and confirmed player separately while the next track loads.
 5. Save a galaxy and open its public link signed out. Compare the center and first layer. The recipient's camera and available catalog may differ.
 
+## GitHub sign-in
+
+Register a dedicated GitHub OAuth App with homepage `https://www.sonexo.app/` and callback `https://www.sonexo.app/api/auth`. Set `SONEXO_GITHUB_CLIENT_ID` and `SONEXO_GITHUB_CLIENT_SECRET` in the production server environment and redeploy. Keep the secret out of the client and the repository. The button stays hidden until both values exist. Use a separate app for development.
+
+The server validates state and exchanges the code using PKCE S256. It requests no additional scopes and uses the temporary token only for GET /user. The account key hashes the provider and numeric GitHub ID. Changing the GitHub username preserves the same library. Deletion requires a matching GitHub identity and active Sonexo session.
+
 ## Startup and search
 
 ~~~mermaid
