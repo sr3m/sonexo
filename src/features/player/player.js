@@ -573,9 +573,7 @@ const nextSongPeek=(()=>{
  function origin(){
   if(queuedNext)return tr('Elegida por ti','Your pick');
   if(personalLoop||queueId.startsWith('orbit:'))return tr('Mi Órbita','My Orbit');
-  if(loopOn)return 'Affinity Loop';
-  if(queueId===idFor(currentSample.a,''))return tr('Mismo álbum','Same album');
-  return queueId==='sc-library'?'SoundCloud':'Playlist';
+  return 'Affinity Loop';
  }
  function relationship(from,to){
   const m=match(from,to,true);
@@ -601,11 +599,11 @@ const nextSongPeek=(()=>{
   button.setAttribute('aria-expanded','false');
  }
  function sync(){
-  button.hidden=!currentSample||(!loopOn&&queue.length<2);
-  button.disabled=loopOn?!queuedNext&&loopSeed?.id!==currentSample?.id:!queue[position+1];
+  button.hidden=!currentSample||!playerLoopActive();
+  button.disabled=button.hidden||(!queuedNext&&loopSeed?.id!==currentSample.id);
   if(button.hidden||button.disabled)return close();
   if(info.hidden)return;
-  const next=loopOn?loopCandidate():queue[position+1];
+  const next=loopCandidate();
   const [affinity,shared]=next?relationship(currentSample,next):['',''];
   // Evitar que el lector de pantalla repita la ficha al sincronizar la barra.
   const set=(el,text)=>{if(el.textContent!==text)el.textContent=text};
@@ -617,6 +615,7 @@ const nextSongPeek=(()=>{
   set($('nextSongShared'),shared);
  }
  button.onclick=()=>{
+  if(button.hidden||button.disabled)return;
   if(!info.hidden)return close();
   // El visor acoplado y la barra comparten un único contenedor en escritorio.
   const bar=$('player').getBoundingClientRect();

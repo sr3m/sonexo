@@ -86,10 +86,12 @@ function syncLoopChoice(){
  syncPlayer();
  if(streaming)planNextVideo(playbackFraction,loopMotion.duration);
 }
+function playerLoopActive(){
+ return loopOn&&(typeof myOrbit==='undefined'||!myOrbit.active||!!personalLoop);
+}
 function syncLoop(){
  for(const b of document.querySelectorAll('.loopButton')){
-  const inOrbit=typeof myOrbit!=='undefined'&&myOrbit.active;
-  const on=loopOn&&(b.id==='playerLoop'?(!inOrbit||!!personalLoop):!personalLoop&&cur.id===currentSample?.id);
+  const on=b.id==='playerLoop'?playerLoopActive():loopOn&&!personalLoop&&cur.id===currentSample?.id;
   b.setAttribute('aria-pressed',String(on));
   b.title=(on?tr('Desactivar','Disable'):tr('Activar','Enable'))+' Affinity Loop';
   if(b.id==='playerLoop')b.setAttribute('aria-label',b.title);

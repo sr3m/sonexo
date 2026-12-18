@@ -141,7 +141,7 @@ function setupPlayerTools(){
  const media={matches:false,addEventListener:(k,fn)=>events[k]=fn};
  const actions=new Set();
  $('playerOptions').firstElementChild={style:{},append:el=>actions.add(el)};
- const env={$,keyOf:v=>v.t,document:{addEventListener:(k,fn)=>events[k]=fn,
+ const env={$,keyOf:v=>v.t,galaxies:{panelView:v=>opened.push(v)},document:{addEventListener:(k,fn)=>events[k]=fn,
   createComment:()=>({replaceWith:el=>actions.delete(el)})},
   matchMedia:()=>media,graph:{},cur:track,
   currentSample:null,loadingSample:false,sampleRequest:0,idleSource:()=>'youtube',
@@ -250,21 +250,34 @@ test('Explorar canciones abre la galaxia de la pista activa solo si no está cen
  assert.equal(explore.hidden,true);
 });
 
-test('El menú móvil conserva las acciones originales y las devuelve al ampliar la pantalla',()=>{
+test('Ver siguiente permanece junto a Affinity Loop fuera del menú móvil y de escritorio',()=>{
  const {media,actions,$,events,browse,opened}=setupPlayerTools();
  browse(track,null);
- assert.equal(actions.size,0);
+ assert.deepEqual([...actions].map(el=>el.id),['playerAlbum','playerCast']);
  const album=$('playerAlbum');
  media.matches=true;
  events.change();
  assert.deepEqual([...actions].map(el=>el.id),[
-  'playerLyrics','peekNext','playerAlbum','playerShare','playerCast','volumeButton','listenMore','storeLink'
+  'playerLyrics','playerAlbum','playerCast','volumeButton','listenMore','storeLink'
  ]);
  assert(actions.has(album));
  album.onclick();
  assert.deepEqual(opened,[track]);
  media.matches=false;
  events.change();
- assert.equal(actions.size,0);
+ assert.deepEqual([...actions].map(el=>el.id),['playerAlbum','playerCast']);
  assert.equal($('playerAlbum'),album);
+});
+
+test('Compartir sigue junto a Guardar y usa la pista activa en ambos tamaños',()=>{
+ const {media,actions,$,events,browse,opened}=setupPlayerTools();
+ const song={...track,id:'playing'};
+ browse(track,song);
+ for(const mobile of [false,true,false]){
+  media.matches=mobile;
+  events.change();
+  assert(!actions.has($('playerShare')));
+  $('playerShare').onclick();
+  assert.equal(opened.at(-1),song);
+ }
 });

@@ -478,11 +478,9 @@ body:has(#player.matchesCenter:not([hidden])) main.idlePlayback .center .focus-a
   #player.servicesOnly.minimized :is(#playerTools,#volumeButton,#seek) { display: none }
 }
 
-#player #playerTools #playerMore { display: none }
+#playerMore[aria-expanded=true] { background: #ffffff18; color: var(--accent) }
 @media (max-width:680px), (max-height:500px) {
-  #player #playerTools #playerMore { display: flex }
   #player.withSong #playerTools .icon { width: 100%; max-width: 42px; height: 42px }
-  #playerMore[aria-expanded=true] { background: #ffffff18; color: var(--accent) }
 }
 #playerOptions { width: min(230px,100vw - 16px) }
 #playerOptions > div { overflow-y: auto; overscroll-behavior: contain }

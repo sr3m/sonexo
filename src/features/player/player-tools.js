@@ -39,15 +39,17 @@ const playerTools=(()=>{
  function arrangeActions(){
   closeSources();
   hideOptions();
+  for(const [action,slot] of slots.splice(0))slot.replaceWith(action);
+  const secondary=['playerAlbum','playerCast'];
   if(mobile.matches){
-   for(const id of ['playerLyrics','peekNext','playerAlbum','playerShare','playerCast','volumeButton','listenMore','storeLink']){
-    const action=$(id),slot=document.createComment(id);
-    action.before(slot);
-    slots.push([action,slot]);
-    options.firstElementChild.append(action);
-   }
-  }else{
-   for(const [action,slot] of slots.splice(0))slot.replaceWith(action);
+   secondary.unshift('playerLyrics');
+   secondary.push('volumeButton','listenMore','storeLink');
+  }
+  for(const id of secondary){
+   const action=$(id),slot=document.createComment(id);
+   action.before(slot);
+   slots.push([action,slot]);
+   options.firstElementChild.append(action);
   }
  }
  function hideOptions(focus=false){
@@ -72,7 +74,7 @@ const playerTools=(()=>{
   window.addEventListener('resize',placeOptions);
   options.querySelector('button:not([hidden]):enabled')?.focus({preventScroll:true});
  };
- // Restore focus before the action opens a panel or a queue preview.
+ // Restore focus before the action opens a panel.
  options.addEventListener('click',e=>{
   if(e.target.closest('button,a'))hideOptions(true);
  },true);

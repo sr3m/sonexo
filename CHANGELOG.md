@@ -6,6 +6,9 @@
 
 - **Important** Link Spotify playback to an eligible Sonexo profile with encrypted renewal and a separate unlink control.
 - **Important** Share My Orbit by link with a skippable rocket flight and let visitors save individual songs and albums.
+
+## 1.1.6 · 2026-12-18
+
 - **Minor** Place Play to the left of the track and timeline and Like to the right without resizing the phone player.
 - **Minor** Batch tiny Discover moons into one interactive path and simplify the sky on high-density and mobile displays.
 - **Minor** Move Play to the right of the track title and match the top, left and bottom insets around the mobile YouTube tile.
@@ -15,6 +18,7 @@
 - **Minor** Run the version command through symbolic links on macOS and other systems.
 - **Minor** Add TV view for smart TVs and mirrored desktops with larger map labels, widescreen video, arrow navigation and a simplified paired display.
 - **Minor** Smooth spacecraft launch by reusing the spiral disk and preparing orbit recommendations across frames.
+- **Minor** Keep Share beside Save, show Up next beside active Affinity Loop and group secondary desktop controls in More.
 
 ## 1.1.5 · 2026-12-17
 

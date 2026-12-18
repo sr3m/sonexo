@@ -494,25 +494,25 @@ test('Encolar desde una pista en pausa conserva el progreso y permite cambiar o 
  assert.equal(current(),three);
 });
 
-test('Ver siguiente canción respeta la pausa, el progreso y el orden del álbum',async()=>{
- const {startAlbum,tracks,$,current,isRunning,calls,moves}=setup();
- const button=$('peekNext'),info=$('nextSongInfo');
- startAlbum();await flush();
- calls[0].cb.progress(.45,180);$('toggleAudio').onclick();
- assert(!button.hidden&&!button.disabled);
- button.onclick();
- assert(!info.hidden);assert.equal(button.getAttribute('aria-expanded'),'true');
- assert.equal($('nextSongTitle').textContent,tracks[1].title);
- assert.equal($('nextSongArtist').textContent,tracks[1].artist);
- assert.equal(current().id,tracks[0].id);assert(!isRunning());
- assert.equal($('seek').value,45);assert.equal(calls.length,1);assert.deepEqual(moves,[]);
- button.onclick();assert(info.hidden);
- $('toggleAudio').onclick();button.onclick();
- calls[0].cb.ended();await flush();
- assert(info.hidden);assert.equal(current().id,tracks[1].id);
- button.onclick();assert.equal($('nextSongTitle').textContent,tracks[2].title);
- $('nextAudio').onclick();assert(info.hidden);assert(button.disabled);
- $('closeAudio').onclick();assert(button.hidden);
+test('Un álbum o una lista sin Affinity Loop conserva los saltos sin mostrar la consulta',async()=>{
+ for(const mode of ['album','playlist']){
+  const {startAlbum,playQueue,tracks,$,current,calls}=setup();
+  if(mode==='album')startAlbum();else playQueue(tracks,'mix:test');
+  await flush();
+  assert($('peekNext').hidden);
+  assert(!$('nextAudio').hidden);
+  $('nextAudio').onclick();await flush();
+  assert.equal(current().id,tracks[1].id);
+  assert($('peekNext').hidden);
+  $('playerLoop').onclick();
+  assert(!$('peekNext').hidden);
+  $('peekNext').onclick();
+  assert(!$('nextSongInfo').hidden);
+  $('playerLoop').onclick();
+  assert($('peekNext').hidden&&$('nextSongInfo').hidden);
+  assert.equal($('peekNext').getAttribute('aria-expanded'),'false');
+  $('closeAudio').onclick();
+ }
 });
 
 test('La afinidad de la próxima pista se calcula con la que suena, aunque el mapa muestre otra',async()=>{
@@ -521,31 +521,36 @@ test('La afinidad de la próxima pista se calcula con la que suena, aunque el ma
   pairs.push([from.title,to.title,details]);
   return {percent:76,criteria:['genre','lyrics','era'],genre:['pop'],themes:['culpa']};
  };
- const {startAlbum,$,calls}=setup({compare});
+ const {startAlbum,$,calls,tracks,toggleQueuedNext}=setup({compare});
  startAlbum();await flush();
  calls[0].cb.ended();await flush();
- assert.deepEqual(pairs,[]);
+ $('playerLoop').onclick();toggleQueuedNext(tracks[2]);
+ pairs.length=0;
  $('peekNext').onclick();
  assert.deepEqual(pairs,[['Dos','Tres',true]]);
- assert.equal($('nextSongOrigin').textContent,'Mismo álbum');
+ assert.equal($('nextSongOrigin').textContent,'Elegida por ti');
  assert.equal($('nextSongAffinity').textContent,'76% de afinidad con «Dos»');
  assert.equal($('nextSongShared').textContent,'En común · letras sobre culpa · pop');
  $('peekNext').onclick();
 });
 
-test('La consulta distingue cero afinidad de datos ausentes y respeta el orden de la playlist',async()=>{
- const {playQueue,tracks,$,calls}=setup({compare:from=>({criteria:[],percent:from.title==='Tres'?0:null})});
- playQueue([tracks[2],tracks[1],tracks[0]],'mix:test');await flush();
+test('La consulta distingue cero afinidad de datos ausentes sin interrumpir la pausa',async()=>{
+ const {playSample,tracks,$,calls,toggleQueuedNext,isRunning,current}=setup({
+  compare:(_,to)=>({criteria:[],percent:to.title==='Dos'?0:null})
+ });
+ await playSample(tracks[2]);
+ calls[0].cb.progress(.45,180);$('toggleAudio').onclick();
+ toggleQueuedNext(tracks[1]);
  $('peekNext').onclick();
- assert.equal($('nextSongOrigin').textContent,'Playlist');
  assert.equal($('nextSongAffinity').textContent,'0% de afinidad con «Tres»');
  assert.equal($('nextSongShared').textContent,'');
- calls[0].cb.ended();await flush();
- $('peekNext').onclick();
+ toggleQueuedNext(tracks[0]);
  assert.equal($('nextSongTitle').textContent,'Uno');
  assert.equal($('nextSongAffinity').textContent,'Sin datos de afinidad');
  assert.equal($('nextSongShared').textContent,'');
- $('closeAudio').onclick();
+ assert.equal(current(),tracks[2]);assert(!isRunning());
+ assert.equal($('seek').value,45);assert.equal(calls.length,1);
+ $('closeAudio').onclick();assert($('peekNext').hidden);
 });
 
 test('La consulta sigue la elección manual o la afinidad sin consumir la siguiente canción',async()=>{

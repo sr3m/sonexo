@@ -157,7 +157,7 @@ Imports process up to 100 videos. Partial results can mean more pages remain or 
 
 For HDMI or screen mirroring, open **More options → View → Cast screen → Enable TV view** on your computer. This enlarges titles, widens the docked video to 16:9 and leaves more room for the map. Use the arrow keys to move between controls and Enter to select. Choose **Exit TV view** in the same panel to switch back. Recognized smart TV browsers start in TV view automatically.
 
-On the same Wi-Fi network, open [sonexo.app/tv](https://sonexo.app/tv) on the TV. On your phone or computer, choose **More options → View → Cast screen** or select the cast icon in the player. Under **Sonexo on TV**, enter the ten digits and link the TV.
+On the same Wi-Fi network, open [sonexo.app/tv](https://sonexo.app/tv) on the TV. On your phone or computer, choose **More options → View → Cast screen** or select **More (⋯) → Cast** in the player. Under **Sonexo on TV**, enter the ten digits and link the TV.
 
 | What to display | How |
 |---|---|
@@ -482,7 +482,7 @@ Beams reuse up to six elements on desktop, four on phones and three on constrain
 
 ## Playback and accounts
 
-On phones, Play sits to the right of the track title and Like sits beside the timeline. The YouTube tile has equal top, bottom and left margins. Use the bottom row to switch music sources, toggle Affinity Loop, save or open **More (⋯)**. More groups lyrics, the next song preview, album details, sharing, casting and volume. Video and service links appear there when available. Tap outside the menu or press Escape to dismiss it.
+On phones, Play sits to the right of the track title and Like sits beside the timeline. The YouTube tile has equal top, bottom and left margins. On phones and desktops, **Share** stays beside **Save**. **Up next** appears beside Affinity Loop only while the loop is active. **More (⋯)** groups album details and casting. On phones it also includes lyrics, volume and available video and service links. Tap outside the menu or press Escape to dismiss it.
 
 Open **More → Playback → Change video**. The **Back** arrow at the top left returns to Playback. Select it again to return to the same spot in More. **×** or **Escape** closes the entire menu.
 
