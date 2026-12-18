@@ -169,7 +169,7 @@ Return to the TV map to end capture or disconnect to close the session. [Transpo
 
 ### My Orbit
 
-In [My Orbit](https://github.com/sr3m/sonexo/wiki/My-Orbit), **you are the Sun**. A saved song becomes a planet. Its related tracks appear as moons. Each planet orbits you. My Orbit refers to the path you travel with the whole system through Sonexo's musical universe.
+In [My Orbit](https://github.com/sr3m/sonexo/wiki/My-Orbit), **you are the Sun**. A saved song becomes a planet. Its related tracks appear as moons. Each planet orbits you. With motion enabled, golden pulses travel from the Sun toward the planets, even in lightweight mode. My Orbit refers to the path you travel with the whole system through Sonexo's musical universe.
 
 > *Your gravity. Your journey. Your music.*
 

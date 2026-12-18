@@ -1194,7 +1194,9 @@ const myOrbit=(()=>{
   const mounted=planets.mounted??=new Map();
   const origin={x:0,y:0},wires=$('orbitWires');
   if(groups.length)guides(wires,projection,rx*zoom,ry*zoom,outer);
-  const lights=motion.limited||opening||songs&&far?0:motion.lightweight?2:4;
+  // Repartir los haces entre las órbitas interiores y exteriores.
+  const lights=motion.limited?1:lean||opening||songs&&far?3:5;
+  const lightCount=Math.min(groups.length,lights);
   let sunLinks='',outerLinks='';
   const expansion=orbitReveal(zoom,.76,.39);
   const inner=2.04+limit((groups.length-8)/24,0,1)*.5;
@@ -1271,12 +1273,13 @@ const myOrbit=(()=>{
     planets.append(el);mounted.set(i,el);
    }
    el.visible=true;
-   if(i<lights&&!remote&&motion.enabled){
+   const beam=Math.floor(i*lightCount/groups.length);
+   if(!remote&&motion.enabled&&i===Math.ceil((beam+1)*groups.length/lightCount)-1){
     if(!el.light){
      const light=el.light=document.createElement('i');
      light.className='signalLight goldenLight';
-     light.style.animationDuration=(4+i%3*.7)+'s';
-     light.style.animationDelay=(-.65-i*1.27)+'s';
+     light.style.animationDuration=(3.2+beam%3*.45)+'s';
+     light.style.animationDelay=(-.95-beam*1.31)+'s';
      world.append(light);
     }
     el.light.style.offsetPath='path("'+path+'")';

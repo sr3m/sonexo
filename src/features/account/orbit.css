@@ -113,7 +113,11 @@ main.orbitMode + #transportDock, body:has(main.orbitMode) .mapSwitcher {
 #orbitWires.inspecting .sunLink { opacity: calc(.45 * var(--line-alpha)) }
 #orbitWorld .signalLight { display: none }
 @media (prefers-reduced-motion:no-preference) {
-  main.flowing:not(.orbitLite) #orbitWorld .signalLight { display: block; animation-name: flowAlong }
+  main.flowing #orbitWorld .signalLight {
+    display: block; animation-name: flowAlong; width: 18px; height: 3px;
+    background: linear-gradient(90deg,transparent,#ffb132 58%,#fffadb 88%);
+    box-shadow: 0 0 5px #ffbd47,0 0 10px #ff9019;
+  }
 }
 #orbitSun,#orbitPlanets button {
   position: absolute; border-radius: 50%; aspect-ratio: 1; transform: translate(-50%,-50%);
@@ -140,6 +144,9 @@ main.orbitMode + #transportDock, body:has(main.orbitMode) .mapSwitcher {
 #orbitPlanets > button.sounding { box-shadow: 0 0 0 3px var(--accent),0 0 22px var(--accent) }
 #orbitPlanets .art { position: absolute; width: 100%; height: 100%; border-radius: 50%; inset: 0; box-shadow: none }
 #orbitPlanets > button { width: var(--orbit-size) }
+/* Recortar el resultado del desenfoque sin cortar los anillos del botón. */
+#orbitPlanets > button > .art { clip-path: circle(50%) }
+#orbitPlanets .art > :is(img,.substitute) { border-radius: inherit }
 #orbitPlanets > .outOfFocus:not(:hover,:active,:focus-visible,.sounding) > :is(.art,.ic) {
   filter: blur(calc(var(--defocus) * min(3.25px,var(--orbit-size) * .07)));
 }
@@ -181,7 +188,7 @@ main.orbitMode + #transportDock, body:has(main.orbitMode) .mapSwitcher {
     color-mix(in srgb,var(--rim) 54%,#c6bafa99) 28%,#99caff33 47%,transparent 70%);
 }
 main:is(.orbitMoving,.orbitGesture) #orbitPlanets .art { transition: none }
-main:is(.sleeping,.orbitGesture) #orbitWorld .signalLight { animation-play-state: paused }
+main:is(.sleeping,.backgrounded,.orbitGesture) #orbitWorld .signalLight { animation-play-state: paused }
 #orbitPlanets .orbitMoon.best > .art { box-shadow: 0 0 0 1.6px var(--gold),0 0 10px #ffc96890 }
 #orbitPlanets .orbitMoon:is(:hover,:active,:focus-visible,.sounding) > .art { box-shadow: 0 0 0 2px #e3fbff,0 0 11px #82eaff }
 #orbitPlanets .moonSlot:has(.sounding) { z-index: 79 !important; opacity: 1 !important }
