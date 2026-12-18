@@ -393,3 +393,26 @@ test('La nube usa la niebla de reserva si la imagen no carga',()=>{
  assert.equal(dust.src,'/assets/nebula-mist.webp');
  assert.equal(dust.onerror,null);
 });
+
+test('La apertura móvil reutiliza pasos cortos sin cruzar los límites de Descubrir',()=>{
+ const fits=Function(source+';return orbitPreviewFits')();
+ const scene={opening:true,zoom:.85,x:0,y:0,overview:false};
+ const preview=(zoom,x=0,from=.85)=>fits({...scene,zoom:from},zoom,x,0,390,844);
+ assert.equal(preview(.86),true);
+ assert.equal(preview(.84),true);
+ assert.equal(preview(.835),false);
+ assert.equal(preview(.84,32),false);
+ assert.equal(preview(.8,0,.805),false);
+ assert.equal(preview(.91,0,.905),false);
+ assert.equal(fits({...scene,opening:false},.86,0,0,390,844),false);
+});
+
+test('El zoom musical vuelve a proyectar al girar, detenerse o acumular movimiento',()=>{
+ const reuse=Function(source+';return orbitOpeningFrame')();
+ const scene={opening:true,zoom:.85,time:1,yaw:0,pitch:0};
+ assert.equal(reuse(scene,.849,1.02,0,.001),true);
+ assert.equal(reuse(scene,.85,1.02,0,0),false);
+ assert.equal(reuse(scene,.849,1.05,0,0),false);
+ assert.equal(reuse(scene,.849,1.02,.003,.002),false);
+ assert.equal(reuse({...scene,opening:false},.849,1.02,0,0),false);
+});

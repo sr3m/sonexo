@@ -651,4 +651,12 @@ body.inFlight.flightArrived :is(header,#player,#youtubeDock,#lyricDock,.bottom,.
 }
 #orbitPlanets.galactic .art { filter: none !important }
 #orbitPlanets.galactic .systemCenter::before { display: none }
-#orbitPlanets.galactic .systemCenter .orbitEllipse { box-shadow: none; background: none }
+#orbitPlanets:is(.opening,.galactic) .systemCenter .orbitEllipse { box-shadow: none; background: none }
+
+#orbitPlanets.opening .moonSlot:not(:hover,:focus-within) .orbitMoon:not(.best,.sounding,.orbitNext) > .art {
+ box-shadow: 0 0 0 1px #ace0ff99;
+}
+#orbitPlanets.opening .systemCenter::before {
+ inset: -105%; background: radial-gradient(closest-side,#8bbafa46,transparent);
+}
+#orbitWorld:has(> #orbitPlanets.opening) { will-change: transform }

@@ -298,12 +298,24 @@ function orbitDust(compact){
 // La cámara conserva 36 px de lunas fuera del visor. Si el nuevo encuadre
 // cabe en ese margen, el pellizco puede reutilizar la proyección anterior.
 function orbitPreviewFits(scene,zoom,x,y,w,h){
- if(!scene||!scene.overview||zoom>.8)return false;
+ if(!scene)return false;
+ // En la apertura también cambia el radio de las órbitas interiores.
+ // Limitar la reutilización para que el despliegue siga al pellizco.
+ if(scene.opening){
+  if(zoom<=.8||zoom>=.91||Math.abs(zoom-scene.zoom)>.012)return false;
+ }else if(!scene.overview||zoom>.8)return false;
  const ratio=zoom/scene.zoom;
  if(ratio<.88||ratio>1.18)return false;
  const margin=24*ratio;
  const fits=(offset,span)=>Math.abs(offset)+Math.max(0,1-ratio)*span/2<=margin;
  return fits(x-scene.x*ratio,w)&&fits(y-scene.y*ratio,h);
+}
+
+// En el zoom musical, reutilizar solo desplazamientos angulares pequeños.
+// Al detener el zoom se vuelve a proyectar incluso en el mismo nivel.
+function orbitOpeningFrame(scene,zoom,time,yaw,pitch){
+ return !!scene?.opening&&scene.zoom!==zoom&&Math.abs(time-scene.time)<.045&&
+  Math.abs(yaw-scene.yaw)+Math.abs(pitch-scene.pitch)<.004;
 }
 
 // El navegador mueve los controles junto con sus curvas. El polvo deriva
