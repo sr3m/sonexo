@@ -802,7 +802,7 @@ function orderVideoCandidates(song,rows,searchCount=rows.length) {
     const length=row.title.trim().length;
     // Labels often publish the original on a different channel.
     const official=/^(?:official (?:music video|video|audio|visuali[sz]er)|(?:video musical|video|audio|videoclip) oficial)$/;
-    if((owned&&!tags)||((owned||credited)&&official.test(tags)))
+    if(owned&&(title===track||tags==='remastered'||official.test(tags)))
       return {row,group:0,length,owned};
     // Un canal de letras puede acreditar al artista en el propio título.
     const lyrics=/\b(?:lyrics?|letras?)\b/;
@@ -811,8 +811,8 @@ function orderVideoCandidates(song,rows,searchCount=rows.length) {
     // Títulos simples con el intérprete o una etiqueta estándar de YouTube.
     const name=' '+identity.title+' ';
     const rest=name.replace(track,' ').replace(credit,' ').trim();
-    if((owned||credited)&&(!rest||rest==='remastered'))
-      return {row,group:owned?0:2,length,owned};
+    if((owned||credited)&&(!rest||rest==='remastered'||official.test(tags)))
+      return {row,group:2,length,owned};
     return {row,group:3,owned};
   }
   // Keep the two source lists stable except for the automatic first pick.
@@ -824,6 +824,9 @@ function orderVideoCandidates(song,rows,searchCount=rows.length) {
       (a.group<3?Number(b.owned)-Number(a.owned)||a.length-b.length:0));
   }
   const ranked=ordered(rows.slice(0,searchCount)).concat(ordered(rows.slice(searchCount)));
+  // No sustituir una coincidencia del proveedor por una versión alternativa
+  // cuando ni la búsqueda ni el catálogo identifican una grabación preferida.
+  if(!ranked.some(item=>item.group<3))return rows;
   const best=ranked.reduce((pick,item,i)=>{
     const diff=item.group-ranked[pick].group;
     return (diff<0||(diff===0&&item.owned&&!ranked[pick].owned))?i:pick;

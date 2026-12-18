@@ -1,6 +1,5 @@
 // CHANGELOG.md tracks releases and pending changes.
 import {readFileSync, writeFileSync} from 'node:fs';
-import {pathToFileURL} from 'node:url';
 
 const header = '## Pending changes';
 const minor = '- **Minor** ';
@@ -77,7 +76,7 @@ function run([action = 'estado', ...words]) {
   console.log('Sonexo ' + next.version + ' · ' + summary.minors + '/10 minor changes · ' + summary.important + ' important changes pending');
 }
 
-if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+if (import.meta.main) {
   try { run(process.argv.slice(2)); }
   catch (error) { console.error(error.message); process.exitCode = 1; }
 }

@@ -11,6 +11,8 @@
 - **Minor** Move Play to the right of the track title and match the top, left and bottom insets around the mobile YouTube tile.
 - **Minor** Restore spiral clouds and stardust in Discover with a reusable texture on phones and high-density displays.
 - **Minor** Reduce mobile rendering work as the first Discover branches open without changing the playback zoom curve.
+- **Minor** Keep YouTube results in provider order when no preferred recording matches the requested edition.
+- **Minor** Run the version command through symbolic links on macOS and other systems.
 
 ## 1.1.5 · 2026-12-17
 

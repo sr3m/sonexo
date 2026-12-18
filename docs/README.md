@@ -326,7 +326,7 @@ The player reserves a key **when scheduling**. A track skipped during loading st
 
 ## Playback
 
-On phones, **Adjust affinity** comes first under **More options → Your music**, above **Saved**. Pinch to zoom on the map. Desktop users can still use the toolbar or mouse wheel.
+On phones, **Adjust affinity** appears just below **Saved** under **More options → Your music**. Pinch to zoom on the map. Desktop users can still use the toolbar or mouse wheel.
 
 **More** gives Profile and Saved separate entries. Playback groups providers and preferences. Change video loads results on demand. **More options → View → Cast screen** and the player’s cast icon both open the same [screen sharing panel](../src/features/map/display.js). The menu entry stays available even when the player is visible. **Back** returns to More options when you enter through the menu.
 
@@ -336,7 +336,7 @@ On phones, Play sits to the right of the track title and Like sits beside the ti
 
 The transport groups controls and tools in `#playerRows`. Without embedded video, the cover spans their height outside official Spotify and SoundCloud widgets. With YouTube, `display: contents` preserves the grid and the same iframe.
 
-The service bar checks available sessions. A failed YouTube attempt can fall back to an Apple preview while preserving the track and queue. Change video can show up to ten results. Lyrics mount below the viewer to keep the map visible.
+The service bar checks available sessions. A failed YouTube attempt can fall back to an Apple preview while preserving the track and queue. Change video can show up to ten results. The [YouTube ranking function](../src/data/youtube.js) keeps the provider’s order when neither search nor the catalog identifies a preferred recording. This keeps a live suggestion from displacing a direct match with missing metadata. Lyrics mount below the viewer to keep the map visible.
 
 In **My Orbit → Share My Orbit**, choose **YouTube Queue** to open up to 100 unique videos in orbit order. For larger orbits, choose **Top 100 by plays** or **100 at random**. Sonexo skips unavailable matches and duplicates, filling gaps from the same orbit. Preparing a queue does not publish an orbit link or save a playlist.
 
@@ -535,6 +535,8 @@ Sonexo uses three numbers for a fundamental redesign, a group of important impro
 | Record an important improvement | `npm run cambio -- importante "Add a playback source"` | Hold it for the next group. |
 | Close a group | `npm run cambio -- grupo` | With at least two important changes, increment the middle number, reset the last and keep incomplete minor progress. |
 | Start a new series | `npm run cambio -- radical "Replace the navigation model"` | Increment the first number, reset the others and close all pending entries. |
+
+The version script uses Node’s `import.meta.main` to recognize direct execution even through a symbolic link. Importing it during the build only loads its helpers.
 
 Each command is an independent example. Count a change once across all files, commits, tests and documentation. Copy edits do not create additional functional changes.
 

@@ -34,6 +34,17 @@ test('El canal del artista tiene prioridad y, entre terceros, las letras precede
   }
 });
 
+test('Un video oficial del sello o una letra desplazan covers y demostraciones instrumentales',()=>{
+  const song=videoIdentity('Mi Banda','Señales');
+  const variants=['Guitar Playthrough','Drum Cam','Cover','Instrumental'].map(tag=>({
+    title:'Señales ('+tag+')',channel:'Mi Banda'
+  }));
+  for(const tag of ['Official Music Video','Lyrics']){
+    const match={title:'Mi Banda - Señales ('+tag+')',channel:'Sello'};
+    assert.deepEqual(orderVideoCandidates(song,[...variants,match],variants.length),[match,...variants]);
+  }
+});
+
 test('Sin letras ni título breve se conserva el orden de la búsqueda',()=>{
   const song=videoIdentity('Mi Banda','Señales');
   const rows=[

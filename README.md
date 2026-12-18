@@ -192,7 +192,7 @@ Zoom out or choose **Discover** for outer branches. Spiral clouds and stardust f
 
 ### Different artist
 
-Open **Adjust affinity** on the map or in My Orbit. On mobile, open **More options → Your music → Adjust affinity**. Pinch with two fingers to zoom on the map. Turn on **Different artist** and select **Apply**. If Tame Impala is playing and the two strongest choices are Tame Impala and MGMT, Loop selects MGMT. On the next step MGMT is excluded and Tame Impala is eligible again.
+Open **Adjust affinity** on the map or in My Orbit. On mobile, open **More options → Your music** and select **Adjust affinity** just below **Saved**. Pinch with two fingers to zoom on the map. Turn on **Different artist** and select **Apply**. If Tame Impala is playing and the two strongest choices are Tame Impala and MGMT, Loop selects MGMT. On the next step MGMT is excluded and Tame Impala is eligible again.
 
 This option defaults to off. Both views share the switch, eight weights, presets and language filter. Changes update **Next** without restarting playback. Manual choices take priority. If no eligible match remains, the route ends.
 
@@ -524,7 +524,7 @@ Apple Music, linked Spotify and SoundCloud artwork fills the height of the contr
 
 Playback starts in the bar. On desktop the video replaces the left cover. Detach it to move the same viewer within the page or dock it again without losing position. The [embedded player](https://developers.google.com/youtube/iframe_api_reference#Requirements) retains its minimum dimensions. **Change video** lists alternatives or accepts a link. External account links are grouped separately.
 
-Manual links take priority. The resolver favors clean title matches, then lyric videos and short artist or audio labels. With a server key it searches embeddable videos and checks availability in batches. Without one it can use public results, bundled links, MusicBrainz and [TheAudioDB](https://www.theaudiodb.com/free_music_api). Channel restrictions or provider changes can prevent a match.
+Manual links take priority. The resolver favors exact titles and official videos on the artist’s channel, followed by lyric videos and other credited recordings. If no clear match exists, Sonexo keeps the provider’s order. With a server key it searches embeddable videos and checks availability in batches. Without one it can use public results, bundled links, MusicBrainz and [TheAudioDB](https://www.theaudiodb.com/free_music_api). Channel restrictions or provider changes can prevent a match.
 
 Affinity Loop, albums and ordered playlists prepare the next YouTube video ID at 40% progress or within 35 seconds of the end. Sonexo skips speculative requests when offline, hidden or saving data. When possible it switches tracks in the same visible player. A missed end event can be recovered when the player reports that the current video has ended.
 
