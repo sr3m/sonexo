@@ -269,7 +269,7 @@ self.postMessage(textures,textures);`);
     'assets/sonexo-wordmark.svg': source('assets/sonexo-wordmark.svg'),
     ...Object.fromEntries([
       'apple-touch-icon.png', 'sonexo-192.png', 'sonexo-512.png', 'sonexo-maskable.png',
-      'nebula-soft.webp', 'nebula-mist.webp', 'orbit-sun.png', 'orbit-sky.webp',
+      'nebula-soft.webp', 'nebula-mist.webp', 'orbit-sun.png', 'orbit-sky.webp', 'orbit-dust-384.webp', 'orbit-dust-640.webp',
     ].map(name => {
       const path = 'assets/' + name;
       return [path, readFileSync(new URL('./src/' + path, import.meta.url))];

@@ -102,10 +102,6 @@ main.orbitMode + #transportDock, body:has(main.orbitMode) .mapSwitcher {
   position: absolute; left: 50%; top: 50%; max-width: none;
   pointer-events: none; user-select: none;
 }
-div.orbitDust {
-  inset: -5%; width: 110%; height: 110%;
-  background: center / 100% 100% no-repeat url("./nebula-mist.webp");
-}
 #orbitWorld { position: absolute; top: 50%; left: 50%; width: 0; height: 0 }
 #orbitWires { position: absolute; overflow: visible; width: 1px; height: 1px; fill: none; pointer-events: none }
 #orbitWires .orbitTrack { stroke: #ffda9a66; stroke-width: 1; stroke-dasharray: 1 4; stroke-linecap: round }

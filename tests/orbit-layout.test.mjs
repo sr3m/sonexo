@@ -282,17 +282,14 @@ test('Actualizar el reproductor solo destaca la canción activa y sus grupos',()
 });
 
 test('El polvo aparece al alejarse y se reutiliza al girar, acercarse y volver a alejarse',()=>{
- let grains=0,clouds=0;
+ let created=0;
  const document={createElement(tag){
-  return {tag,style:{},setAttribute(){},remove(){this.parentNode=null},
-   getContext(){return {
-    createRadialGradient:()=>({addColorStop(){}}),setTransform(){},resetTransform(){},
-    fillRect(x){if(x<0)clouds++;else grains++}
-   }}};
+  created++;
+  return {tag,style:{},remove(){this.parentNode=null}};
  }};
  const draw=new Function('document',source+'\nreturn orbitAtmosphere')(document);
  for(const lightweight of [true,false]){
-  grains=clouds=0;
+  created=0;
   const sky={prepend(el){el.parentNode=this}},planets={dataset:{}};
   const show=(zoom,limited=false)=>draw(sky,planets,zoom,{lightweight,limited});
   show(1);
@@ -300,10 +297,9 @@ test('El polvo aparece al alejarse y se reutiliza al girar, acercarse y volver a
   assert.equal(planets.focusLevel,0);
   show(.64);
   const dust=sky.dust;
-  const rendered=clouds;
-  assert.ok(rendered>0);
-  assert.equal(dust.tag,'canvas');
-  assert.equal(dust.width,lightweight?448:704);
+  assert.equal(created,1);
+  assert.equal(dust.tag,'img');
+  assert.equal(dust.width,lightweight?384:640);
   assert.ok(dust.style.opacity>0&&dust.style.opacity<1);
   assert.equal(planets.focusLevel,1);
   show(.36);
@@ -316,13 +312,18 @@ test('El polvo aparece al alejarse y se reutiliza al girar, acercarse y volver a
   show(.36);
   assert.equal(sky.dust,dust);
   assert.equal(dust.parentNode,sky);
-  assert.equal(grains,lightweight?1050:2100);
+  assert.equal(created,1);
   show(.36,true);
   assert.equal(planets.focusLevel,0);
-  assert.equal(dust.parentNode,null);
-  assert.equal(sky.dust.tag,'div');
-  assert.equal(clouds,rendered);
-  assert.equal(grains,lightweight?1050:2100);
+  const small=sky.dust;
+  assert.equal(small.tag,'img');
+  assert.equal(small.width,384);
+  assert.equal(small.parentNode,sky);
+  assert.equal(created,lightweight?1:2);
+  assert.equal(small.src,'/assets/orbit-dust-384.webp');
+  for(let i=0;i<30;i++)draw(sky,planets,.36,{lightweight,limited:false},true);
+  assert.equal(sky.dust,small);
+  assert.equal(created,lightweight?1:2);
  }
 });
 
@@ -383,4 +384,12 @@ test('Un toque elige el punto más cercano en el plano de la órbita',()=>{
  assert.equal(hit(points,-1,14),'b');
  assert.equal(hit(points,-4,14),'a');
  assert.equal(hit(points,20,20),null);
+});
+
+test('La nube usa la niebla de reserva si la imagen no carga',()=>{
+ const dust=Function('document',source+';return orbitDust(false)')({createElement:()=>({})});
+ assert.equal(dust.src,'/assets/orbit-dust-640.webp');
+ dust.onerror();
+ assert.equal(dust.src,'/assets/nebula-mist.webp');
+ assert.equal(dust.onerror,null);
 });

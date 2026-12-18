@@ -155,7 +155,6 @@ function orbitWindow(slots,x,y,w,h,focus){
 }
 
 const orbitLayersCount=6,orbitTwist=.39;
-const spiralStart=.64,spiralSpacing=Math.PI/2;
 
 // Solo los centros nuevos ocupan posiciones en los brazos. Cada luna
 // mantiene el índice de su elipse, independientemente del nivel de zoom.
@@ -277,50 +276,22 @@ function orbitCaptions(candidates,covers,view,panY){
 // La última franja ocupa el 86 % del diámetro. Dejar un margen de
 // transparencia para que los extremos se disipen al ampliar la vista.
 const dustEdge=.43;
-function dustAngle(r){
- return spiralStart+orbitTwist*(orbitLayersCount-1+(r/dustEdge-1)/.115);
-}
-
-// Haces difusos y polvo se pintan una vez, a resolución acotada.
-function orbitDust(compact,limited){
- const sheet=document.createElement(limited?'div':'canvas');
+// El dibujo se genera fuera de la app con scripts/orbit-dust.mjs.
+// Solo solicitar la variante visible al entrar en la zona de polvo.
+function orbitDust(compact){
+ const sheet=document.createElement('img');
  sheet.className='orbitDust';
- sheet.setAttribute('aria-hidden','true');
- sheet.limited=limited;
- if(limited)return sheet;
- const side=sheet.width=sheet.height=compact?448:704;
- const ctx=sheet.getContext('2d');
- if(!ctx)return sheet;
- let seed=2145;
- const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
- // Nubes difusas de distintos tamaños para evitar bordes de banda.
- const clouds=['#ffb276','#c8a6f6','#79b5ff'].map(color=>{
-  const glow=ctx.createRadialGradient(0,0,0,0,0,1);
-  glow.addColorStop(0,color);
-  glow.addColorStop(.42,color+'66');
-  glow.addColorStop(1,color+'00');
-  return glow;
- });
- for(let i=0;i<720;i++){
-  const r=.045+.405*random(),scatter=random()+random()-1;
-  const a=i%4*spiralSpacing+dustAngle(r)+scatter*.60;
-  const size=Math.min(.49-r,.014+.094*random()**2)*side;
-  ctx.fillStyle=clouds[r<.096?0:r<.24||random()<.20?1:2];
-  ctx.globalAlpha=.045+.07*random();
-  ctx.setTransform(size,0,0,size,(.5+r*Math.cos(a))*side,(.5+r*Math.sin(a))*side);
-  ctx.fillRect(-1,-1,2,2);
- }
- ctx.resetTransform();
- const colors=['#b3d6ff','#d7c9ff','#ffe4b9'];
- for(let i=0;i<(compact?1050:2100);i++){
-  const r=.04+.46*random();
-  const a=i%4*spiralSpacing+dustAngle(r)+.72*(random()+random()-1);
-  const x=.5+r*Math.cos(a),y=.5+r*Math.sin(a);
-  const size=.65+random()**3*1.15;
-  ctx.globalAlpha=(.18+random()*.62)*Math.min(1,(.5-r)*10);
-  ctx.fillStyle=colors[i%3];
-  ctx.fillRect(x*side,y*side,size,size);
- }
+ sheet.alt='';
+ sheet.decoding='async';
+ sheet.draggable=false;
+ sheet.compact=compact;
+ sheet.side=compact?384:640;
+ sheet.width=sheet.height=sheet.side;
+ sheet.onerror=()=>{
+  sheet.onerror=null;
+  sheet.src='/assets/nebula-mist.webp';
+ };
+ sheet.src='/assets/orbit-dust-'+sheet.side+'.webp';
  return sheet;
 }
 
@@ -357,13 +328,17 @@ function orbitDrift(world,dust){
 // El polvo comparte la cámara de los enlaces. Transformar la textura,
 // sin volver a calcular las partículas al girar o cambiar de perspectiva.
 function projectOrbitDust(dust,scene,time,yaw,pitch,panX,panY,ratio=1){
- if(!dust?.parentNode||dust.limited)return;
+ if(!dust?.parentNode)return;
  const {edge,phase,rx,ry,projection,view}=scene;
- const scale=ratio*edge/(dust.width*dustEdge);
+ const scale=ratio*edge/(dust.side*dustEdge);
  const angle=phase+planetMotion(time,0,0,Infinity).turn;
  const matrix=projection.onDisk?[1,0,0,Math.cos(initialTilt(view.h)+pitch)]:projection;
- dust.style.transform='translate(-50%,-50%) translate('+panX+'px,'+panY+'px) matrix('+matrix.join(',')+
+ const transform='translate(-50%,-50%) translate('+panX+'px,'+panY+'px) matrix('+matrix.join(',')+
   ',0,0) scale('+rx*scale+','+ry*scale+') rotate('+(angle+(projection.onDisk?yaw:0))+'rad)';
+ if(dust.lastTransform!==transform){
+  dust.lastTransform=transform;
+  dust.style.transform=transform;
+ }
 }
 
 // Cada escena conserva una sola textura. El giro no modifica la capa y
@@ -371,6 +346,7 @@ function projectOrbitDust(dust,scene,time,yaw,pitch,panX,panY,ratio=1){
 function orbitAtmosphere(sky,planets,zoom,motion,simple=false){
  const level=Math.round(16*orbitReveal(zoom,.91,.36));
  const limited=motion.limited||simple;
+ const compact=limited||motion.lightweight;
  const focus=limited||level<5?0:level<12?1:2;
  if(planets.focusLevel!==focus){
   planets.focusLevel=focus;
@@ -380,9 +356,9 @@ function orbitAtmosphere(sky,planets,zoom,motion,simple=false){
   if(sky.dust?.parentNode)sky.dust.remove();
   return;
  }
- if(sky.dust?.limited!==limited){
+ if(sky.dust?.compact!==compact){
   sky.dust?.remove();
-  sky.dust=orbitDust(motion.lightweight,limited);
+  sky.dust=orbitDust(compact);
  }
  const dust=sky.dust;
  if(!dust.parentNode)sky.prepend(dust);

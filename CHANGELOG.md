@@ -9,6 +9,7 @@
 - **Minor** Place Play to the left of the track and timeline and Like to the right without resizing the phone player.
 - **Minor** Batch tiny Discover moons into one interactive path and simplify the sky on high-density and mobile displays.
 - **Minor** Move Play to the right of the track title and match the top, left and bottom insets around the mobile YouTube tile.
+- **Minor** Restore spiral clouds and stardust in Discover with a reusable texture on phones and high-density displays.
 
 ## 1.1.5 · 2026-12-17
 
