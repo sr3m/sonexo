@@ -7,6 +7,7 @@
 - **Important** Link Spotify playback to an eligible Sonexo profile with encrypted renewal and a separate unlink control.
 - **Important** Share My Orbit by link with a skippable rocket flight and let visitors save individual songs and albums.
 - **Minor** Place Play to the left of the track and timeline and Like to the right without resizing the phone player.
+- **Minor** Batch tiny Discover moons into one interactive path and simplify the sky on high-density and mobile displays.
 
 ## 1.1.5 · 2026-12-17
 

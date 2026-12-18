@@ -648,3 +648,11 @@ body.inFlight.flightArrived :is(header,#player,#youtubeDock,#lyricDock,.bottom,.
 #orbitFlight small { font-size: 11px; letter-spacing: .34em; color: #ffce84; font-weight: 700 }
 #orbitFlight strong { font-size: clamp(19px,4vw,30px); letter-spacing: -.04em }
 #orbitFlight button { position: absolute; right: 18px; top: max(18px,env(safe-area-inset-top)); background: #181929ed }
+
+#orbitWires .orbitDots {
+ stroke: #afd6ff; stroke-opacity: .83; stroke-width: 5;
+ stroke-linecap: round; pointer-events: stroke; cursor: pointer;
+}
+#orbitPlanets.galactic .art { filter: none !important }
+#orbitPlanets.galactic .systemCenter::before { display: none }
+#orbitPlanets.galactic .systemCenter .orbitEllipse { box-shadow: none; background: none }

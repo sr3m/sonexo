@@ -947,6 +947,12 @@ const myOrbit=(()=>{
     if(slot){slot.remove();ring.slots.delete(i)}
     continue;
    }
+   if(orbitAsDot(spot,zoom,scene.lean,inspecting,loopFrom,loopTo)&&(!slot||!slot.contains(scene.activeElement))){
+    if(slot){slot.remove();ring.slots.delete(i)}
+    scene.dots.push({x,y,row});
+    scene.dotPath+='M'+Math.round(x)+' '+Math.round(y)+'h.01';
+    continue;
+   }
    if(!slot){
     // Dar prioridad a la pista que suena y a la mejor afinidad de cada
     // planeta. Las demás se incorporan por tandas sin bloquear los gestos.
@@ -1004,7 +1010,16 @@ const myOrbit=(()=>{
     lanes.map((r,i)=>'<use class="orbitTrack" href="#orbitGuide" transform="scale('+r+')" opacity="'+[.4,.35,.24,.14][i]+'"/>').join('')+
     '<g class="orbitBonds"></g><path class="sunLink"/><path class="outerLink"/>'+
     (radii.length?'<g class="branchLinks"><path/><path class="strong"/></g>'.repeat(orbitLayersCount):'')+
-    '<path class="branchFocus"/><path class="orbitPlayingLink"/>';
+    '<path class="orbitDots"/><path class="branchFocus"/><path class="orbitPlayingLink"/>';
+   const dots=wires.dots=wires.querySelector('.orbitDots');
+   dots.onclick=e=>{
+    // Invertir también la rotación animada y la escala del pellizco.
+    const matrix=dots.getScreenCTM();
+    if(!matrix)return;
+    const {x,y}=new DOMPoint(e.clientX,e.clientY).matrixTransform(matrix.inverse());
+    const row=orbitNearestDot(dots.pointsList,x,y);
+    if(row)explore(row);
+   };
    wires.peers=wires.querySelector('.orbitBonds');
    wires.sun=wires.querySelector('.sunLink');
    wires.outer=wires.querySelector('.outerLink');
@@ -1061,6 +1076,8 @@ const myOrbit=(()=>{
  function drawBranches(wires,scene){
   if(!scene.unfold&&!wires.expanded)return;
   wires.expanded=!!scene.unfold;
+  wires.dots.pointsList=scene.dots;
+  setOrbitPath(wires.dots,scene.dotPath);
   wires.bands.forEach((g,i)=>{
    const {alpha,strong,faint}=scene.bands[i]||{alpha:0,strong:'',faint:''};
    setOrbitPath(g.firstElementChild,faint);
@@ -1121,7 +1138,8 @@ const myOrbit=(()=>{
   }else if(tracking)following=null;
   const far=zoom<=.8;
   const unfold=songs?orbitReveal(zoom,.91,.74):0;
-  if(songs)orbitAtmosphere(sky,planets,zoom,motion);
+  const lean=small||motion.lightweight||motion.limited||screenWidth*screenHeight*devicePixelRatio**2>2200000;
+  if(songs)orbitAtmosphere(sky,planets,zoom,motion,lean);
   if(!songs&&far&&groups.length&&!links)links=orbitDiscover(kind,groups);
   const extra=!songs&&far&&links?links.slice(0,compact?4:8):[];
   const rows=extra.length?groups.concat(extra):groups,space=explorer3d.enabled;
@@ -1151,7 +1169,7 @@ const myOrbit=(()=>{
    strong:'',faint:''
   })):[];
   const labels=songs&&unfold===1&&w>=720&&h>=390;
-  const scene={remaining:motion.lightweight?36:60,projection,rx:rx*zoom/fit,ry:Math.max(ry/fit,54)*zoom,phase,unfold,unit,small,compact,inner,step,bands,
+  const scene={lean,activeElement:document.activeElement,dots:[],dotPath:'',remaining:motion.lightweight?36:60,projection,rx:rx*zoom/fit,ry:Math.max(ry/fit,54)*zoom,phase,unfold,unit,small,compact,inner,step,bands,
    labels,labelHalf:Math.min(108,screenWidth*.3),favorites:[],candidates:[],covers:[{x:0,y:0,r:diameter/2+22}],focus:'',trace:''};
   visibleSongs=0;
   planets.classList.toggle('captions',labels);
@@ -1269,7 +1287,7 @@ const myOrbit=(()=>{
    el.light?.remove();el.moons?.remove();el.remove();mounted.delete(i);
   }
   syncZoom(zoom,far,maxMagnification(),minimum());
-  const dust=motion.limited||screenWidth*screenHeight>1600000?null:sky.dust;
+  const dust=lean||screenWidth*screenHeight>1600000?null:sky.dust;
   if(overview&&(!drift||drift.dust!==dust)){
    clearDrift();
    drift={dust,layers:orbitDrift(world,dust)};

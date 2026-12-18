@@ -358,3 +358,29 @@ test('Discover animates the shared layer and adds drift to the projected dust on
  }
  assert.equal(drift(surface,{parentNode:null}).length,1);
 });
+
+test('Descubrir conserva controles destacados y recupera el detalle al acercar',()=>{
+ const dot=Function(source+';return orbitAsDot')();
+ const moon={local:true,width:10,row:{key:'song'}};
+ const render=(spot,zoom=.36,lean=false,inspect=false,current='a',next='b')=>
+  dot(spot,zoom,lean,inspect,current,next);
+ assert.equal(render(moon),true);
+ assert.equal(render(moon,.6),false);
+ assert.equal(render(moon,.6,true),true);
+ assert.equal(render(moon,.75,true),false);
+ assert.equal(render({...moon,width:20}),false);
+ assert.equal(render({...moon,local:false}),false);
+ assert.equal(render({...moon,local:false,row:{key:'song',satellite:true}}),true);
+ assert.equal(render({...moon,row:{key:'song',best:true}}),false);
+ assert.equal(render(moon,.36,true,true),false);
+ assert.equal(render(moon,.36,true,false,'song'),false);
+ assert.equal(render(moon,.36,true,false,'a','song'),false);
+});
+
+test('Un toque elige el punto más cercano en el plano de la órbita',()=>{
+ const hit=Function(source+';return orbitNearestDot')();
+ const points=[{x:-5,y:15,row:'a'},{x:0,y:13,row:'b'}];
+ assert.equal(hit(points,-1,14),'b');
+ assert.equal(hit(points,-4,14),'a');
+ assert.equal(hit(points,20,20),null);
+});

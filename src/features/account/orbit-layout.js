@@ -368,9 +368,9 @@ function projectOrbitDust(dust,scene,time,yaw,pitch,panX,panY,ratio=1){
 
 // Cada escena conserva una sola textura. El giro no modifica la capa y
 // volver a acercarse la retira del dibujo sin tener que generarla de nuevo.
-function orbitAtmosphere(sky,planets,zoom,motion){
+function orbitAtmosphere(sky,planets,zoom,motion,simple=false){
  const level=Math.round(16*orbitReveal(zoom,.91,.36));
- const limited=motion.limited;
+ const limited=motion.limited||simple;
  const focus=limited||level<5?0:level<12?1:2;
  if(planets.focusLevel!==focus){
   planets.focusLevel=focus;
@@ -390,4 +390,21 @@ function orbitAtmosphere(sky,planets,zoom,motion){
   dust.level=level;
   dust.style.opacity=level/16;
  }
+}
+
+// Una sola ruta para las lunas pequeñas. Los centros conservan el
+// acceso por teclado a sus ramas y la reproducción tiene prioridad.
+function orbitAsDot(spot,zoom,lean,inspecting,current,next){
+ const {row,local,width}=spot;
+ return zoom<=(lean?.68:.52)&&!inspecting&&!row.best&&
+  row.key!==current&&row.key!==next&&(local||!!row.satellite)&&width<=(lean?16:13);
+}
+
+function orbitNearestDot(points,x,y){
+ let best=null,distance=36;
+ for(const point of points){
+  const d=(point.x-x)**2+(point.y-y)**2;
+  if(d<=distance){distance=d;best=point.row}
+ }
+ return best;
 }
