@@ -43,7 +43,7 @@ const playerTools=(()=>{
   const secondary=['playerAlbum','playerCast'];
   if(mobile.matches){
    secondary.unshift('playerLyrics');
-   secondary.push('volumeButton','listenMore','storeLink');
+   secondary.push('listenMore','storeLink');
   }
   for(const id of secondary){
    const action=$(id),slot=document.createComment(id);
@@ -172,7 +172,7 @@ const playerTools=(()=>{
  function close(focus=false){
   panel.hidden=true;
   button.setAttribute('aria-expanded','false');
-  if(focus)(mobile.matches?more:button).focus({preventScroll:true});
+  if(focus)button.focus({preventScroll:true});
  }
  function render(n){
   const supported=Number.isFinite(n)&&!locked;

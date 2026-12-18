@@ -5,19 +5,17 @@
 .providerSignIn.apple { background: #08080a; border: 1px solid var(--line); color: #fff }
 .heart[aria-pressed=true] { color: #ff557a }
 .heart[aria-pressed=true] .ic { fill: currentColor }
-#player.withSong #playerMain .playing:has(#playerHeart:not([hidden])) {
+#player.withSong #playerMain .playing:has(#playerExplore:not([hidden])) {
   display: grid;
   grid-template-columns: minmax(0,1fr) 34px;
   align-items: center;
-  &:has(#playerExplore:not([hidden])) { grid-template-columns: minmax(0,1fr) 34px 34px }
 }
-#player #playerMain .playing :is(#playerExplore,#playerHeart) {
+#player #playerMain .playing #playerExplore {
   grid-row: 1 / 3;
   width: 34px; height: 34px;
   display: grid; place-items: center; padding: 0;
 }
 #player #playerExplore { grid-column: 2; color: var(--gold) }
-#playerHeart { grid-column: -2 }
 :is(#playerExplore,#playerHeart) .ic { width: 20px; height: 20px }
 #player .playing #seek { grid-column: 1 / -1 }
 #player #playerHeart[aria-pressed=true] { color: #ff557a }

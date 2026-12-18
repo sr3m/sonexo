@@ -214,10 +214,11 @@ test('Explorar permite volver al encuadre anterior o a Canciones si la pista ya 
  assert.equal(back.hidden,true);
 });
 
-test('Explorar es un único icono junto al corazón en la fila de la canción',()=>{
+test('Explorar permanece en la pista y Me gusta, volumen y cerrar forman una fila',()=>{
  const html=readFileSync(new URL('../src/index.html',import.meta.url),'utf8');
  assert.equal(html.match(/id="playerExplore"/g)?.length,1);
- assert.match(html,/<div class="playing">\s*<button [^>]*id="playerExplore"[^>]*data-ic="map"[^>]*><\/button>\s*<button [^>]*id="playerHeart"/);
+ assert.match(html,/<div class="playing">\s*<button [^>]*id="playerExplore"[^>]*data-ic="map"/);
+ assert.match(html,/<div id="playerActions">\s*<button [^>]*id="playerHeart"[^>]*><\/button>\s*<button [^>]*id="volumeButton"[^>]*><\/button>\s*<button [^>]*id="closeAudio"/);
 });
 
 test('Explorar canciones abre la galaxia de la pista activa solo si no está centrada',()=>{
@@ -258,7 +259,7 @@ test('Ver siguiente permanece junto a Affinity Loop fuera del menú móvil y de 
  media.matches=true;
  events.change();
  assert.deepEqual([...actions].map(el=>el.id),[
-  'playerLyrics','playerAlbum','playerCast','volumeButton','listenMore','storeLink'
+  'playerLyrics','playerAlbum','playerCast','listenMore','storeLink'
  ]);
  assert(actions.has(album));
  album.onclick();

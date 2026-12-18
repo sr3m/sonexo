@@ -8,6 +8,7 @@
 - **Important** Share My Orbit by link with a skippable rocket flight and let visitors save individual songs and albums.
 - **Important** Add GitHub sign-in with PKCE and separate Sonexo profiles.
 - **Important** Link GitHub, Google and a local username to the same library and My Orbit.
+- **Minor** Group Like, Volume and Close on the right of the player on phones and desktops.
 
 ## 1.1.6 · 2026-12-18
 

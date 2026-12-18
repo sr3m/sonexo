@@ -51,47 +51,36 @@
     @media (max-width:500px) {
       --cover-size: var(--phone-cover);
     }
-    /* Match the 120px video tile with a 78px transport and a 42px toolbar. */
+    /* Keep the video inset stable as queue controls appear and disappear. */
     @media (max-width:500px) {
-      &:not(.servicesOnly) #playerRows { gap: 0 }
+      & #playerRows { gap: 0 }
     }
     @container transport (max-width:355px) {
-      &:not(.servicesOnly) #playerRows #playerMain {
+      & #playerRows #playerMain {
         display: grid;
-        grid-template-columns: minmax(0,1fr) auto auto auto 40px;
-        grid-template-rows: 22px 20px 36px;
+        grid-template-columns: repeat(6,minmax(0,1fr));
+        grid-template-rows: 20px 18px 18px 32px;
         align-items: center;
         justify-items: center;
         gap: 0;
         & .playing { display: contents }
-        & :is(#now,#by) { grid-column: 1 / -1; width: 100%; min-width: 0; padding-inline: 4px 84px }
-        & #now { grid-row: 1 }
+        & :is(#now,#by) { grid-column: 1 / -1; width: 100%; min-width: 0; padding-inline: 4px 46px; text-align: start }
+        & #now { grid-row: 1; display: block; white-space: nowrap }
         & #by { grid-row: 2 }
-        & #closeAudio { grid-area: 1 / -2 / 3 / -1 }
-        & #toggleAudio { grid-area: 1 / 1 / 3 / -2; justify-self: end; margin-right: 2px; width: 38px; height: 38px }
-        & #seek { grid-area: 3 / 1; width: calc(100% - 14px); height: 100%; margin: 0 }
-        & :is(#prevAudio,#nextAudio,#playerExplore,#playerHeart,#closeAudio) {
-          width: 36px; height: 36px;
-        }
-        & #prevAudio { grid-area: 3 / 2 }
-        & #nextAudio { grid-area: 3 / 3 }
-        & #playerExplore { grid-area: 3 / 4 }
-        & #playerHeart { grid-area: 3 / 5 }
-        @container transport (max-width:220px) {
-          & :is(#prevAudio,#nextAudio,#playerExplore) { width: 30px }
+        & :is(#playerStart,#toggleAudio) { grid-area: 1 / 1 / 3 / -1; justify-self: end; margin-right: 2px; width: 36px; height: 36px }
+        & #seek { grid-area: 3 / 1 / 4 / -1; width: calc(100% - 12px); height: 100%; margin: 0 }
+        & :is(#prevAudio,#nextAudio,#playerExplore) { width: min(100%,36px); height: 32px }
+        & #prevAudio { grid-area: 4 / 1 }
+        & #nextAudio { grid-area: 4 / 2 }
+        & #playerExplore { grid-area: 4 / 3 }
+        & #playerActions {
+          grid-area: 4 / 4 / 5 / -1;
+          width: 100%;
+          justify-content: flex-end;
+          & .icon { width: min(33.333%,38px); height: 32px }
         }
       }
-      /* Free up the scrubber when both skips and Explore are available. */
-      &:not(.servicesOnly) #playerRows:has(#prevAudio:not([hidden])):has(#playerExplore:not([hidden])) {
-        & #playerMain #playerExplore {
-          position: absolute;
-          left: calc(var(--cover-size) + var(--cover-gap));
-          bottom: 3px;
-          width: 36px;
-          grid-area: auto;
-        }
-        & #playerTools { width: calc(100% - 36px); margin-left: 36px }
-      }
+      & #playerRows #playerTools .icon { height: 32px; max-width: 34px }
     }
   }
 }

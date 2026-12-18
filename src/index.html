@@ -264,15 +264,17 @@
           <button class="icon" id="nextAudio" aria-label="Fragmento siguiente" data-ic="skip"></button>
           <div class="playing">
             <button class="icon" id="playerExplore" type="button" aria-label="Explorar canciones" title="Explorar canciones" data-ic="map" hidden></button>
-            <button class="icon heart" id="playerHeart" aria-label="Me gusta" aria-pressed="false" data-ic="heart" hidden></button>
             <b id="now"></b>
             <small id="by"></small>
             <input aria-label="Posición del fragmento" id="seek" type="range" min="0" max="100" value="0">
           </div>
           <button id="listenMore" aria-label="Escuchar más y conectar mi cuenta">Escuchar más</button>
           <a id="storeLink" target="_blank" rel="noopener noreferrer">Apple Music</a>
-          <button class="icon" id="volumeButton" aria-label="Volumen" title="Volumen" aria-controls="volumePanel" aria-expanded="false" data-ic="volume"></button>
-          <button class="icon" id="closeAudio" aria-label="Cerrar reproductor" data-ic="x"></button>
+          <div id="playerActions">
+            <button class="icon heart" id="playerHeart" aria-label="Me gusta" aria-pressed="false" data-ic="heart" hidden></button>
+            <button class="icon" id="volumeButton" aria-label="Volumen" title="Volumen" aria-controls="volumePanel" aria-expanded="false" data-ic="volume"></button>
+            <button class="icon" id="closeAudio" aria-label="Cerrar reproductor" data-ic="x"></button>
+          </div>
         </div>
         <button type="button" id="queuedNext" hidden><i data-ic="skip"></i><span id="queuedTitle"></span><i data-ic="x"></i></button>
         <div id="playerTools">
