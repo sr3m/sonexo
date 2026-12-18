@@ -11,6 +11,7 @@
 - **Minor** Group Like, Volume and Close on the right of the player on phones and desktops.
 - **Minor** Target 60 fps across the 2D and 3D maps, My Orbit, flights, Affinity Loop and paired TV motion, including during video playback.
 - **Minor** Restore solar beams in lightweight My Orbit views and clip blurred planet artwork to a circle.
+- **Minor** Place Explore and Like beside Play and hide Volume and Close on the mobile player.
 
 ## 1.1.6 · 2026-12-18
 

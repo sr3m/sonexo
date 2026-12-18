@@ -484,7 +484,7 @@ Beams reuse up to six elements on desktop, four on phones and three on constrain
 
 ## Playback and accounts
 
-On phones, Play sits to the right of the track title. Like, Volume and Close sit together on the right of the player on phones and desktops. The YouTube tile has equal top, bottom and left margins. On phones and desktops, **Share** stays beside **Save**. **Up next** appears beside Affinity Loop only while the loop is active. **More (⋯)** groups album details and casting. On phones it also includes lyrics and available video and service links. Tap outside the menu or press Escape to dismiss it.
+On phones, Explore and Like appear immediately to the left of Play when available. The mobile bar hides Volume and Close. The embedded YouTube video keeps its sound control. On desktop, Like, Volume and Close stay together on the right. The YouTube tile has equal top, bottom and left margins. On phones and desktops, **Share** stays beside **Save**. **Up next** appears beside Affinity Loop only while the loop is active. **More (⋯)** groups album details and casting. On phones it also includes lyrics and available video and service links. Tap outside the menu or press Escape to dismiss it.
 
 Open **More → Playback → Change video**. The **Back** arrow at the top left returns to Playback. Select it again to return to the same spot in More. **×** or **Escape** closes the entire menu.
 
