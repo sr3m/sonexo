@@ -196,17 +196,3 @@ test('Spotify is private to the configured Google-linked profile and its current
  assert.equal((await run('spotifyToken')).status,422);
  assert.equal((await read(cookie)).spotifyPlayback.linked,false);
 });
-
-test('La conexión local queda vinculada a la sesión que autorizó la lectura y las escrituras',async()=>{
- const {post}=setup();
- const name='paired',password='example passphrase';
- const first=await post({action:'register',name,password});
- const {batchKey}= (await post({action:'read'},first.cookie)).body;
- const next=await post({action:'login',name,password});
- const update={action:'update',name,batchKey,revision:0,changes:{playlists:[]}};
- assert.equal((await post({action:'read',batchKey},next.cookie)).status,401);
- assert.equal((await post(update,next.cookie)).status,401);
- assert.equal((await post({action:'orbit',name,batchKey,events:[]},next.cookie)).status,409);
- assert.equal((await post(update,first.cookie)).status,200);
- assert.deepEqual((await post({action:'read',batchKey},first.cookie)).body.preferences,{playlists:[]});
-});

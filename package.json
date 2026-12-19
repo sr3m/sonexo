@@ -8,7 +8,6 @@
   },
   "scripts": {
     "dev": "node server.mjs --dev",
-    "dev:account": "node server.mjs --dev --account",
     "start": "node server.mjs",
     "build": "node build.mjs",
     "cambio": "node scripts/version.mjs",

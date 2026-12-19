@@ -257,8 +257,6 @@ self.postMessage(textures,textures);`);
   const neon = logo.replace('#ff714f', '#29e5de').replace('#ff354b', '#4787fb').replace('#ed0b45', '#aa79ff');
   const files = {
     'robots.txt': source('robots.txt'),
-    'local-account.html': readFileSync(new URL('./scripts/account/connect.html', import.meta.url), 'utf8'),
-    'account-connect.js': readFileSync(new URL('./scripts/account/connect.js', import.meta.url), 'utf8'),
     'privacidad.html': source('privacidad.html'),
     ...guideFiles(),
     'favicon.ico': readFileSync(new URL('./src/assets/favicon.ico', import.meta.url)),

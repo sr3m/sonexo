@@ -3,13 +3,11 @@
 const profileSession=(()=>{
  const marker='sonexo.session',outbox='sonexo.orbit.pending',pending=new Map();
  const events=[];
- const connection=location.origin==='http://127.0.0.1:3219'&&document.getElementById('profileStart')?.connection;
  const signIn=location.hash.match(/^#signin=(ok|deleted|error|linked|conflict|unavailable)$/)?.[1];
- const synced=new Set(connection?['saved','galaxies','lastMix','playlists']:['theme','covers','language','weights','affinityPreset','affinityLanguage','affinityOtherArtist',
+ const synced=new Set(['theme','covers','language','weights','affinityPreset','affinityLanguage','affinityOtherArtist',
   'mapDimension','mapDrag','stillMap','youtubeAutoplay','youtubeVideos','saved','galaxies','lastMix','playlists','harmony']);
  let current,write,timer,orbitTimer,issue=0;
  async function request(action,params={},initial=null){
-  if(connection)return connection.request(action,params);
   const body=JSON.stringify({action,...params});
   const early=initial?await initial:null;
   if(early?.error)throw early.error;
@@ -57,12 +55,6 @@ const profileSession=(()=>{
   if(events.length)orbitTimer=setTimeout(flush,100);
  }
  async function init(){
-  if(connection){
-   await connection.ready;
-   try{current=await request('read');recover()}
-   catch{connection.failed();return new Promise(()=>{})}
-   return;
-  }
   try{
    if(signIn){
     history.replaceState(null,'','/');
@@ -210,7 +202,6 @@ const profileSession=(()=>{
  async function change(action,args){
   if(action==='logout'&&!await flush())throw Error();
   await request(action,args);
-  if(connection)return;
   mark(action==='login'||action==='register');
   if(current){
    for(const key of ['heard','heardKeys','recent','recentSearches','lastVideo','playService','chartRotation','homeNext']){
@@ -223,7 +214,7 @@ const profileSession=(()=>{
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&(pending.size||events.length))flush()});
  window.addEventListener('pagehide',()=>{if(pending.size||events.length)flush()});
  window.addEventListener('online',()=>{if(pending.size||events.length)flush()});
- return {init,change,flush,set,status,prefix,record,authorize,signIn,spotify,connected:!!connection,
+ return {init,change,flush,set,status,prefix,record,authorize,signIn,spotify,
   get spotifyPlayback(){return current?.spotifyPlayback},
   providers:()=>request('providers'),
   async linkLocal(name,password){

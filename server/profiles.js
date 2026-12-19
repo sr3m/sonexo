@@ -306,8 +306,6 @@ export function profileHandler(store=privateStore,local=false,identity=identityS
       // La etiqueta solo asocia el trabajo pendiente de una pestaña con su
       // sesión. La autenticación sigue requiriendo la cookie HttpOnly.
       const batchKey=hash('orbit:'+session).slice(0,24);
-      // A connected tab must not follow a login change in another tab.
-      if((action==='read'||action==='update')&&body.batchKey!==undefined&&body.batchKey!==batchKey)return send(401);
       if(action==='orbit'){
         if(name!==row.name||body.batchKey!==undefined&&body.batchKey!==batchKey)return send(409);
         const batch=body.events??[body.event];
