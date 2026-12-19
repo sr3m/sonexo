@@ -55,7 +55,9 @@ function orbitArc(from,to){
 function orbitVector(x,y,height,tiltY,tiltZ,mobile){
  const z=y*tiltZ+height*tiltY,up=y*tiltY-height*tiltZ;
  const gain=1/(1-.06*z);
- const spread=.12+Math.min(1,Math.max(0,.5+2*up))*(mobile?.70:.30);
+ // Evitar una esquina donde la perspectiva llega a su apertura máxima.
+ const t=Math.min(1,Math.max(0,.5+up));
+ const spread=.12+t*t*(3-2*t)*(mobile?.70:.30);
  return {x:x*Math.sqrt(1+spread*y*y)*gain,y:up*Math.sqrt(1+spread*x*x)*gain,z,gain};
 }
 function orbitLayer(net,depth){
@@ -138,6 +140,7 @@ function orbitLayer(net,depth){
    shift=phone.high-center.y-ry*top;
   }
  }
+ let stride=0;
  if(!depth&&!album&&entries.length&&records[entries[0].i].reach!=null){
   const dirs=entries.map(({i})=>{
    const v=orbit.get(i),d=front(v);
@@ -148,15 +151,30 @@ function orbitLayer(net,depth){
    const v=dirs[k].v;
    v.reach=records[i].reach;orbit.set(i,v);
   }
-  // Interpolar también la guía para que atraviese todas las portadas.
-  for(let j=0;j<knots.length;j+=segments){
-   const r=knots[j].reach,next=knots[(j+segments)%knots.length].reach;
-   for(let l=1;l<segments;l++)knots[j+l].reach=r+(next-r)*l/segments;
-  }
+  if(count<=24)stride=segments;
+  if(stride>1)guideRadii(knots,stride);
  }
- const layer={orbit,rx,ry,shift,knots,outer:!album||ids.length>count};
+ const layer={orbit,rx,ry,shift,knots,stride,outer:!album||ids.length>count};
  orbitLayers.set(ids,layer);
  return layer;
+}
+
+// Hermite monótona sobre los radios originales del anillo cerrado.
+// La media armónica comparte la pendiente entre arcos y la anula en
+// los extremos. Refinar el trazo nunca crea otro pico entre portadas.
+function guideRadii(points,stride){
+ const n=points.length;
+ const slope=(a,b)=>a*b>0?2*a*b/(a+b):0;
+ for(let i=0;i<n;i+=stride){
+  const a=points[i].reach,b=points[(i+stride)%n].reach;
+  const left=slope(a-points[(i+n-stride)%n].reach,b-a);
+  const right=slope(b-a,points[(i+2*stride)%n].reach-b);
+  for(let j=1;j<stride;j++){
+   if(points[i+j].reach!=null)continue;
+   const t=j/stride;
+   points[i+j].reach=a+(b-a)*t*t*(3-2*t)+t*(1-t)*((1-t)*left-t*right);
+  }
+ }
 }
 
 // Refinar solo la guía. Los nodos originales conservan su posición y el
@@ -172,11 +190,10 @@ function orbitKnots(layer,parts){
   const arc=b.theta-a.theta+(i===knots.length-1?2*Math.PI:0);
   points.push(a);
   for(let j=1;j<parts;j++){
-   const v=orbitSample(a.theta+arc*j/parts,a.depth);
-   v.reach=(a.reach??1)*(1-j/parts)+(b.reach??1)*j/parts;
-   points.push(v);
+   points.push(orbitSample(a.theta+arc*j/parts,a.depth));
   }
  }
+ if(layer.stride)guideRadii(points,layer.stride*parts);
  cache.set(parts,points);
  return points;
 }
@@ -384,6 +401,9 @@ const explorer3d=(()=>{
  const flatOrigins=new WeakMap();
  let precision=10;
  const number=v=>Math.round(v*precision)/precision;
+ // En el arranque, la portada avanza menos de una décima por cuadro.
+ // Su posición no necesita perder precisión al simplificar las curvas.
+ const coverOffset=v=>precision<100?Math.round(v*100)/100:number(v);
  const pair=q=>number(q.x)+' '+number(q.y);
  function setPath(path,d){
   if(!motion.surface?.defer(path,d))path.setAttribute('d',d);
@@ -469,7 +489,9 @@ const explorer3d=(()=>{
   if(!changed)return;
   const capture=automatic&&graph.loopIndex>=0&&loopMotion.reproject?.();
   if(!capture&&graph.loopIndex>=0)loopMotion.release();
-  const points=new Map(),curves=new Map();
+  // Los enlaces de un mismo anillo ya comparten coordenadas. Guardar
+  // cada ruta en su punto hasta colocar los haces de este fotograma.
+  const points=new Map(),sun={x:center.x,y:center.y};
   for(const [depth,{lines,collapsed}] of graph.mounted){
    const ids=graph.bands[depth],cx=w/2,cy=depth?h/2:center.y;
    const bundle=paths(lines);
@@ -494,24 +516,25 @@ const explorer3d=(()=>{
     const r=(length+(reach-length)*ease)*radius;
     const x=cx+w*r*Math.cos(theta+turn),y=cy+h*r*Math.sin(theta+turn);
     points.set(i,{x,y,depth});
-    if(p.el)p.el.style.transform='translate(-50%,-50%) translate3d('+number(x-p.x)+'px,'+number(y-p.y)+'px,0)';
+    if(p.el)p.el.style.transform='translate(-50%,-50%) translate3d('+coverOffset(x-p.x)+'px,'+coverOffset(y-p.y)+'px,0)';
    }
    for(const {path,i,j,side} of bundle.items){
     const b=points.get(i),target=points.get(side?j:records[i].parent);
     if(!b)continue;
-    const a=collapsed&&!side?{x:cx,y:cy}:target?projectPoint(graph,target,depth):center;
+    const a=collapsed&&!side?{x:cx,y:cy}:!target?sun:
+     target.depth===depth?target:projectPoint(graph,target,depth);
     // Conservar el sentido de data-between para desplazar el extremo de
     // Affinity Loop que corresponde a la portada en el mapa plano.
     const start=side?b:a,end=side?a:b;
     const [x1,y1,x2,y2]=flatArc(graph,start,end,side||depth>0);
-    const d='M'+pair(start)+'C'+number(x1)+' '+number(y1)+' '+number(x2)+' '+number(y2)+' '+pair(end);
+    const d='M'+(start.svgPair??=pair(start))+'C'+number(x1)+' '+number(y1)+' '+number(x2)+' '+number(y2)+' '+(end.svgPair??=pair(end));
     if(capture&&capture(path,d,start,{x:x1,y:y1},{x:x2,y:y2},end))continue;
     setPath(path,d);
-    if(!side)curves.set(i,d);
+    if(!side)b.route=d;
    }
   }
   for(const light of motion.lights||[]){
-   const d=curves.get(+light.dataset.routeIndex);
+   const d=points.get(+light.dataset.routeIndex)?.route;
    if(d&&!motion.surface?.track(light,d))light.style.offsetPath='path("'+d+'")';
   }
  }
@@ -604,7 +627,7 @@ const explorer3d=(()=>{
     const q=settled?projected.get(i):camera.point(p,i);
     if(!settled){
      projected.set(i,q);
-     const xy=number(q.x-p.x)+'px,'+number(q.y-p.y)+'px';
+     const xy=coverOffset(q.x-p.x)+'px,'+coverOffset(q.y-p.y)+'px';
      const move=automatic?'translate3d('+xy+',0)':'translate('+xy+')';
      const transform='translate(-50%,-50%) '+move+' scale('+q.size.toFixed(4)+')';
      if(!automatic||paint.transform!==transform)el.style.transform=transform;

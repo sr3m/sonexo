@@ -8,6 +8,9 @@
 - **Important** Share My Orbit by link with a skippable rocket flight and let visitors save individual songs and albums.
 - **Important** Add GitHub sign-in with PKCE and separate Sonexo profiles.
 - **Important** Link GitHub, Google and a local username to the same library and My Orbit.
+
+## 1.1.7 · 2026-12-19
+
 - **Minor** Group Like, Volume and Close on the right of the player on phones and desktops.
 - **Minor** Target 60 fps across the 2D and 3D maps, My Orbit, flights, Affinity Loop and paired TV motion, including during video playback.
 - **Minor** Restore solar beams in lightweight My Orbit views and clip blurred planet artwork to a circle.
@@ -15,6 +18,9 @@
 - **Minor** Reuse map and moon geometry, skip unchanged Affinity Loop styles and cull offscreen star trails.
 - **Minor** Adapt map resolution, curve precision and orbital geometry to sustained frame rates above 50 fps in 2D, 3D and My Orbit.
 - **Minor** Prioritize the main cover, simplify search thumbnails and reduce orbit detail after slow interactions to protect responsiveness.
+- **Minor** Let animations follow high refresh rates above 60 fps and adapt map detail to the frame rates each device sustains.
+- **Minor** Let npm run dev find a free local port when the default is busy.
+- **Minor** Smooth the 3D orbit guide between covers and across its closing point at every resolution.
 
 ## 1.1.6 · 2026-12-18
 

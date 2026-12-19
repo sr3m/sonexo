@@ -94,7 +94,7 @@ Open [127.0.0.1:3000](http://127.0.0.1:3000/). The bundled map, comparisons and 
 | Command | Purpose |
 |---|---|
 | `npm start` | Run the local server. Press Ctrl+C to stop it. Override the port with `PORT`. |
-| `npm run dev` | Reread client sources on reload. Restart for server or build script changes. |
+| `npm run dev` | Open the URL printed in the terminal. Development tries ports 3000 through 3010 unless you set `PORT`. Reload for client changes and restart for server or build script changes. |
 | `npm test` | Test ranking, interaction, playback, builds and simulated integrations. |
 | `npm run cambio` | Show the version and pending minor and important changes. |
 | `npm audit` | Check dependencies. Add `--omit=dev` for production dependencies only. |
@@ -478,11 +478,11 @@ Pointers track drag after 6 px. Pinch midpoint pans, distance ratio zooms and an
 
 The renderer batches updates through `requestAnimationFrame`, adding at most one layer per frame. Pan reuses paths. A fast pinch with unchanged angle and Loop off can transform HTML and SVG groups until final projection. Touch drags and dense maps with at least four visible layers defer guide and opacity updates. Wheel bursts end after 130 ms.
 
-The map reuses orbital geometry as it rotates. During flights, Sonexo skips stars and trails that fall entirely outside the view, keeping the visible star field and flight timing intact.
+The map reuses orbital geometry as it rotates. The 3D guide curves smoothly between covers even when neighboring songs sit at different distances from the center. During flights, Sonexo skips stars and trails that fall entirely outside the view, keeping the visible star field and flight timing intact.
 
-Beams reuse up to six elements on desktop, four on phones and three on constrained devices or dense maps. Gold follows the leader. Other beams select available paths in the outer two visible layers with staggered, tempo-sensitive timing. The 2D and 3D maps, My Orbit, flight transitions, Affinity Loop and paired TV camera target 60 fps. Video playback and screen size do not lower this target.
+Beams reuse up to six elements on desktop, four on phones and three on constrained devices or dense maps. Gold follows the leader. Other beams select available paths in the outer two visible layers with staggered, tempo-sensitive timing. The 2D and 3D maps, My Orbit, flights, Affinity Loop and paired TV camera follow the browser’s refresh rate, including during video playback. They can exceed 60 fps on faster displays without speeding up the motion. Actual frame rates depend on the display, device load and power settings.
 
-**Adaptive resolution** adjusts the rotating 2D and 3D maps and My Orbit in four steps. When the camera sustains more than 50 fps, Sonexo increases curve precision and adds detail to orbit guides. On song maps, links and beams can reach the screen’s native density within the canvas memory limits. Sustained slowdowns lower detail before reducing the frame rate. Covers, text and controls keep their own resolution. Data saver limits automatic camera updates to 30 fps. Reduced motion and hidden tabs still suspend automatic movement.
+**Adaptive resolution** adjusts the rotating 2D and 3D maps and My Orbit in four steps. Sonexo increases curve precision and guide detail when the camera has enough time between frames. The initial threshold of 50 fps rises as the device demonstrates that it can sustain higher rates. On song maps, links and beams can reach the screen’s native density within the canvas memory limits. Sustained slowdowns lower detail before reducing the frame rate. Covers, text and controls keep their own resolution. Data saver limits automatic camera updates to 30 fps. Reduced motion and hidden tabs still suspend automatic movement.
 
 [Camera implementation](docs/README.md#map-and-camera) · [Performance measurements](docs/README.md#performance-measurements)
 

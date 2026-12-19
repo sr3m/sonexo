@@ -182,7 +182,7 @@ const motion=(()=>{
  const pulses=[],byRoute=new Map();
  const active=()=>allowed&&!reduced.matches;
  let deferred=false,covered=false,paced=false,orbiting=false;
- let frame=0,last=0,nextLight=0,slowTicks=0,flying=false,calmSky=false,skyArea=0;
+ let frame=0,last=0,slowTicks=0,flying=false,calmSky=false,skyArea=0;
  // Safari puede enviar pagehide antes de visibilitychange. Volver de la
  // caché o descongelar el documento tampoco implica que la pestaña se vea.
  let away=false,frozen=false,backgrounded=!!document.hidden;
@@ -207,21 +207,17 @@ const motion=(()=>{
  }
  function drawLights(now){
   frame=0;
-  if(now>=nextLight-1){
-   const interval=1000/60;
-   nextLight=(now-nextLight>=interval?now:nextLight)+interval;
-   if(!calmSky&&!compact()){
-    slowTicks=last&&now-last>40?slowTicks+1:0;
-    if(slowTicks===3){calmSky=true;app.classList.toggle('calmSky',true)}
-   }
-   advanceLights(now);
+  if(!calmSky&&!compact()){
+   slowTicks=last&&now-last>40?slowTicks+1:0;
+   if(slowTicks===3){calmSky=true;app.classList.toggle('calmSky',true)}
   }
+  advanceLights(now);
   scheduleLights();
  }
  function scheduleLights(){
   if(!paced||!pulses.length||asleep()||orbiting||stage.inert){
    if(frame)cancelAnimationFrame(frame);
-   frame=slowTicks=nextLight=0;
+   frame=slowTicks=0;
    if(!paced||asleep()||stage.inert)last=0;
    return;
   }

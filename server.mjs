@@ -89,5 +89,15 @@ const server = createServer((req, res) => {
   res.writeHead(200, {'Content-Type': type, 'Cache-Control':'no-store'});
   res.end(files[file]);
 });
-server.listen(port, '127.0.0.1', () =>
+server.once('listening', () =>
   console.log('Sonexo en http://127.0.0.1:' + server.address().port));
+if (dev && !process.env.PORT) {
+  let candidate = port;
+  function retry(error) {
+    if (error.code !== 'EADDRINUSE' || candidate >= port + 10) throw error;
+    server.listen(++candidate, '127.0.0.1');
+  }
+  server.on('error', retry);
+  server.once('listening', () => server.off('error', retry));
+}
+server.listen(port, '127.0.0.1');

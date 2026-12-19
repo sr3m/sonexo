@@ -269,9 +269,9 @@ The browser prepares a connection to the chart artwork host while the app loads.
 
 ### Rendering and memory
 
-The [orbit clock](../src/features/motion/idle-orbit.js) targets 60 updates per second on both maps and in My Orbit. It uses animation timestamps to pace faster displays and elapsed time to preserve the rotation speed. Video, idle playback and large views share this target. Gestures, reduced motion and background tabs stop automatic rotation.
+The [orbit clock](../src/features/motion/idle-orbit.js) draws once per browser refresh in normal operation on both maps and in My Orbit. Beams share this clock while the camera moves. With a stationary camera, beams and Affinity Loop can also run above 60 fps. Flights and the paired TV camera use elapsed time, so higher refresh rates preserve trip duration and camera speed. Gestures, reduced motion and background tabs stop automatic rotation.
 
-**Adaptive resolution** counts intervals between automatic draws in 750 ms windows. Compact or constrained views start at the lowest detail setting and other views start at the second. Two consecutive windows above 50 fps raise detail one step. A window at or below 50 fps lowers it one step. The clock excludes one interval over 65 ms per window and reacts immediately to three consecutive intervals over 65 ms. Failed increases double the wait for that level up to 16 windows. Two stable windows at that level clear the penalty.
+**Adaptive resolution** counts intervals between automatic draws in 750 ms windows. Compact or constrained views start at the lowest detail setting and other views start at the second. The detail threshold starts at 50 fps. A window reaching 59 fps raises it to 57 fps to allow for small variations on 60 Hz displays. A window reaching 65 fps raises it to 60 fps. After eight consecutive windows in a lower range, the clock recalibrates to the current range. Two consecutive windows above the threshold raise detail one step. A window at or below it lowers detail one step. The clock excludes one interval over 65 ms per window and reacts immediately to three consecutive intervals over 65 ms. After a failed increase, the next attempt requires four stable windows, or eight for the highest resolution. Each additional failure doubles the wait up to 16 windows. Two stable windows at that level clear the penalty.
 
 | Detail | Maximum canvas pixels | Maximum pixel ratio | 3D guide subdivisions per interval | My Orbit guide samples | Curve decimal places |
 |---|---:|---:|---:|---:|---:|
@@ -280,13 +280,13 @@ The [orbit clock](../src/features/motion/idle-orbit.js) targets 60 updates per s
 | High | 4,150,000 | 2 | 2 | 48 | 2 |
 | Maximum | 12,000,000 | Native | 4 | 80 | 3 |
 
-Each dimension stays within 4,096 pixels, or 6,144 at maximum detail. The canvas never exceeds the device pixel ratio. The [3D projection](../src/features/explore3d/explore3d.js) caches intermediate guide samples per ring and retains the original anchors. The links remain single cubic curves so beams and Affinity Loop can follow the same path. My Orbit uses SVG and adjusts its guide sampling and coordinate precision without resizing covers.
+Each dimension stays within 4,096 pixels, or 6,144 at maximum detail. The canvas never exceeds the device pixel ratio. The [3D projection](../src/features/explore3d/explore3d.js) caches intermediate guide samples per ring and retains the original anchors. A periodic monotone cubic Hermite interpolant joins the song radii, with a shared slope at the closing point. Each resolution samples the same curve. The perspective transition also has a continuous first derivative. The links remain single cubic curves so beams and Affinity Loop can follow the same path. My Orbit uses SVG and adjusts its guide sampling and coordinate precision without resizing covers.
 
 At minimum detail, sustained rates of 29 fps or less can reduce the target to 30 fps, then to 20 fps at 24 fps or less. The clock probes the next target when it sustains over 17 fps at 20 or over 26 fps at 30. Data saver caps automatic motion at 30 fps and keeps minimum detail.
 
 During automatic rotation at or below 100% zoom, eligible 2D and 3D song maps draw links and light beams on the [orbit canvas](../src/features/motion/orbit-surface.js). The 2D surface applies the same tilt and per-ring scale as the covers. The latest curves return to SVG when the user takes control. Affinity Loop reuses the moving curves and interpolates between player updates when the camera is stationary. The paired TV interpolates locally without increasing the sender rate.
 
-Run `node --test tests/idle-orbit.test.mjs tests/3d.test.mjs tests/motion-budget.test.mjs tests/render-budget.test.mjs tests/loop-motion.test.mjs tests/orbit-flight.test.mjs tests/tv-map.test.mjs` to check frame pacing, recovery and curve alignment. To measure actual draw rates, compare completed projections with browser refresh callbacks at the same zoom, viewport and playback position. A 60 Hz callback rate alone does not establish 60 distinct map frames.
+Run `node --test tests/idle-orbit.test.mjs tests/3d.test.mjs tests/motion-budget.test.mjs tests/render-budget.test.mjs tests/loop-motion.test.mjs tests/orbit-flight.test.mjs tests/tv-map.test.mjs` to check frame pacing, recovery and curve alignment. The tests simulate refresh rates from 60 to 165 Hz. To measure actual draw rates, compare completed projections with browser refresh callbacks at the same zoom, viewport and playback position. A 60 Hz callback rate alone does not establish 60 distinct map frames.
 
 Chromium simulated a 390 × 844 screen at 2× density with [Blinding Lights](https://www.sonexo.app/#ejemplo=blinding-lights), fixture artwork and 20 saved songs. Each initial-zoom automatic rotation sample lasted about 3.5 seconds.
 
@@ -544,7 +544,7 @@ The server checks the revision and storage conflicts. The client compares pendin
 
 ## Server and tests
 
-Use Node.js 26. Run `npm ci` and `npm run dev` at the repository root. In another terminal try the read-only requests below.
+Use Node.js 26. Run `npm ci` once, then `npm run dev` at the repository root. The development server tries ports 3000 through 3010 in order unless you set `PORT`. In another terminal try the read-only requests below, replacing 3000 with the port shown at startup.
 
 ~~~sh
 curl -i 'http://127.0.0.1:3000/api/search?term=Blinding%20Lights'

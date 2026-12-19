@@ -134,8 +134,14 @@ test('El paneo 2D reutiliza las curvas hasta que la órbita avanza o se reconstr
  try{
   travel(2);
   graph.planetTime=3;
+  ctx.motion.lights=[light];
   view.render();
   const first=path.attrs.d;
+  assert.equal(light.style.offsetPath,'path("'+edges[2].path.attrs.d+'")');
+  const side=edges.at(-1).path.attrs.d.match(/[-.\d]+/g);
+  const endpoint=i=>edges[i].path.attrs.d.match(/[-.\d]+/g).slice(-2);
+  assert.deepEqual(side.slice(0,2),endpoint(3));
+  assert.deepEqual(side.slice(-2),endpoint(2));
   assert.equal(writes,1);
   for(let i=0;i<50;i++)pan(i,0);
   travel(2.1);
@@ -153,7 +159,7 @@ test('El paneo 2D reutiliza las curvas hasta que la órbita avanza o se reconstr
   assert.equal(lines.firstChild.attrs.class,'orbitGuide');
  }finally{
   path.setAttribute=write;
-  view.clearFlat();delete graph.planetTime;pan(0,0);
+  view.clearFlat();delete ctx.motion.lights;delete graph.planetTime;pan(0,0);
  }
 });
 
@@ -925,5 +931,41 @@ test('Refinar las guías conserva los anclajes y el radio de cada rama al inclin
     assert(ring.some(p=>p.x===q.x&&p.y===q.y));
    }
   }
+ }
+});
+
+test('La guía de Shabang redondea los cambios de radio, incluida la unión del anillo',()=>{
+ const w=1958,h=758,g=geometry(w,h,8);
+ const reaches=[.81,.976,.81,.81,.81,.976,1,1];
+ const records=g.spots.map((p,i)=>({...p,depth:0,reach:reaches[i],score:1-reaches[i]}));
+ const net={w,h,g,records,bands:[records.map((_,i)=>i)],center:{x:g.cx,y:g.cy}};
+ const camera=mapCamera(net,1,0,.024,.09,.012);
+ for(const parts of [1,4,2]){
+  const [ring]=camera.rings(0,parts);
+  const n=ring.length,stride=n/records.length;
+  // Los arcos no deben sobrepasar los radios de sus extremos.
+  for(let i=0;i<n;i+=stride){
+   const a=ring[i].orbit.reach,b=ring[(i+stride)%n].orbit.reach;
+   for(let j=1;j<stride;j++){
+    const r=ring[i+j].orbit.reach;
+    assert(r>=Math.min(a,b)&&r<=Math.max(a,b));
+   }
+  }
+  if(parts!==4)continue;
+  // Antes, el giro entre dos segmentos consecutivos llegaba a 36 grados.
+  for(const [i,p] of ring.entries()){
+   const a=ring[(i+n-1)%n],b=ring[(i+1)%n];
+   const turn=Math.atan2(b.y-p.y,b.x-p.x)-Math.atan2(p.y-a.y,p.x-a.x);
+   assert(Math.cos(turn)>Math.cos(25*Math.PI/180));
+  }
+ }
+});
+
+test('La proyección cambia de apertura sin saltos en la tangente',()=>{
+ const vector=Function(code.split('const explorer3d=')[0]+';return orbitVector')();
+ for(const mobile of [false,true])for(const y of [-.5,-.25,.25,.5]){
+  const project=v=>vector(Math.sqrt(1-v*v),v,0,1,0,mobile);
+  const delta=1e-5,p=project(y),a=project(y-delta),b=project(y+delta);
+  for(const k of ['x','y'])assert(Math.abs((b[k]-2*p[k]+a[k])/delta)<.001);
  }
 });

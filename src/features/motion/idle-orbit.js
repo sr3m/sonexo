@@ -24,11 +24,14 @@ function orbitBudget(compact,saving){
  // ni la geometría mínima sea sostenible. El ahorro arranca a 30 Hz.
  let level=saving?-1:compact?0:1;
  let elapsed=0,frames=0,stable=0,stalls=0,longest=0,trial=false,cooldown=0;
+ // Recordar el refresco que ya se ha sostenido, sin depender del modelo
+ // del dispositivo. Caduca al cambiar de pantalla o entrar en ahorro.
+ let target=50,remaining=0;
  const retry=new Map();
  function sample(ms,saver){
   const ceiling=saver?-1:orbitDetails.length-1;
   if(level>ceiling){
-   level=ceiling;
+   level=ceiling;target=50;remaining=0;
    elapsed=frames=stable=stalls=longest=0;trial=false;
    return;
   }
@@ -43,13 +46,27 @@ function orbitBudget(compact,saving){
   const span=skip?elapsed-longest:elapsed;
   if(stalls<3&&span<750-1e-6)return;
   const fps=1000*(frames-Number(skip))/span;
+  if(level>=0&&stalls<3){
+   // A 60 Hz tolerar pequeñas variaciones. En paneles más rápidos,
+   // sacrificar detalle si el dibujo vuelve a caer a 60 fps.
+   const observed=fps>=65?60:fps>=59?57:50;
+   if(observed>=target||remaining<=1){
+    target=observed;
+    remaining=8;
+   }else remaining--;
+  }
   // Solo recortar frecuencia si el perfil mínimo queda por debajo de 30.
   // A 20/30 Hz probar el escalón siguiente al sostener la cadencia limitada.
-  const slow=level>0?50:level===0?29:24;
-  const fast=level>=0?50:level===-1?26:17;
+  const slow=level>0?target:level===0?29:24;
+  const fast=level>=0?target:level===-1?26:17;
   // Si falla una subida, duplicar la espera únicamente para ese nivel.
   if(level!==-2&&(stalls>=3||fps<=slow+1e-6)){
-   if(trial)retry.set(level,Math.min(16,(retry.get(level)||2)*2));
+   if(trial){
+    // El salto a resolución nativa puede casi triplicar el lienzo.
+    // Evitar volver a asignarlo cada pocos segundos si ya falló.
+    const first=level===orbitDetails.length-1?8:4;
+    retry.set(level,Math.min(16,Math.max(first,2*(retry.get(level)||0))));
+   }
    level--;
    stable=0;trial=false;
   }else if(!cooldown&&fps>fast+1e-6){
@@ -70,7 +87,7 @@ function orbitBudget(compact,saving){
    elapsed=frames=stable=stalls=longest=0;trial=false;
   },
   get detail(){return orbitDetails[Math.max(0,level)]},
-  get interval(){return 1000/(level===-2?20:level===-1?30:60)}
+  get interval(){return level<0?1000/(level===-2?20:30):0}
  };
 }
 
@@ -211,18 +228,18 @@ const idleOrbit=(()=>{
  }
  function tick(now){
   if(!eligible()){stop();return}
-  // Usar el sello del refresco para no perder un cuadro por el tiempo que
-  // otro callback pasó en el hilo principal. A 90/120 Hz conservar la fase.
+  // En modo normal, una proyección por refresco con tiempo real positivo.
   const playing=playingHere();
   setIdlePlayback(playing&&!personal&&!graph.disc&&!graph.atlas&&!held.size&&now>=idleDue);
   let interval=budget.interval;
-  if(now>=nextFrame-3||pendingSeek){
+  if(pendingSeek||(now>last&&(!interval||now>=nextFrame-3))){
    const elapsed=Math.max(0,now-last);
    if(!pendingSeek&&elapsed)budget.sample(elapsed,motion.saving);
    applyDetail(budget.detail);
+   const changed=interval!==budget.interval;
    interval=budget.interval;
    // Absorber la variación del refresco sin recuperar cuadros atrasados.
-   nextFrame=pendingSeek?now+interval:Math.max(nextFrame+interval,now+interval*.5);
+   nextFrame=!interval||pendingSeek||changed?now+interval:Math.max(nextFrame+interval,now+interval*.5);
    // Medir la portada antes de escribir la siguiente proyección.
    if(!personal&&!trace.hidden)graph.followTrace?.();
    last=now;
@@ -257,9 +274,8 @@ const idleOrbit=(()=>{
    }
    if(!personal)motion.advanceLights?.(now);
   }
-  // A 60 Hz encadenar rAF directamente. Reservar el temporizador para
-  // el ahorro de datos y la recuperación bajo carga.
-  const wait=interval>20?nextFrame-performance.now()-14:0;
+  // Reservar el temporizador para el ahorro y la recuperación bajo carga.
+  const wait=interval?nextFrame-performance.now()-14:0;
   if(wait>0){
    frame=0;
    wake=setTimeout(()=>{wake=0;frame=requestAnimationFrame(tick)},wait);

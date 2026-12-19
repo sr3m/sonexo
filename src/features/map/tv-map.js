@@ -163,7 +163,7 @@ const tvMap=(()=>{
  function glide(from,to){
   const start=performance.now();
   let nextFrame=start;
-  const interval=1000/(motion.saving?30:60);
+  const interval=motion.saving?1000/30:0;
   const delta=to.map((v,i)=>{
    const d=v-from[i];
    return i===4||i===5?Math.atan2(Math.sin(d),Math.cos(d)):d;
@@ -173,8 +173,8 @@ const tvMap=(()=>{
    if(displayed!==graph||document.hidden)return;
    const f=Math.max(0,(now-start)/115);
    if(f>=1){paint(to);return}
-   if(now>=nextFrame-1){
-    nextFrame=(now-nextFrame>=interval?now:nextFrame)+interval;
+   if(!interval||now>=nextFrame-1){
+    if(interval)nextFrame=(now-nextFrame>=interval?now:nextFrame)+interval;
     paint(from.map((v,i)=>v+f*delta[i]));
    }
    frame=requestAnimationFrame(step);

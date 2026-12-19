@@ -161,7 +161,7 @@ function orbitFlight(arrive,route='return'){
  const departure=entering?$('stage'):$('orbitWorld');
  const origin=returning?center($('orbitSun')):null;
  const outgoing=returning?covers():[];
- const interval=1000/(motion.saving?30:60);
+ const interval=motion.saving?1000/30:0;
  const duration=entering?1980:leaving?2400:returning?4100:3540;
  const settleTime=local?420:660;
  let nextFrame=0;
@@ -308,7 +308,7 @@ function orbitFlight(arrive,route='return'){
   if(nextFrame&&now<nextFrame-1){
    frame=requestAnimationFrame(draw);return;
   }
-  nextFrame=(!nextFrame||now-nextFrame>interval?now:nextFrame)+interval;
+  if(interval)nextFrame=(!nextFrame||now-nextFrame>interval?now:nextFrame)+interval;
   start??=now;
   const t=Math.min(1,(now-start)/duration);
   // Separate the collection swap from reading the newly laid out covers.

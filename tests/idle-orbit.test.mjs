@@ -113,8 +113,8 @@ for(const space of [false,true])test('Mi Órbita '+(space?'3D':'2D')+' sin músi
     angle:()=>planetMotion(time,1,0,5,cameraTime).turn};`)(env.explorer3d,(v,a,b)=>Math.max(a,Math.min(b,v)));
  orbit.setPersonal(view);step(4500);events.pointermove({movementX:2});step(500);
  const initial=view.pose();
- step(8);assert.ok(view.angle()===0);
- step(9);assert.ok(view.angle()<0);
+ step(8);const firstAngle=view.angle();assert.ok(firstAngle<0);
+ step(9);assert.ok(view.angle()<firstAngle);
  assert.deepEqual(view.pose(),initial);
  view.playing=true;orbit.sync();
  for(let i=0;i<60;i++)step(34);
@@ -129,16 +129,16 @@ for(const space of [false,true])test('Mi Órbita '+(space?'3D':'2D')+' sin músi
 });
 
 test('Mi Órbita adapta la frecuencia sin ralentizar el giro con video o ahorro de datos',()=>{
- for(const [video,saving,fps] of [[false,false,60],[true,false,60],[false,true,30]]){
+ for(const [video,saving,hz,fps] of [[false,false,60,60],[true,false,120,120],[false,true,120,30]]){
   const {orbit,step,env,pending}=setup();
   env.motion.saving=saving;
   if(video)orbit.play(env.youtubePlayback,true);
   const view={count:72,area:900000,canMove:true,playing:true,time:0,draws:0,
    advance(seconds){this.time+=seconds},draw(){this.draws++}};
   orbit.setPersonal(view);step(5000);
-  for(let i=0;i<180;i++)step(1000/60);
+  for(let i=0;i<3*hz;i++)step(1000/hz);
   const {draws,time}=view;
-  for(let i=0;i<120;i++)step(1000/60);
+  for(let i=0;i<2*hz;i++)step(1000/hz);
   assert.equal(view.draws-draws,2*fps);
   assert.ok(Math.abs(view.time-time-.72)<1e-6);
   assert.equal(pending(),1);
@@ -292,7 +292,7 @@ test('Los equipos de baja capacidad simplifican efectos a 60 Hz y no acumulan tr
  env.motion.limited=true;
  orbit.sync();step(5000);
  assert(classes.has('orbitLite'));
- step(8);assert.equal(camera.ms,0);
+ step(8);assert.equal(camera.ms,8);
  step(9);assert.equal(camera.ms,17);
  const frozen=camera.ms;
  env.document.hidden=true;orbit.sync();step(20000);
@@ -397,9 +397,9 @@ test('La búsqueda, los diálogos, el mapa vacío y el movimiento reducido suspe
  env.motion.enabled=true;orbit.sync();step(5000);assert(step(100)>0);
 });
 
-for(const lightweight of [false,true])test('La órbita '+(lightweight?'móvil':'de escritorio')+' comparte el reloj de los haces y dibuja a 60 fps en pantallas de 60 a 144 Hz',()=>{
- for(const hz of [60,90,120,144]){
-  const {env,step,events,orbit,camera,classes,pending,requests}=setup(true);
+for(const lightweight of [false,true])test('La órbita '+(lightweight?'móvil':'de escritorio')+' comparte el reloj de los haces y dibuja en cada refresco de 60 a 165 Hz',()=>{
+ for(const space of [false,true])for(const hz of [60,75,90,120,144,165]){
+  const {env,step,events,orbit,camera,classes,pending,requests}=setup(space);
   let lights=0,orbiting=false,covered=false;
   Object.assign(env.motion,{
    lightweight,advanceLights:()=>lights++,setOrbit:on=>orbiting=on,cover:on=>covered=on
@@ -411,7 +411,7 @@ for(const lightweight of [false,true])test('La órbita '+(lightweight?'móvil':'
    step(1000/hz);
    assert.equal(pending(),1);
   }
-  assert.equal(lights,360);
+  assert.equal(lights,hz*6);
   assert(requests()<=hz*6+2);
   assert(camera.ms>5900&&camera.ms<6080);
   assert(env.graph.planetTime>1.65&&env.graph.planetTime<1.82);
@@ -844,6 +844,21 @@ for(const space of [false,true])test('El mapa '+(space?'3D':'2D')+' supera el l�
  assert.equal(env.motion.orbitDetail,null);
 });
 
+test('El detalle cede ante caídas sostenidas y se recalibra al cambiar de pantalla',()=>{
+ const create=Function(source.split('const idleOrbit=')[0]+';return orbitBudget')();
+ for(const [hz,drop] of [[120,60],[60,55]]){
+  const budget=create(false,false);
+  const frames=(count,fps)=>{for(let i=0;i<count;i++)budget.sample(1000/fps,false)};
+  frames(3*hz,hz);
+  assert.equal(budget.detail.parts,4);
+  frames(Math.ceil(.75*drop),drop);
+  assert.equal(budget.detail.parts,2);
+  assert.equal(budget.interval,0);
+  frames(24*60,60);
+  assert.equal(budget.detail.parts,4);
+ }
+});
+
 test('Una subida fallida espera más antes de volver a cambiar la resolución',()=>{
  const budget=Function(source.split('const idleOrbit=')[0]+';return orbitBudget')()(false,false);
  const frames=(count,fps)=>{for(let i=0;i<count;i++)budget.sample(1000/fps,false)};
@@ -855,6 +870,19 @@ test('Una subida fallida espera más antes de volver a cambiar la resolución',(
  assert.equal(budget.detail.parts,1);
  frames(45,60);
  assert.equal(budget.detail.parts,2);
+});
+
+test('El lienzo nativo espera seis segundos tras un intento demasiado costoso',()=>{
+ const budget=Function(source.split('const idleOrbit=')[0]+';return orbitBudget')()(false,false);
+ const frames=(count,fps)=>{for(let i=0;i<count;i++)budget.sample(1000/fps,false)};
+ frames(360,120);
+ assert.equal(budget.detail.parts,4);
+ frames(45,60);
+ assert.equal(budget.detail.parts,2);
+ frames(719,120);
+ assert.equal(budget.detail.parts,2);
+ frames(1,120);
+ assert.equal(budget.detail.parts,4);
 });
 
 test('Mi Órbita comparte los niveles y respeta el ahorro de datos al cambiar en marcha',()=>{

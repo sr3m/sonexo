@@ -279,7 +279,8 @@ const loopMotion=(()=>{
   const {el,from,to,edges}=binding;
   const pose=loopPose(f,from,to,duration);
   binding.f=f;
-  const translate=pose.x.toFixed(2)+'px '+pose.y.toFixed(2)+'px';
+  // En pistas largas la portada puede avanzar menos de 0,01 px por refresco.
+  const translate=pose.x.toFixed(3)+'px '+pose.y.toFixed(3)+'px';
   const scale=pose.scale.toFixed(4),label=pose.caption.toFixed(3);
   if(binding.translate!==translate){el.style.translate=translate;binding.translate=translate}
   if(binding.scale!==scale){el.style.setProperty('--arrival-scale',scale);binding.scale=scale}
@@ -321,9 +322,11 @@ const loopMotion=(()=>{
  function tick(now){
   frame=0;
   if(!loopOn||held||!isRunning()||offscreen())return;
-  if(now<nextFrame-1){frame=requestAnimationFrame(tick);return}
-  const interval=1000/(motion.saving&&gain===1?30:60);
-  nextFrame=(now-nextFrame>=interval?now:nextFrame)+interval;
+  if(motion.saving&&gain===1){
+   if(now<nextFrame-1){frame=requestAnimationFrame(tick);return}
+   const interval=1000/30;
+   nextFrame=(now-nextFrame>=interval?now:nextFrame)+interval;
+  }else nextFrame=0;
   project(now);
  }
  function project(now=performance.now()){

@@ -180,7 +180,7 @@ test('El paralaje escribe solo al cambiar de píxel y en móvil los halos aprove
  assert.equal(f.canvases(),0);
 });
 
-test('Los haces móviles conservan fase y rutas distintas con un solo reloj a 60 fps y se duermen al cubrir el mapa',()=>{
+test('Los haces móviles conservan fase y rutas distintas con un solo reloj a 120 Hz y se duermen al cubrir el mapa',()=>{
  let frame,now=100;
  const clock={
   requestAnimationFrame(fn){assert(!frame);frame=fn;return 1},
@@ -192,7 +192,7 @@ test('Los haces móviles conservan fase y rutas distintas con un solo reloj a 60
   const draw=frame;frame=null;draw(now+=1000/120);
  }
  for(let n=0;n<10;n++)f.motion.refresh();
- fire();const initial=positions();fire();assert.deepEqual(positions(),initial);fire();
+ fire();const initial=positions();fire();
  assert(positions().every((value,i)=>value!==initial[i]));
  f.motion.setOrbit(true);
  assert(!frame);

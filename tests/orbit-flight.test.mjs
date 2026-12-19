@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
 const source=readFileSync(new URL('../src/features/share/orbit-flight.js',import.meta.url),'utf8');
-function fixture({enabled=true,hidden=false,launch=false,enter=false,exit=false}={}){
+function fixture({enabled=true,saving=false,hidden=false,launch=false,enter=false,exit=false}={}){
  const classes=new Set(),events=new Map(),calls=[],crossings=[],jets=[],bursts=[],disks=[];
  const classList={add:name=>classes.add(name),contains:name=>classes.has(name),
   remove:(...names)=>names.forEach(name=>classes.delete(name))};
@@ -20,7 +20,7 @@ function fixture({enabled=true,hidden=false,launch=false,enter=false,exit=false}
  const stage={classList,style:{...style}};
  const nodes={stage,nodes:{querySelector:()=>point,querySelectorAll:()=>[point]},orbitSun:point,orbitWorld:{classList,style},orbitPlanets:{querySelectorAll:()=>[point]},orbitClose:button};
  const env={document,window:hooks,$:key=>nodes[key],Path2D:class{},myOrbit:{active:!launch&&!enter,openHome(){this.active=true;calls.push('origin')}},tr:es=>es,ic:()=>'',
-  innerWidth:390,innerHeight:844,devicePixelRatio:2,motion:{enabled,lightweight:true},
+  innerWidth:390,innerHeight:844,devicePixelRatio:2,motion:{enabled,saving,lightweight:true},
   flightSky:()=>({glow(){},impulse(x,y,power,phase){bursts.push({x,y,power,phase})},field(){},galaxy(x,y,r,tilt,spin){disks.push({x,y,r,spin})},passage(x,y,u){crossings.push({x,y,u})},lens(){},blackHole(){calls.push('hole')}}),
   requestAnimationFrame:f=>{frame=f},cancelAnimationFrame:()=>{frame=null}};
  const run=Function(...Object.keys(env),source+';return orbitFlight')(...Object.values(env));
@@ -28,10 +28,12 @@ function fixture({enabled=true,hidden=false,launch=false,enter=false,exit=false}
  return {stage,events,scene,draws:()=>draws,calls,classes,crossings,jets,bursts,disks,step:t=>frame(t),loaded(){waiting=false},style};
 }
 
-test('Compact flight paints once per 60 Hz refresh and skips extra 120 Hz callbacks',()=>{
- const trip=fixture({enter:true});
- for(let i=0;i<120;i++)trip.step(i*1000/120);
- assert.equal(trip.draws(),60);
+test('Compact flight follows the display refresh rate and honors data saver',()=>{
+ for(const hz of [60,90,120,144])for(const saving of [false,true]){
+  const trip=fixture({enter:true,saving});
+  for(let i=0;i<hz;i++)trip.step(i*1000/hz);
+  assert.equal(trip.draws(),saving?30:hz);
+ }
 });
 
 test('Return switches collections once at the horizon and reveals covers when ready',()=>{
@@ -170,9 +172,9 @@ test('The departure clears the center to the lower left before ignition',()=>{
  assert.equal(trip.style.opacity,'0');
  assert.equal(trip.jets.length,9);
  trip.step(795);
- assert.equal(trip.jets.length,9);
- trip.step(810);
  assert.equal(trip.jets.length,18);
+ trip.step(810);
+ assert.equal(trip.jets.length,27);
 });
 
 test('A failed flight download still opens the visit. Reduced motion never loads the renderer',async()=>{

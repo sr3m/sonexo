@@ -183,7 +183,7 @@ test('El reloj interpola entre avisos del SDK, respeta pausa y movimiento reduci
   assert(frame);frame(now+=1000/120);
   positions.add(el.style.translate);
  }
- assert.equal(positions.size,30);
+ assert.equal(positions.size,60);
  const firstPose=route.d;
  env.motion.suspended=true;
  controller.seek(.25,180);
