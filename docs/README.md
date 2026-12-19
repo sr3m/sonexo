@@ -22,6 +22,18 @@ Why can a 90% match miss the star? What survives a shared link? What happens whe
 4. Shuffle around the same track, restore the original and enable Loop. Watch the indicator, queue and confirmed player separately while the next track loads.
 5. Save a galaxy and open its public link signed out. Compare the center and first layer. The recipient's camera and available catalog may differ.
 
+## Local access to a real account
+
+1. Inspect the local code first. Run `npm run dev:account` and keep the terminal open. This mode reserves `http://127.0.0.1:3219` and fails if the port is busy. Ordinary `npm run dev` still uses test accounts.
+2. Open [Connect](https://www.sonexo.app/local-account) in the browser where you use Sonexo. If prompted, open Sonexo, sign in with your usual method, return to Connect and check the session.
+3. Confirm the account name. Select **Open local version**, return to Connect and compare the six characters with the terminal. Approve sync only if they match. Keep both tabs open.
+4. The local build reads your saved music, playlists, galaxies, last mix and My Orbit. Edits, removals, likes and activity sync back automatically. Wait for **Synced** before leaving. Use **My library → Sync** to flush pending changes and reload the latest remote data. Reload other devices to see updates.
+5. Disconnect from either tab when done, then stop the server. The website stays signed in. A new server instance requires fresh approval.
+
+The [approval page](../scripts/account/connect.js) checks the canonical origin, exact loopback origin and child window. A dedicated MessagePort carries a limited set of operations. The production cookie and batch key stay on the production side. A session change invalidates access. Approval lasts up to eight hours. The connection excludes settings, playback credentials, sign-in methods, clearing all counts and account deletion. Only use trusted builds because library writes affect your live account.
+
+Run `node scripts/test-account.mjs` while the dedicated server is running to exercise Chromium and WebKit against a simulated production site. The test uses synthetic data.
+
 ## GitHub sign-in
 
 Register a dedicated GitHub OAuth App with homepage `https://www.sonexo.app/` and callback `https://www.sonexo.app/api/auth`. Set `SONEXO_GITHUB_CLIENT_ID` and `SONEXO_GITHUB_CLIENT_SECRET` in the production server environment and redeploy. Keep the secret out of the client and the repository. The button stays hidden until both values exist. Use a separate app for development.

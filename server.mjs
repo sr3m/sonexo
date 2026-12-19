@@ -14,7 +14,9 @@ import {withTvSignal,localSignals} from './server/tv-signal.js';
 import {profileHandler,identityCallback} from './server/profiles.js';
 import {compile} from './build.mjs';
 
-const port = Number(process.env.PORT || 3000);
+const account = process.argv.includes('--account');
+const instance = account ? crypto.randomUUID() : null;
+const port = account ? 3219 : Number(process.env.PORT || 3000);
 const dev = process.argv.includes('--dev');
 // Compartir con Vercel las cabeceras generales sin aplicar la caché de producción.
 const config = JSON.parse(readFileSync(new URL('./vercel.json', import.meta.url), 'utf8'));
@@ -32,7 +34,18 @@ const types = {
   ico: 'image/x-icon',
   webmanifest: 'application/manifest+json',
 };
-let files = compile();
+function localBuild() {
+  const files = compile();
+  if (account) {
+    // Only this dedicated loopback server loads the browser connection.
+    files['index.html'] = files['index.html'].replace(
+      /<script async id="profileStart"[^>]+>/,
+      `<script id="profileStart" data-instance="${instance}" src="/account-client.js">`);
+    files['account-client.js'] = readFileSync(new URL('./scripts/account/client.js', import.meta.url));
+  }
+  return files;
+}
+let files = localBuild();
 // El servidor local de desarrollo no escribe en cuentas de producción.
 const links=new Map();
 const galaxy=withTvSignal(galaxyHandler({
@@ -57,6 +70,8 @@ const callback=identityCallback(accountStore,true);
 const server = createServer((req, res) => {
   for (const {key, value} of commonHeaders) res.setHeader(key, value);
   const path = req.url.split('?')[0];
+  if (account && (req.headers.host !== '127.0.0.1:3219' || path === '/api/profile' || path === '/api/auth'))
+    return res.writeHead(403).end();
   if (path === '/api/galaxy') return galaxy(req,res);
   if (path === '/api/auth') return callback(req,res);
   if (path === '/api/profile') return profile(req, res);
@@ -75,7 +90,7 @@ const server = createServer((req, res) => {
   const file = Object.hasOwn(files, key + '.html') ? key + '.html' : key;
   if (!Object.hasOwn(files, file)) return res.writeHead(404).end();
   if (dev && (file.endsWith('.html') || file === 'version.json')) {
-    try { files = compile(); }
+    try { files = localBuild(); }
     catch (error) {
       console.error(error);
       return res.writeHead(500, {'Content-Type':'text/plain; charset=utf-8'}).end(error.message);
@@ -90,8 +105,9 @@ const server = createServer((req, res) => {
   res.end(files[file]);
 });
 server.once('listening', () =>
-  console.log('Sonexo en http://127.0.0.1:' + server.address().port));
-if (dev && !process.env.PORT) {
+  console.log(account ? 'Sonexo · https://www.sonexo.app/local-account · ' + instance.slice(0, 6) :
+    'Sonexo en http://127.0.0.1:' + server.address().port));
+if (dev && !account && !process.env.PORT) {
   let candidate = port;
   function retry(error) {
     if (error.code !== 'EADDRINUSE' || candidate >= port + 10) throw error;

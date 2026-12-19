@@ -206,7 +206,8 @@ function libraryPanel(){
   '<span><b>'+esc(title)+'</b><small>'+mixCount(tracks.length)+
   '</small></span></button><button class="icon" aria-label="'+tr('Quitar ','Remove ')+esc(title)+'" data-remove-list="'+i+'">'+ic('x')+'</button></div>').join('');
  const account=user?'<div class="libraryRow"><b>'+esc(user)+'</b><small id="syncNote" role="status"></small><button class="smallLink" id="syncNow">'+tr('Sincronizar','Sync')+'</button></div><div id="googleAccount"></div>':accountEntry();
- const details=user?'<button class="chip" id="logout">'+tr('Cerrar sesión','Sign out')+'</button>'+
+ const details=profileSession.connected?'<button class="chip" id="logout">'+tr('Desconectar sesión local','Disconnect local session')+
+  '</button><small id="authMsg" role="status"></small>':user?'<button class="chip" id="logout">'+tr('Cerrar sesión','Sign out')+'</button>'+
   '<details><summary>'+tr('Eliminar cuenta','Delete account')+'</summary>'+
   (profileSession.provider?'<form id="removeProfile"><p>'+tr('Confirma tu identidad para eliminar definitivamente la cuenta y sus datos.','Confirm your identity to permanently delete your account and data.')+'</p>':
   '<form id="removeProfile"><label>'+tr('Para borrar tus datos de forma permanente, confirma tu contraseña.','Confirm your password to permanently delete your data.')+
@@ -236,7 +237,11 @@ function libraryPanel(){
  $('importPlaylist').onclick=()=>showPlaylistImport();
  if(user){
   if(profileSession.signIn==='unavailable')$('authMsg').textContent=profileFailure(503);
-  accountMethods();
+  if(profileSession.connected){
+   $('googleAccount').textContent=tr('Cuenta real · La biblioteca y Mi Órbita se guardan en Sonexo. Sincronizar recarga la página.',
+    'Live account · Your library and My Orbit are saved to Sonexo. Sync reloads this page.');
+   $('clearOrbit').closest('details').hidden=true;
+  }else accountMethods();
   $('profileMusic').onclick=accountPanel;
   $('openOrbit').onclick=myOrbit.enter;
   $('clearOrbit').onclick=()=>{
@@ -245,9 +250,13 @@ function libraryPanel(){
    }
   };
   profileSession.status();
-  $('syncNow').onclick=async()=>{await profileSession.flush();profileSession.status()};
+  $('syncNow').onclick=async()=>{
+   const saved=await profileSession.flush();
+   if(saved&&profileSession.connected)return location.reload();
+   profileSession.status();
+  };
   $('logout').onclick=e=>submitProfile('logout',{},e.currentTarget);
-  $('removeProfile').onsubmit=e=>{
+  if(!profileSession.connected)$('removeProfile').onsubmit=e=>{
    e.preventDefault();
    if(profileSession.provider)return authorizeProfile(profileSession.provider,e.currentTarget.querySelector('button'),true);
    submitProfile('delete',{password:e.currentTarget.elements.password.value},e.currentTarget.querySelector('button'));
