@@ -3,7 +3,7 @@ import test from 'node:test';
 import {readdirSync,readFileSync} from 'node:fs';
 import {compile} from '../build.mjs';
 import {createHash} from 'node:crypto';
-import {inflateSync} from 'node:zlib';
+import {gzipSync,inflateSync} from 'node:zlib';
 
 function checkedPath(url, output) {
   const {pathname, search} = new URL(url, 'https://sonexo.app');
@@ -251,6 +251,17 @@ test('GitHub muestra el squircle blanco en negativo y el nombre en ambos temas',
   assert.deepEqual(lettering.match(/<path [^>]+\/>/g),letters);
   assert.doesNotMatch(logo,/gradient/i);
  }
+});
+
+test('La carga inicial respeta el presupuesto comprimido de la portada',()=>{
+ const files=compile({minify:true}),html=files['index.html'];
+ assert.match(html,/<link rel="preconnect" href="https:\/\/is1-ssl\.mzstatic\.com">/);
+ const bytes=path=>gzipSync(files[path]).length;
+ const initial=[...html.matchAll(/<(?:script|link) [^>]*?(?:src|href)="(\.\/assets\/[^"]+\.(?:js|css)\?v=[a-f0-9]+)"/g)]
+  .map(([,url])=>checkedPath(url,files));
+ assert(initial.includes('assets/sonexo.js')&&initial.includes('assets/sonexo.css'));
+ const total=initial.reduce((sum,path)=>sum+bytes(path),bytes('index.html'));
+ assert.ok(total<=420*1024,'Initial HTML, JS and CSS: '+total+' compressed bytes');
 });
 
 test('El build compacto versiona los archivos finales y solicita el worker solar solo desde la app',()=>{

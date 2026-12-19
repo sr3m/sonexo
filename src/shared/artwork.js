@@ -9,7 +9,7 @@ function rememberArt(cache,key,value){
 function branchCover(url,depth){
  if(depth==null||!/^https:\/\/[^/]+\.mzstatic\.com\/image\/thumb\//i.test(url))return url;
  const size=Number(depth)>0?160:256;
- return url.replace(/\/(?:400x400|600x600)bb(?=\.(?:jpg|png|webp)$)/i,'/'+size+'x'+size+'bb');
+ return url.replace(/\/(?:400x400|512x512|600x600)bb(?=\.(?:jpg|png|webp)$)/i,'/'+size+'x'+size+'bb');
 }
 // Algunos originales del catálogo superan los 1.500 px. Resolver sus
 // miniaturas por ID en una sola consulta, compartida con la recuperación.
@@ -146,7 +146,7 @@ function picture(a,artistName,mini=false){
  if(artistName)return artistPortraits.markup(a,artistName);
  const n=a.i??(Array.from(a.title).reduce((s,c)=>s+c.charCodeAt(0),0)%palettes.length);
  const [p,c]=palettes[n].split(' ');
- // En una luna de pocos píxeles el título ya está en el botón. Evitar
+ // En lunas y resultados el título ya está en el botón. Evitar
  // medir dos textos y rasterizar otra textura debajo de cada miniatura.
  if(mini)return '<span class="art moonArt" aria-hidden="true" data-art="'+esc(a.id)+'" style="--c1:#'+p+';--c2:#'+c+'"></span>';
  return '<span class="art v'+(n%4)+'" aria-hidden="true" data-art="'+esc(a.id)+'" style="--c1:#'+p+';--c2:#'+c+'"><span class="substitute"><small>'+esc(a.artist)+'</small><b>'+esc(a.title)+'</b></span></span>';
@@ -169,9 +169,10 @@ function loadArt(root=document,depth=root.dataset?.depth){
   // fundido. La miniatura nunca reemplaza la imagen de Media Session.
   let original=opts[0],thumb=branchCover(original,depth);
   const img=document.createElement('img');img.alt='';img.draggable=false;img.referrerPolicy='no-referrer';img.decoding='async';
-  if(root.id==='nodes'&&depth==null)img.fetchPriority='high';
-  else if(Number(depth)>0)img.fetchPriority='low';
-  if(root.id==='matches'||root.id==='playerArt')img.loading='lazy';
+  // En móvil el reproductor puede solicitar la portada antes que el mapa.
+  if((root.id==='nodes'&&depth==null)||root.id==='playerArt')img.fetchPriority='high';
+  else if(depth!=null)img.fetchPriority='low';
+  if(root.id==='matches')img.loading='lazy';
   img.onload=()=>{
    img.className='ready';
    if(thumb!==original&&img.src===thumb){

@@ -4,13 +4,13 @@ import assert from 'node:assert/strict';
 
 const source=readFileSync(new URL('../src/features/motion/idle-orbit.js',import.meta.url),'utf8');
 
-function setup(space=false,sample={id:'song',t:'A'},project=null){
+function setup(space=false,sample={id:'song',t:'A'},project=null,PerformanceObserver){
  const events={},timers=new Map(),frames=new Map(),camera={ms:0,pitch:0,shear:0};
  let now=0,next=0,angle=0,requests=0;
  const listen={addEventListener:(name,callback)=>events[name]=callback};
  const classes=new Set();
  const env={
-  trace:{hidden:true},$:(id)=>id==="trace"?env.trace:{hidden:true},window:listen,document:{...listen,hidden:false},
+  PerformanceObserver,trace:{hidden:true},$:(id)=>id==="trace"?env.trace:{hidden:true},window:listen,document:{...listen,hidden:false},
   app:{...listen,classList:{toggle:(k,on)=>on?classes.add(k):classes.delete(k)}},
   performance:{now:()=>now},MutationObserver:class{constructor(fn){events.changed=fn}observe(){}},
   setTimeout:(fn,delay)=>{timers.set(++next,{fn,due:now+delay});return next},
@@ -816,4 +816,80 @@ test('Discover hands the camera to the browser without leaving a pending frame',
  view.moonAnimations=null;
  orbit.sync();
  assert.equal(pending(),1);
+});
+
+for(const space of [false,true])test('El mapa '+(space?'3D':'2D')+' supera el límite inicial del teléfono y regula el detalle alrededor de 50 fps',()=>{
+ const {env,orbit,step,classes,events}=setup(space);
+ env.motion.lightweight=true;
+ env.graph.w=390;
+ const frames=(count,fps)=>{for(let i=0;i<count;i++)step(1000/fps)};
+ const pixels=()=>env.motion.orbitDetail.pixels;
+ orbit.sync();step(5000);
+ assert.equal(pixels(),820000);
+ frames(200,50);
+ assert.equal(pixels(),820000);
+ frames(280,51);
+ assert.equal(pixels(),12000000);
+ assert(!classes.has('orbitLite'));
+ step(200);frames(100,60);
+ assert.equal(pixels(),12000000);
+ frames(60,45);
+ assert.ok(pixels()<12000000);
+ frames(120,45);
+ assert.equal(pixels(),820000);
+ assert(classes.has('orbitLite'));
+ frames(360,60);
+ assert.equal(pixels(),12000000);
+ events.drag(true);
+ assert.equal(env.motion.orbitDetail,null);
+});
+
+test('Una subida fallida espera más antes de volver a cambiar la resolución',()=>{
+ const budget=Function(source.split('const idleOrbit=')[0]+';return orbitBudget')()(false,false);
+ const frames=(count,fps)=>{for(let i=0;i<count;i++)budget.sample(1000/fps,false)};
+ frames(90,60);
+ assert.equal(budget.detail.parts,2);
+ frames(30,40);
+ assert.equal(budget.detail.parts,1);
+ frames(135,60);
+ assert.equal(budget.detail.parts,1);
+ frames(45,60);
+ assert.equal(budget.detail.parts,2);
+});
+
+test('Mi Órbita comparte los niveles y respeta el ahorro de datos al cambiar en marcha',()=>{
+ const {orbit,env,step}=setup();
+ const samples=new Set();
+ orbit.setPersonal({count:60,canMove:true,playing:false,advance(){},
+  draw(){samples.add(env.motion.orbitDetail.samples)}});
+ step(5000);
+ for(let i=0;i<300;i++)step(1000/60);
+ assert.deepEqual([...samples],[24,32,48,80]);
+ samples.clear();
+ env.motion.saving=true;
+ for(let i=0;i<300;i++)step(1000/60);
+ assert.deepEqual([...samples],[24]);
+});
+
+test('Una interacción lenta reduce el detalle una vez y aplaza la recuperación aun a 60 fps',()=>{
+ let notify;
+ class Observer{
+  static supportedEntryTypes=['event'];
+  constructor(fn){notify=(...entries)=>fn({getEntries:()=>entries})}
+  observe(options){assert.deepEqual(options,{type:'event',durationThreshold:160})}
+ }
+ const {env,orbit,step,events}=setup(true,undefined,null,Observer);
+ const advance=n=>{for(let i=0;i<n;i++)step(1000/60)};
+ const parts=()=>env.motion.orbitDetail.parts;
+ const slow={interactionId:1,duration:168,startTime:8350};
+ orbit.sync();step(5000);advance(220);
+ assert.equal(parts(),4);
+ notify({...slow,interactionId:0},{...slow,startTime:4000},{...slow,duration:144});
+ advance(1);assert.equal(parts(),4);
+ notify(slow);notify(slow);
+ advance(1);assert.equal(parts(),2);
+ advance(170);assert.equal(parts(),2);
+ advance(120);assert.equal(parts(),4);
+ events.drag(true);notify(slow);
+ assert.equal(env.motion.orbitDetail,null);
 });

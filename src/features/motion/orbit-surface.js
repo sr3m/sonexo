@@ -1,9 +1,8 @@
 // Una sola superficie para el cielo y las curvas de la órbita automática.
 // Los controles, textos y portadas conservan la resolución nativa.
-function orbitResolution(w,h,dpr,compact=false){
- // El modo ligero solo cambia la resolución del fondo y sus enlaces.
- const pixels=compact?820000:1650000;
- const scale=Math.min(dpr,compact?1.15:1.6,Math.sqrt(pixels/(w*h)),4096/Math.max(w,h));
+function orbitResolution(w,h,dpr,detail){
+ const {pixels,ratio,side=4096}=detail??orbitDetails[1];
+ const scale=Math.min(dpr,ratio,Math.sqrt(pixels/(w*h)),side/Math.max(w,h));
  return [Math.max(1,Math.floor(w*scale)),Math.max(1,Math.floor(h*scale))];
 }
 function orbitSurface(stars,cloud,mist){
@@ -154,7 +153,7 @@ function orbitSurface(stars,cloud,mist){
   ctx.scale(z,z);
   return z;
  }
- function draw(paths,yaw,pitch,flat){
+ function draw(paths,yaw,pitch,flat,detail){
   if(failed||!stars.getContext||!graph.w||!graph.h||quickMap||zoom>1||
      graph.atlas||graph.disc||!app.classList.contains('orbitMoving'))return clear();
   const {w,h}=graph;
@@ -173,7 +172,7 @@ function orbitSurface(stars,cloud,mist){
   // Incluir sus márgenes para no cortar el cielo al desplazar el visor.
   const pad=Math.max(0,(window.innerHeight||h)-h);
   const total=h+2*pad;
-  const [width,height]=orbitResolution(w,total,window.devicePixelRatio||1,app.classList.contains('orbitLite'));
+  const [width,height]=orbitResolution(w,total,window.devicePixelRatio||1,detail);
   if(sheet.style.top!==-pad+'px'||sheet.style.height!==total+'px'){
    sheet.style.top=-pad+'px';
    sheet.style.height=total+'px';
@@ -245,10 +244,10 @@ function orbitSurface(stars,cloud,mist){
   }
   if(!app.classList.contains('orbitSurface'))app.classList.add('orbitSurface');
  }
- function paint(paths,yaw,pitch,flat){
+ function paint(paths,yaw,pitch,flat,detail){
   // Si el navegador rechaza la superficie, dejar el SVG original visible.
   if(failed)return;
-  try{draw(paths,yaw,pitch,flat)}catch{failed=true;clear()}
+  try{draw(paths,yaw,pitch,flat,detail)}catch{failed=true;clear()}
  }
  return {clear,paint,track,defer,readPath,get active(){return !!sheet}};
 }

@@ -22,7 +22,11 @@ if(window.visualViewport){
  window.visualViewport.addEventListener('resize',resizeSearch);
  window.visualViewport.addEventListener('scroll',resizeSearch);
 }
-query.addEventListener('focus',showSearchField);
+// Preparar el visor antes de montar la lista y evitar una segunda medición
+// cuando la lupa ya mostró el campo para poder enfocarlo.
+query.addEventListener('focus',()=>{
+ if(!document.querySelector('header').classList.contains('finding'))showSearchField();
+},true);
 function openMusicSearch(){
  showSearchField();
  query.focus({preventScroll:true});

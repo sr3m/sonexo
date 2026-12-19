@@ -904,3 +904,26 @@ test('La vista TV reserva espacio para los títulos con video acoplado y al gira
   }
  }
 });
+
+test('Refinar las guías conserva los anclajes y el radio de cada rama al inclinar y girar',()=>{
+ const w=1320,h=825;
+ const records=Array.from({length:8},(_,i)=>({
+  depth:0,s:34,x:w/2+360*Math.cos(i*Math.PI/4),y:h/2+220*Math.sin(i*Math.PI/4),
+  reach:.8+i*.02,score:10-i
+ }));
+ const net={w,h,center:{x:w/2,y:h/2},records,bands:[records.map((_,i)=>i)]};
+ for(const pitch of [-1.2,.5,1.4]){
+  const camera=mapCamera(net,1,0,.63,pitch,.13);
+  const [base]=camera.rings(0);
+  for(const parts of [2,4,1]){
+   const [ring]=camera.rings(0,parts);
+   assert.equal(ring.length,base.length*parts);
+   assert.deepEqual(ring.filter((_,i)=>i%parts===0),base);
+   for(const p of ring)assert(Number.isFinite(p.x+p.y+p.z));
+   for(const [i,record] of records.entries()){
+    const q=camera.point(record,i);
+    assert(ring.some(p=>p.x===q.x&&p.y===q.y));
+   }
+  }
+ }
+});

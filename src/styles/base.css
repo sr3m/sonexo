@@ -631,6 +631,12 @@ main {
   container-type: inline-size;
 }
 
+.art.moonArt {
+  container-type: normal;
+  background: linear-gradient(127deg,var(--c1),var(--c2));
+}
+.art.moonArt::after { content: none }
+
 .art img,
 .art .substitute {
   width: 100%;

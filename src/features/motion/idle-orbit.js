@@ -11,6 +11,69 @@ function flatOrbitMatrix(w,h,phase){
  return [Math.cos(turn),(Math.sin(turn)+skew)*tilt,-Math.sin(turn)+skew,Math.cos(turn)*tilt];
 }
 
+// La pantalla y el hardware solo deciden el punto de partida. Una ventana
+// cuenta proyecciones, no callbacks de refresco (puede haber 144 por segundo).
+const orbitDetails=[
+ {pixels:820000,ratio:1.15,parts:1,samples:24,digits:1,lite:true},
+ {pixels:1650000,ratio:1.6,parts:1,samples:32,digits:1,lite:false},
+ {pixels:4150000,ratio:2,parts:2,samples:48,digits:2,lite:false},
+ {pixels:12000000,ratio:Infinity,side:6144,parts:4,samples:80,digits:3,lite:false}
+];
+function orbitBudget(compact,saving){
+ // Los dos escalones negativos reservan la cadencia reducida para cuando
+ // ni la geometría mínima sea sostenible. El ahorro arranca a 30 Hz.
+ let level=saving?-1:compact?0:1;
+ let elapsed=0,frames=0,stable=0,stalls=0,longest=0,trial=false,cooldown=0;
+ const retry=new Map();
+ function sample(ms,saver){
+  const ceiling=saver?-1:orbitDetails.length-1;
+  if(level>ceiling){
+   level=ceiling;
+   elapsed=frames=stable=stalls=longest=0;trial=false;
+   return;
+  }
+  cooldown=Math.max(0,cooldown-ms);
+  elapsed+=ms;
+  longest=Math.max(longest,ms);
+  frames++;
+  // Reaccionar antes si tres proyecciones seguidas tardan más de 65 ms.
+  stalls=ms>65?stalls+1:0;
+  // Descartar una pausa aislada, por ejemplo al redimensionar el lienzo.
+  const skip=longest>65;
+  const span=skip?elapsed-longest:elapsed;
+  if(stalls<3&&span<750-1e-6)return;
+  const fps=1000*(frames-Number(skip))/span;
+  // Solo recortar frecuencia si el perfil mínimo queda por debajo de 30.
+  // A 20/30 Hz probar el escalón siguiente al sostener la cadencia limitada.
+  const slow=level>0?50:level===0?29:24;
+  const fast=level>=0?50:level===-1?26:17;
+  // Si falla una subida, duplicar la espera únicamente para ese nivel.
+  if(level!==-2&&(stalls>=3||fps<=slow+1e-6)){
+   if(trial)retry.set(level,Math.min(16,(retry.get(level)||2)*2));
+   level--;
+   stable=0;trial=false;
+  }else if(!cooldown&&fps>fast+1e-6){
+   if(++stable===2){trial=false;retry.delete(level)}
+   if(level<ceiling&&stable>=(retry.get(level+1)||2)){
+    level++;
+    stable=0;trial=true;
+   }
+  }else stable=0;
+  elapsed=frames=stalls=longest=0;
+ }
+ return {
+  sample,
+  slowInteraction(){
+   // Un toque puede producir varios eventos lentos en el mismo cuadro.
+   if(!cooldown&&level>0)level--;
+   cooldown=3000;
+   elapsed=frames=stable=stalls=longest=0;trial=false;
+  },
+  get detail(){return orbitDetails[Math.max(0,level)]},
+  get interval(){return 1000/(level===-2?20:level===-1?30:60)}
+ };
+}
+
 // Un único reloj. El gesto toma el control en el ángulo
 // actual, sin devolver la portada que se está pulsando a su posición inicial.
 const idleOrbit=(()=>{
@@ -18,15 +81,26 @@ const idleOrbit=(()=>{
  let personal=null;
  const held=new Set(),pipGuide=$('pipGuide');
  let timer=0,wake=0,frame=0,idleDue=0,playDue=0,last=0,started=0,phase=0,root,space;
- const intervals=[1000/60,1000/60,1000/30,1000/20];
- let quality=0,pressure=0,steady=0,cost=-1,lite=false,nextFrame=0;
+ let budget,lite=false,nextFrame=0;
+ // Incluso a 60 fps una interacción puede esperar demasiado para pintarse.
+ // Consultar solo la duración local. No retener elementos, teclas ni eventos.
+ if(typeof PerformanceObserver!=='undefined'&&PerformanceObserver.supportedEntryTypes?.includes('event')){
+  const interactions=new PerformanceObserver(list=>{
+   if((frame||wake)&&list.getEntries().some(e=>e.interactionId&&e.startTime>=started&&e.duration>=160)){
+    budget.slowInteraction();
+   }
+  });
+  interactions.observe({type:'event',durationThreshold:160});
+ }
  let idlePlayback=false;
  function setIdlePlayback(on){
   if(on===idlePlayback)return;
   idlePlayback=on;
   app.classList.toggle('idlePlayback',on);
  }
- function simplify(on){
+ function applyDetail(detail){
+  motion.orbitDetail=detail;
+  const on=!!detail?.lite;
   if(on===lite)return;
   lite=on;
   app.classList.toggle('orbitLite',on);
@@ -86,7 +160,7 @@ const idleOrbit=(()=>{
   frame=wake=timer=playDue=0;
   setIdlePlayback(false);
   motion.setOrbit?.(false);
-  simplify(false);
+  applyDetail(null);
  }
  function reset(){
   stop();phase=0;rotationClock=null;
@@ -141,32 +215,16 @@ const idleOrbit=(()=>{
   // otro callback pasó en el hilo principal. A 90/120 Hz conservar la fase.
   const playing=playingHere();
   setIdlePlayback(playing&&!personal&&!graph.disc&&!graph.atlas&&!held.size&&now>=idleDue);
-  const minimum=motion.saving?2:0;
-  let interval=intervals[Math.max(minimum,quality)];
+  let interval=budget.interval;
   if(now>=nextFrame-3||pendingSeek){
-   // Primero simplificar filtros y fondo. Espaciar las proyecciones solo
-   // con retrasos sostenidos, sin penalizar un único montaje de anillo.
-   if(cost>=0){
-    const elapsed=now-last;
-    const late=quality===0?cost>9||elapsed>interval+9:cost>16||elapsed>interval+23;
-    if(late){
-     steady=0;
-     if(++pressure>=4){quality=Math.min(3,quality+1);pressure=0}
-    }else{
-     pressure=Math.max(0,pressure-1);
-     if(cost<9&&elapsed<=interval+8){
-      if(++steady>=60){quality=Math.max(0,quality-1);steady=0}
-     }else steady=0;
-    }
-    interval=intervals[Math.max(minimum,quality)];
-   }
-   simplify(compactView()||quality>0);
+   const elapsed=Math.max(0,now-last);
+   if(!pendingSeek&&elapsed)budget.sample(elapsed,motion.saving);
+   applyDetail(budget.detail);
+   interval=budget.interval;
    // Absorber la variación del refresco sin recuperar cuadros atrasados.
    nextFrame=pendingSeek?now+interval:Math.max(nextFrame+interval,now+interval*.5);
-   const begin=performance.now();
    // Medir la portada antes de escribir la siguiente proyección.
    if(!personal&&!trace.hidden)graph.followTrace?.();
-   const elapsed=Math.max(0,now-last);
    last=now;
    const dragging=!personal&&typeof seeking!=='undefined'&&seeking&&currentSample?.id===graph.root.id;
    if(!pendingSeek&&!dragging){
@@ -198,7 +256,6 @@ const idleOrbit=(()=>{
     orbitZoom(elapsed,amount,seconds>=duration/2,duration);
    }
    if(!personal)motion.advanceLights?.(now);
-   cost=performance.now()-begin;
   }
   // A 60 Hz encadenar rAF directamente. Reservar el temporizador para
   // el ahorro de datos y la recuperación bajo carga.
@@ -224,9 +281,10 @@ const idleOrbit=(()=>{
    for(const node of app.querySelectorAll('.node.on'))node.classList.remove('on');
    lightPath(-1);
   }
-  last=started=now;cost=-1;quality=pressure=steady=0;
-  nextFrame=now+intervals[motion.saving?2:0];
-  simplify(compactView());
+  last=started=now;
+  budget=orbitBudget(compactView(),motion.saving);
+  nextFrame=now+budget.interval;
+  applyDetail(budget.detail);
   motion.setOrbit?.(true);
   frame=requestAnimationFrame(tick);
  }

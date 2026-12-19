@@ -13,6 +13,8 @@
 - **Minor** Restore solar beams in lightweight My Orbit views and clip blurred planet artwork to a circle.
 - **Minor** Place Explore and Like beside Play and hide Volume and Close on the mobile player.
 - **Minor** Reuse map and moon geometry, skip unchanged Affinity Loop styles and cull offscreen star trails.
+- **Minor** Adapt map resolution, curve precision and orbital geometry to sustained frame rates above 50 fps in 2D, 3D and My Orbit.
+- **Minor** Prioritize the main cover, simplify search thumbnails and reduce orbit detail after slow interactions to protect responsiveness.
 
 ## 1.1.6 · 2026-12-18
 

@@ -978,7 +978,7 @@ const myOrbit=(()=>{
    if(orbitAsDot(spot,zoom,scene.lean,inspecting,loopFrom,loopTo)&&(!slot||!slot.contains(scene.activeElement))){
     if(slot){slot.remove();ring.slots.delete(i)}
     scene.dots.push({x,y,row});
-    scene.dotPath+='M'+Math.round(x)+' '+Math.round(y)+'h.01';
+    scene.dotPath+='M'+x.toFixed(pathDigits-1)+' '+y.toFixed(pathDigits-1)+'h.01';
     continue;
    }
    if(!slot){
@@ -1030,7 +1030,7 @@ const myOrbit=(()=>{
  }
  // En Canciones bastan los lazos y las elipses locales. Las otras vistas
  // mantienen sus cuatro referencias orbitales, con una sola curva común.
- function guides(wires,projection,rx,ry,outer){
+ function guides(wires,projection,rx,ry,outer,samples=32){
   if(!wires.children.length){
    const lanes=radii.length?[]:[.86,1.2,1.59,outer];
    wires.style.setProperty('--line-alpha',Math.max(.32,Math.min(1,12/(radii.length||4))));
@@ -1057,13 +1057,14 @@ const myOrbit=(()=>{
   }
   if(radii.length)return;
   const points=[];
-  for(let i=0;i<32;i++)points.push(orbitProject(i*Math.PI/16,1,rx,ry,projection));
-  const mid=(a,b)=>((a.x+b.x)/2).toFixed(1)+' '+((a.y+b.y)/2).toFixed(1);
+  for(let i=0;i<samples;i++)points.push(orbitProject(i*2*Math.PI/samples,1,rx,ry,projection));
+  const mid=(a,b)=>((a.x+b.x)/2).toFixed(pathDigits)+' '+((a.y+b.y)/2).toFixed(pathDigits);
   let path='M'+mid(points.at(-1),points[0])+' Q';
-  points.forEach((p,i)=>{path+=p.x.toFixed(1)+' '+p.y.toFixed(1)+' '+mid(p,points[(i+1)%points.length])+' '});
+  points.forEach((p,i)=>{path+=coordinatePair(p)+' '+mid(p,points[(i+1)%points.length])+' '});
   $('orbitGuide').setAttribute('d',path+'Z');
  }
- const coordinatePair=p=>p.x.toFixed(1)+' '+p.y.toFixed(1);
+ let pathDigits=1;
+ const coordinatePair=p=>p.x.toFixed(pathDigits)+' '+p.y.toFixed(pathDigits);
  function spiralLink(a,b,peer=false,mix=1){
   const [p,q]=orbitHandles(a,b,peer,mix);
   return 'M'+coordinatePair(a)+' C'+coordinatePair(p)+' '+coordinatePair(q)+' '+coordinatePair(b);
@@ -1096,7 +1097,7 @@ const myOrbit=(()=>{
  }
  function connection(a,b,projection,view){
   const controls=projection?.curve?projection.curve(a,b,{}).map(coordinatePair).join(' '):
-   flatArc(view,a,b,false).map(n=>n.toFixed(1)).join(' ');
+   flatArc(view,a,b,false).map(n=>n.toFixed(pathDigits)).join(' ');
   return 'M'+coordinatePair(a)+' C'+controls+' '+coordinatePair(b);
  }
  // Dos trazos por capa bastan para toda la red. Al volver a la vista
@@ -1173,7 +1174,9 @@ const myOrbit=(()=>{
   }else if(tracking)following=null;
   const far=zoom<=.8;
   const unfold=songs?orbitReveal(zoom,.91,.74):0;
-  const lean=small||motion.lightweight||motion.limited||screenWidth*screenHeight*devicePixelRatio**2>2200000;
+  const detail=automatic?motion.orbitDetail:null;
+  pathDigits=detail?.digits??1;
+  const lean=detail?.lite??(small||motion.lightweight||motion.limited||screenWidth*screenHeight*devicePixelRatio**2>2200000);
   const opening=lean&&unfold>0&&!far;
   if(songs)orbitAtmosphere(sky,planets,zoom,motion,lean);
   if(!songs&&far&&groups.length&&!links)links=orbitDiscover(kind,groups);
@@ -1193,7 +1196,7 @@ const myOrbit=(()=>{
   sun.classList.toggle('innerLabel',h<diameter+60);
   const mounted=planets.mounted??=new Map();
   const origin={x:0,y:0},wires=$('orbitWires');
-  if(groups.length)guides(wires,projection,rx*zoom,ry*zoom,outer);
+  if(groups.length)guides(wires,projection,rx*zoom,ry*zoom,outer,detail?.samples);
   // Repartir los haces entre las órbitas interiores y exteriores.
   const lights=motion.limited?1:lean||opening||songs&&far?3:5;
   const lightCount=Math.min(groups.length,lights);

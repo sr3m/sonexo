@@ -250,13 +250,43 @@ Checks covered ordered IDs, scores, criteria and affinity flags where applicable
 | Affinity and lyrics | Per-pair profile reconstruction and explanations for rejected candidates | Scale, language and genre filters, reasons and star criteria. Each new batch sees current preferences and lyrics. |
 | My Orbit and branches | Full queue sorting at each step and repeated features | Stable ties, three path choices and branch positions |
 
+### Speed Insights
+
+Target a [Real Experience Score](https://vercel.com/docs/speed-insights/metrics) **above 90** for both desktop and mobile at P75 on the production home page. Compare the same navigation filters and time windows before and after a release. Record the deployment, device, window, event count and aggregate score. Check the latest day separately from the rolling seven days. A single high point can coexist with a low aggregate. If the score is 90 or lower, investigate the change against the previous build and check which metric regressed when the breakdown is available. Preserve all eligible visits and privacy filters.
+
+Run `npx playwright install chromium` once after `npm ci`. Then run `npm run perf` on an otherwise idle machine. The [browser check](../scripts/performance.mjs) starts four fresh contexts per device, two for startup and two with automatic rotation already active. It opens search, types a query, dismisses the results and switches map mode on desktop. It fails on browser errors, missing measurements or a local 75th percentile over any budget.
+
+| Local check | Budget |
+|---|---:|
+| First Contentful Paint | 1,200 ms |
+| Largest Contentful Paint | 1,800 ms |
+| Cumulative Layout Shift | 0.05 |
+| Longest measured interaction per run | 160 ms |
+
+Chromium runs with 2× CPU slowdown on desktop and 3× on emulated mobile. Each local resource gets 70 ms of latency plus its estimated gzip transfer time at 8 Mbps. External artwork uses a local fixture with 180 ms delay. Provider requests are blocked. These checks isolate regressions in the app. Live account startup, networks, video and field INP require separate verification. The test produces no Vercel score. The regular test suite also checks a 420 KiB gzip budget for the initial HTML and its linked scripts and styles.
+
+The browser prepares a connection to the chart artwork host while the app loads. The player and center request their covers at high priority. Branches use lower priority, and search results use compact placeholders. During rotation, browsers with Event Timing support drop one detail level after an interaction of 160 ms or more and pause upgrades for three seconds. This local adjustment stores no interaction history and sends no additional analytics.
+
 ### Rendering and memory
 
-The [orbit clock](../src/features/motion/idle-orbit.js) targets 60 updates per second on both maps and in My Orbit. It uses animation timestamps to pace faster displays and elapsed time to preserve the rotation speed. Video, idle playback and large views share this target. Data saver sets a 30 fps ceiling. Under sustained load the clock first simplifies effects, then can step down to 30 or 20 fps. Each run of 60 stable draws restores one step. Gestures, reduced motion and background tabs still stop automatic rotation.
+The [orbit clock](../src/features/motion/idle-orbit.js) targets 60 updates per second on both maps and in My Orbit. It uses animation timestamps to pace faster displays and elapsed time to preserve the rotation speed. Video, idle playback and large views share this target. Gestures, reduced motion and background tabs stop automatic rotation.
+
+**Adaptive resolution** counts intervals between automatic draws in 750 ms windows. Compact or constrained views start at the lowest detail setting and other views start at the second. Two consecutive windows above 50 fps raise detail one step. A window at or below 50 fps lowers it one step. The clock excludes one interval over 65 ms per window and reacts immediately to three consecutive intervals over 65 ms. Failed increases double the wait for that level up to 16 windows. Two stable windows at that level clear the penalty.
+
+| Detail | Maximum canvas pixels | Maximum pixel ratio | 3D guide subdivisions per interval | My Orbit guide samples | Curve decimal places |
+|---|---:|---:|---:|---:|---:|
+| Low | 820,000 | 1.15 | 1 | 24 | 1 |
+| Standard | 1,650,000 | 1.6 | 1 | 32 | 1 |
+| High | 4,150,000 | 2 | 2 | 48 | 2 |
+| Maximum | 12,000,000 | Native | 4 | 80 | 3 |
+
+Each dimension stays within 4,096 pixels, or 6,144 at maximum detail. The canvas never exceeds the device pixel ratio. The [3D projection](../src/features/explore3d/explore3d.js) caches intermediate guide samples per ring and retains the original anchors. The links remain single cubic curves so beams and Affinity Loop can follow the same path. My Orbit uses SVG and adjusts its guide sampling and coordinate precision without resizing covers.
+
+At minimum detail, sustained rates of 29 fps or less can reduce the target to 30 fps, then to 20 fps at 24 fps or less. The clock probes the next target when it sustains over 17 fps at 20 or over 26 fps at 30. Data saver caps automatic motion at 30 fps and keeps minimum detail.
 
 During automatic rotation at or below 100% zoom, eligible 2D and 3D song maps draw links and light beams on the [orbit canvas](../src/features/motion/orbit-surface.js). The 2D surface applies the same tilt and per-ring scale as the covers. The latest curves return to SVG when the user takes control. Affinity Loop reuses the moving curves and interpolates between player updates when the camera is stationary. The paired TV interpolates locally without increasing the sender rate.
 
-Run `node --test tests/idle-orbit.test.mjs tests/motion-budget.test.mjs tests/render-budget.test.mjs tests/loop-motion.test.mjs tests/orbit-flight.test.mjs tests/tv-map.test.mjs` to check frame pacing, recovery and curve alignment. To measure actual draw rates, compare completed projections with browser refresh callbacks at the same zoom, viewport and playback position. A 60 Hz callback rate alone does not establish 60 distinct map frames.
+Run `node --test tests/idle-orbit.test.mjs tests/3d.test.mjs tests/motion-budget.test.mjs tests/render-budget.test.mjs tests/loop-motion.test.mjs tests/orbit-flight.test.mjs tests/tv-map.test.mjs` to check frame pacing, recovery and curve alignment. To measure actual draw rates, compare completed projections with browser refresh callbacks at the same zoom, viewport and playback position. A 60 Hz callback rate alone does not establish 60 distinct map frames.
 
 Chromium simulated a 390 × 844 screen at 2× density with [Blinding Lights](https://www.sonexo.app/#ejemplo=blinding-lights), fixture artwork and 20 saved songs. Each initial-zoom automatic rotation sample lasted about 3.5 seconds.
 
@@ -270,11 +300,11 @@ Chromium simulated a 390 × 844 screen at 2× density with [Blinding Lights](htt
 
 The 2D renderer caches the initial angle and radius per record until its layout changes. Each 3D projection formats shared curve endpoints once. Each moon owns a reusable position object. Affinity Loop skips unchanged CSS values while the audio envelope keeps its own clock. Flight rendering rejects a trail only when its entire control triangle lies beyond one viewport edge, with clearance for the glow.
 
-The orbit canvas can keep a temporary sky bitmap up to 820,000 pixels in lightweight mode or 1,650,000 otherwise. Small accumulated movements reuse it. A resize, theme change or incoming nebula invalidates it. Links and beams still draw every frame. Exiting releases the auxiliary surface. Unsupported browsers draw directly.
+The orbit canvas keeps a temporary sky bitmap only when the actual surface fits within 1,650,000 pixels. Larger surfaces draw the sky directly. Small accumulated movements reuse it. A resize, theme change or incoming nebula invalidates it. Links and beams still draw every frame. Exiting releases the auxiliary surface. Unsupported browsers draw directly.
 
 My Orbit reuses the curved SVG links as CSS motion paths for up to five solar pulses, three in lightweight views and one on constrained devices. The artwork clips to a circle after defocus so the selection ring stays sharp.
 
-In My Orbit, choosing **Discover** moves the song map as one interactive layer. The renderer groups small moons into a single SVG path at zoom 0.52 or below (up to 13 CSS pixels per moon). A tap is mapped through the inverse screen transform to the nearest point. Keyboard focus on a branch restores its controls. Best matches, the playing song, the next track and system centers keep separate buttons. Narrow views under 600 CSS pixels, lightweight or limited devices and screens above 2.2 million physical pixels reuse a 384 × 384 spiral texture with 1,050 dust particles and no independent drift, with wider thresholds (zoom 0.68 and 16 CSS pixels). Other screens use a 640 × 640 texture with 2,100 particles and animate it separately up to 1.6 million CSS pixels. Run `node scripts/orbit-dust.mjs` offline to bake both transparent WebP files. Only the selected size loads when dust first becomes visible. Zooming back out reuses the texture. The star field stays fixed and the foreground dust replaces the full-screen nebula. The [idle controller](../src/features/motion/idle-orbit.js) suspends its camera loop while the browser animates these layers. Opening a track pauses the drift. The regular camera still handles playback transitions and zoom cycles that start in the close view.
+In My Orbit, choosing **Discover** moves the song map as one interactive layer. The renderer groups small moons into a single SVG path at zoom 0.52 or below (up to 13 CSS pixels per moon). A tap is mapped through the inverse screen transform to the nearest point. Keyboard focus on a branch restores its controls. Best matches, the playing song, the next track and system centers keep separate buttons. Outside automatic rotation, narrow views under 600 CSS pixels, lightweight or limited devices and screens above 2.2 million physical pixels reuse a 384 × 384 spiral texture with 1,050 dust particles and no independent drift, with wider thresholds (zoom 0.68 and 16 CSS pixels). Other screens use a 640 × 640 texture with 2,100 particles and animate it separately up to 1.6 million CSS pixels. During automatic rotation the lowest detail level uses the wider thresholds. Lightweight and limited devices keep the compact texture. Run `node scripts/orbit-dust.mjs` offline to bake both transparent WebP files. Only the selected size loads when dust first becomes visible. Zooming back out reuses the texture. The star field stays fixed and the foreground dust replaces the full-screen nebula. The [idle controller](../src/features/motion/idle-orbit.js) suspends its camera loop while the browser animates these layers. Opening a track pauses the drift. The regular camera still handles playback transitions and zoom cycles that start in the close view.
 
 Between 91% and 80% zoom, mobile and lightweight views reduce outer halos and skip cover blur. Small pinches reuse the current projection for up to 1.2 percentage points of zoom, within the mounted margin. The playback camera also checks elapsed orbital motion and tilt before reuse. Track centering, release and boundary crossings request exact positions. The song clock and zoom curve are unchanged.
 
@@ -569,7 +599,7 @@ Each command is an independent example. Count a change once across all files, co
 ### Publish and verify a release
 
 1. Reconcile pending entries when merging branches. A version change updates [package.json](../package.json), [package-lock.json](../package-lock.json) and the changelog together.
-2. Update the [main README](../README.md), this guide and affected [wiki pages](https://github.com/sr3m/sonexo/wiki). Run `npm test` and `npm run build`. [Versioning tests](../tests/versioning.test.mjs) exercise all three increments in temporary files.
+2. Update the [main README](../README.md), this guide and affected [wiki pages](https://github.com/sr3m/sonexo/wiki). Run `npm test`, `npm run build` and the [browser performance check](#speed-insights). [Versioning tests](../tests/versioning.test.mjs) exercise all three increments in temporary files.
 3. Publish reviewed changes to `main`. Check `version` and `commit` in [version.json](https://www.sonexo.app/version.json). For a new version, tag that deployed commit `vX.Y.Z` and publish English notes in [GitHub Releases](https://github.com/sr3m/sonexo/releases). Preserve old tags.
 4. The wiki has independent history. Link the release from Home and verify the guides and source links.
 

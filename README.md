@@ -480,7 +480,9 @@ The renderer batches updates through `requestAnimationFrame`, adding at most one
 
 The map reuses orbital geometry as it rotates. During flights, Sonexo skips stars and trails that fall entirely outside the view, keeping the visible star field and flight timing intact.
 
-Beams reuse up to six elements on desktop, four on phones and three on constrained devices or dense maps. Gold follows the leader. Other beams select available paths in the outer two visible layers with staggered, tempo-sensitive timing. The 2D and 3D maps, My Orbit, flight transitions, Affinity Loop and paired TV camera target 60 fps. Video playback and screen size no longer impose a lower frame rate. The map simplifies effects first and can temporarily draw fewer frames under sustained load. Data saver limits automatic camera updates to 30 fps. Reduced motion and hidden tabs still suspend automatic movement.
+Beams reuse up to six elements on desktop, four on phones and three on constrained devices or dense maps. Gold follows the leader. Other beams select available paths in the outer two visible layers with staggered, tempo-sensitive timing. The 2D and 3D maps, My Orbit, flight transitions, Affinity Loop and paired TV camera target 60 fps. Video playback and screen size do not lower this target.
+
+**Adaptive resolution** adjusts the rotating 2D and 3D maps and My Orbit in four steps. When the camera sustains more than 50 fps, Sonexo increases curve precision and adds detail to orbit guides. On song maps, links and beams can reach the screen’s native density within the canvas memory limits. Sustained slowdowns lower detail before reducing the frame rate. Covers, text and controls keep their own resolution. Data saver limits automatic camera updates to 30 fps. Reduced motion and hidden tabs still suspend automatic movement.
 
 [Camera implementation](docs/README.md#map-and-camera) · [Performance measurements](docs/README.md#performance-measurements)
 
@@ -647,6 +649,8 @@ Import the repository at its root. [vercel.json](vercel.json) runs `npm run buil
 Count each improvement once across commits, implementation, tests and documentation. An open tab may still run an earlier build.
 
 ## Analytics and performance
+
+Sonexo targets a [Vercel Real Experience Score](https://vercel.com/docs/speed-insights/metrics) **above 90** for desktop and mobile separately. Before release, run `npx playwright install chromium` once and `npm run perf` to check local loading, layout and interaction budgets. Verify the field score in Speed Insights after deployment. [Performance checks](docs/README.md#speed-insights)
 
 Enable [Web Analytics](https://vercel.com/docs/analytics/quickstart) on Vercel and deploy. [Speed Insights](https://vercel.com/docs/speed-insights/quickstart) also loads from the app's domain. The framework-free integration in [main.js](src/main.js) uses no custom events or keys.
 

@@ -11,6 +11,7 @@
     "start": "node server.mjs",
     "build": "node build.mjs",
     "cambio": "node scripts/version.mjs",
+    "perf": "node scripts/performance.mjs",
     "test": "node --test tests/*.test.mjs"
   },
   "description": "Sonexo — an open-source 2D and 3D music affinity map developed with assistance from Codex GPT 6.3-Astra.",
@@ -28,6 +29,7 @@
   },
   "devDependencies": {
     "esbuild": "0.28.2",
+    "playwright": "1.65.1",
     "undici": "8.14.1"
   },
   "overrides": {

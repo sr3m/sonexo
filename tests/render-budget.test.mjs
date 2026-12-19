@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const source=name=>readFileSync(new URL('../src/'+name+'.js',import.meta.url),'utf8');
+const surfaceSource=source('features/motion/idle-orbit').split('const idleOrbit=')[0]+source('features/motion/orbit-surface');
+const levels=Function(surfaceSource+';return orbitDetails')();
 
 test('Miniaturas de ramas con respaldo, sin contaminar la portada completa de Media Session',()=>{
  const full='https://is1-ssl.mzstatic.com/image/thumb/album/400x400bb.jpg';
@@ -10,12 +12,20 @@ test('Miniaturas de ramas con respaldo, sin contaminar la portada completa de Me
  const {loadArt,artSources,branchCover,readyArt,noArt,rememberArt}=Function('document','byId','audioSessionControls','unique',
   source('shared/ui')+source('shared/artwork')+';return {loadArt,artSources,branchCover,readyArt,noArt,rememberArt}')(
    document,byId,{artworkLoaded(){}},list=>Array.from(new Set(list)));
- const image=depth=>{
+ const image=(depth,id)=>{
   const n={dataset:{art:'A'},append(img){this.img=img}};
-  loadArt({dataset:{depth},querySelectorAll:()=>[n]});
+  loadArt({id,dataset:{depth},querySelectorAll:()=>[n]});
   return n.img;
  };
  assert.equal(image().src,full);
+ for(const id of ['playerArt','nodes']){
+  const cover=image(undefined,id);
+  assert.equal(cover.fetchPriority,'high');
+  assert.notEqual(cover.loading,'lazy');
+ }
+ assert.equal(image(undefined,'matches').loading,'lazy');
+ assert.equal(image('0').fetchPriority,'low');
+ assert.match(branchCover(full.replace('400x400','512x512'),'0'),/256x256bb.jpg$/);
  const first=image('0');assert.match(first.src,/256x256bb.jpg$/);first.onload();
  assert.equal(first.dataset.fullCover,full);
  assert.equal(readyArt.size,0);
@@ -79,7 +89,7 @@ test('El cielo comparte una superficie acotada, conserva la afinidad y vuelve al
   stage:{prepend:s=>sheets.push(s)},plane:{classList:{contains:c=>classes.has(c)},style:{getPropertyValue:()=>'.25'}},
   Path2D:class{constructor(path){this.path=path}}};
  path.classList=path.parentNode.classList=env.app.classList;
- const {orbitSurface,orbitResolution}=Function(...Object.keys(env),source('features/motion/orbit-surface')+
+ const {orbitSurface,orbitResolution}=Function(...Object.keys(env),surfaceSource+
   ';return {orbitSurface,orbitResolution}')(...Object.values(env));
  for(const args of [[390,844,3],[2056,1341,2],[7680,4320,2],[8500,70,4]]){
   const [w,h]=orbitResolution(...args);
@@ -88,6 +98,11 @@ test('El cielo comparte una superficie acotada, conserva la afinidad y vuelve al
  const surface=orbitSurface(sheet(),{},{}),paths=()=>({guide:path,items:[{path,i:3}]});
  surface.paint(paths,0,0);
  assert(classes.has('orbitSurface'));
+ for(const detail of [...levels,...levels.toReversed()]){
+  surface.paint(paths,0,0,null,detail);
+  assert.equal(sheets.length,1);
+  assert.deepEqual([sheets[0].width,sheets[0].height],orbitResolution(2056,1341,2,detail));
+ }
  assert.deepEqual(strokes.at(-1),['M0 0L1 1',3,1]);
  classes.add('loopFading');classes.add('lit');
  const light={isConnected:true,style:{},dataset:{period:'4000',routeIndex:'3'},elapsed:1000};
@@ -168,13 +183,27 @@ test('Las portadas grandes del catálogo comparten una consulta y conservan sus 
 });
 
 test('La órbita ligera limita los píxeles de fondo en teléfonos y pantallas grandes',()=>{
- const resolution=Function(source('features/motion/orbit-surface')+';return orbitResolution')();
+ const resolution=Function(surfaceSource+';return orbitResolution')();
  for(const [w,h,dpr] of [[390,960,3],[1366,768,2],[3840,2160,1]]){
-  const [x,y]=resolution(w,h,dpr,true),[fullX,fullY]=resolution(w,h,dpr);
+  const [x,y]=resolution(w,h,dpr,levels[0]),[fullX,fullY]=resolution(w,h,dpr);
   assert.ok(x*y<=820000&&x*y<fullX*fullY);
   assert.ok(Math.abs(x/w-y/h)<.003);
  }
- assert.deepEqual(resolution(390,844,1,true),[390,844]);
+ assert.deepEqual(resolution(390,844,1,levels[0]),[390,844]);
+});
+
+test('La calidad máxima alcanza la densidad nativa y limita la memoria de superficies extremas',()=>{
+ const resolution=Function(surfaceSource+';return orbitResolution')();
+ for(const [w,h,dpr] of [[390,960,3],[2056,1341,2],[3840,2160,1],[7680,4320,3],[9000,200,2]]){
+  let area=0;
+  for(const detail of levels){
+   const [x,y]=resolution(w,h,dpr,detail);
+   assert.ok(x*y<=detail.pixels&&x*y>=area&&x<=6144&&y<=6144);
+   assert.ok(x<=w*dpr&&y<=h*dpr);
+   area=x*y;
+  }
+  if(w<=3840)assert.deepEqual(resolution(w,h,dpr,levels.at(-1)),[w*dpr,h*dpr]);
+ }
 });
 
 test('Mi Órbita comparte las texturas, libera el worker y evita pintar una vista que se cerró',async()=>{
@@ -222,7 +251,7 @@ test('El fondo comparte cuadros cercanos, se renueva al cambiar la vista y liber
    constructor(width,height){Object.assign(this,{width,height});buffers.push(this)}
    getContext(){return {...ctx,isContextLost:()=>lost}}
   }};
- const surface=Function(...Object.keys(env),source('features/motion/orbit-surface')+';return orbitSurface')(...Object.values(env))(stars,cloud,{});
+ const surface=Function(...Object.keys(env),surfaceSource+';return orbitSurface')(...Object.values(env))(stars,cloud,{});
  const paint=(yaw=0)=>{surface.paint(null,yaw,0);assert.ok(surface.active)};
  paint();paint(.00001);paint(.00002);
  assert.deepEqual([renders,copies],[1,3]);

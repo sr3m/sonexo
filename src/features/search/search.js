@@ -81,9 +81,6 @@ function display(vs,caption,info='',extra='',mode='music'){
  lastRows=mode==='music'?markup:'';
  if(reuse)matches.firstElementChild.textContent=caption;
  else matches.innerHTML=options.length?'<div class="sectionTitle">'+esc(caption)+'</div>'+markup:'<div class="empty">'+esc(caption)+'</div>';
- matches.scrollTop=scroll;
- // Con el teclado horizontal se desplaza el panel entero, incluido el pie.
- if(!refresh)results.scrollTop=0;
  const more=all.length>count;
  $('searchMsg').hidden=!info&&!extra&&!more;
  $('searchMsg').innerHTML=(more?'<button class="smallLink" id="moreResults">'+tr('Ver más','Show more')+' ('+(all.length-count)+')</button>':esc(info))+(extra?'<button class="smallLink" id="otherSource">'+esc(extra)+'</button>':'');
@@ -101,7 +98,12 @@ function display(vs,caption,info='',extra='',mode='music'){
    $('searchMsg').hidden=!info&&!extra;
   }
  };
- if(!reuse)loadArt(matches);
+ // Ajustar el desplazamiento tras todas las escrituras de la lista y el pie.
+ if(!reuse){
+  loadArt(matches);
+  matches.scrollTop=scroll;
+ }
+ if(!refresh)results.scrollTop=0;
  if(previous){const idx=options.findIndex(x=>x.id===previous);if(idx!==-1)highlight(idx)}
 }
 function highlight(n){

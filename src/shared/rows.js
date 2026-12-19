@@ -3,7 +3,7 @@ function notify(message,ms=2800){clearTimeout(noteTimer);$('toast').textContent=
 function sourceName(v){return v.a.origin==='soundcloud'?'SoundCloud':v.a.origin==='apple'?'iTunes':v.a.origin==='mb'?'MusicBrainz':v.a.origin==='lb'?'ListenBrainz':'Sonexo'}
 function row(v,idx,search=false,rank=0){
  const position=rank?'<span class="searchRank">'+rank+'</span>':'';
- const art=picture(v.a.origin==='kworb'?{...v.a,title:v.title}:v.a);
+ const art=picture(v.a.origin==='kworb'?{...v.a,title:v.title}:v.a,null,search);
  const year=releaseYear(v.a,v.t);
  const details=rank?'':' · '+(v.t?tr('Canción','Song'):tr('Álbum','Album'))+(year?' · '+year:'')+(v.a.origin?' · '+sourceName(v):'');
  return '<button '+(search?'role="option" id="opt'+idx+'" aria-selected="false" ':'')+'class="result" data-num="'+idx+'">'+position+art+'<span class="desc"><b>'+esc(v.title)+'</b><small>'+esc(v.artist)+details+'</small></span>'+ic(v.t?'music':'disc')+'</button>'

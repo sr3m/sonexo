@@ -159,6 +159,28 @@ function orbitLayer(net,depth){
  return layer;
 }
 
+// Refinar solo la guía. Los nodos originales conservan su posición y el
+// radio interpolado pasa por las mismas portadas en todos los niveles.
+function orbitKnots(layer,parts){
+ const {knots}=layer;
+ if(parts===1)return knots;
+ const cache=layer.refined??=new Map();
+ if(cache.has(parts))return cache.get(parts);
+ const points=[];
+ for(let i=0;i<knots.length;i++){
+  const a=knots[i],b=knots[(i+1)%knots.length];
+  const arc=b.theta-a.theta+(i===knots.length-1?2*Math.PI:0);
+  points.push(a);
+  for(let j=1;j<parts;j++){
+   const v=orbitSample(a.theta+arc*j/parts,a.depth);
+   v.reach=(a.reach??1)*(1-j/parts)+(b.reach??1)*j/parts;
+   points.push(v);
+  }
+ }
+ cache.set(parts,points);
+ return points;
+}
+
 // La inclinación inicial está incluida en el límite, en ambas direcciones.
 // En los extremos el seno frena y cambia de sentido sin detener la órbita.
 const maxOrbitTilt=35*Math.PI/180;
@@ -291,12 +313,13 @@ function mapCamera(net,zoom,level,yaw,pitch,shear=0){
   if(!b.orbit||(!a.orbit&&a!==center))return [a,b];
   return curve(a,b,wire);
  }
- function rings(depth){
+ function rings(depth,parts=1){
   useLayer(depth);
   const result=[];
   if(!layer?.knots.length)return result;
-  if(layer.outer)result.push(layer.knots.map(v=>onOrbit(v,1)));
-  if(net.disc&&!depth)result.push(layer.knots.map(v=>onOrbit(v,inner)));
+  const knots=orbitKnots(layer,parts);
+  if(layer.outer)result.push(knots.map(v=>onOrbit(v,1)));
+  if(net.disc&&!depth)result.push(knots.map(v=>onOrbit(v,inner)));
   return result;
  }
  function point(p,i){
@@ -359,7 +382,8 @@ const explorer3d=(()=>{
  const groups=new WeakMap();
  const lens=new WeakMap();
  const flatOrigins=new WeakMap();
- const number=v=>Math.round(v*10)/10;
+ let precision=10;
+ const number=v=>Math.round(v*precision)/precision;
  const pair=q=>number(q.x)+' '+number(q.y);
  function setPath(path,d){
   if(!motion.surface?.defer(path,d))path.setAttribute('d',d);
@@ -494,11 +518,13 @@ const explorer3d=(()=>{
  function render(automatic=false){
   if(!automatic||!graph)motion.surface?.clear();
   if(!graph)return;
+  const detail=automatic?motion.orbitDetail:null;
+  precision=10**(detail?.digits??1);
   if(!enabled){
    if(graph.planetTime&&!graph.atlas&&!graph.disc){
     flatPlanets(automatic);
     if(graph.loopIndex>=0)loopMotion.project();
-    if(automatic)motion.surface?.paint(paths,0,0,graph.flatMatrix);
+    if(automatic)motion.surface?.paint(paths,0,0,graph.flatMatrix,detail);
    }else if(automatic)motion.surface?.clear();
    return;
   }
@@ -510,7 +536,7 @@ const explorer3d=(()=>{
   const following=typeof loopOn!=='undefined'&&loopOn;
   const levelNow=Math.max(0,level);
   const first=graph.mounted.values().next().value;
-  const aligned=pose&&pose.planetTime===graph.planetTime&&pose.first===first&&pose.depth===visibleDepth&&pose.yaw===yaw&&pose.pitch===pitch&&pose.shear===shear;
+  const aligned=pose&&pose.detail===detail&&pose.planetTime===graph.planetTime&&pose.first===first&&pose.depth===visibleDepth&&pose.yaw===yaw&&pose.pitch===pitch&&pose.shear===shear;
   const panOnly=aligned&&(pose.previewLevel??pose.level)===levelNow;
   if(!panOnly||pose.zoom!==zoom){
    motion.orient?.(yaw,pitch,zoom);
@@ -552,11 +578,11 @@ const explorer3d=(()=>{
   // Las curvas, los haces y las posiciones siguen cada cuadro. En la
   // órbita lenta espaciamos el cálculo de colisiones, sombras y rótulos.
   const far=plane.classList.contains('far');
-  const compactMotion=automatic&&(motion.lightweight||app.classList.contains('orbitLite'));
-  const details=!automatic||!pose||pose.first!==first||pose.depth!==visibleDepth||
+  const compactMotion=automatic&&(detail?.lite??motion.lightweight);
+  const details=!automatic||!pose||pose.detail!==detail||pose.first!==first||pose.depth!==visibleDepth||
    pose.far!==far||Math.abs(graph.planetTime-pose.detailTime)>.18||Math.abs(pose.detailLevel-levelNow)>.012||
    !compactMotion&&Math.abs(pose.detailYaw-yaw)+Math.abs(pose.detailPitch-pitch)+Math.abs(pose.detailShear-shear)>.004;
-  pose={yaw,pitch,shear,zoom,planetTime:graph.planetTime,detailTime:details?graph.planetTime:pose.detailTime,depth:visibleDepth,level:levelNow,cy:camera.center.y,first,far,
+  pose={yaw,pitch,shear,zoom,detail,planetTime:graph.planetTime,detailTime:details?graph.planetTime:pose.detailTime,depth:visibleDepth,level:levelNow,cy:camera.center.y,first,far,
    detailLevel:details?levelNow:pose.detailLevel,detailYaw:details?yaw:pose.detailYaw,
    detailPitch:details?pitch:pose.detailPitch,detailShear:details?shear:pose.detailShear};
   const projected=settled||new Map();
@@ -625,7 +651,7 @@ const explorer3d=(()=>{
     guide.setAttribute('class',batch?'movingRoutes':'orbitGuide');
    }
    let strokes='';
-   if(!quick&&!batch&&details)setPath(guide,camera.rings(depth).map(outline).join(''));
+   if(!quick&&!batch&&details)setPath(guide,camera.rings(depth,detail?.parts).map(outline).join(''));
    for(const wire of items){
     const {path,i,j,side}=wire;
     const b=projected.get(i);
@@ -677,7 +703,7 @@ const explorer3d=(()=>{
    placeLabels(rows,camera);
   }
   loopMotion.project();
-  if(automatic)motion.surface?.paint(paths,yaw,pitch);
+  if(automatic)motion.surface?.paint(paths,yaw,pitch,null,detail);
  }
  function placeLabels(rows,camera){
   // Reservar espacio para las portadas y colocar primero los títulos cercanos.
