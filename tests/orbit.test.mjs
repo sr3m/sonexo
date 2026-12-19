@@ -361,6 +361,12 @@ test('Mi Órbita comparte con el mapa la zona de gestos que alcanza los bordes d
  assert.match(css,/#stage::before, #orbitSky::before\s*\{[^}]*100dvh[^}]*100vw/);
  assert.doesNotMatch(read('features/account/orbit.css'),/#orbitSky\s*\{[^}]*overflow:\s*(clip|hidden)/);
 });
+test('Los rayos del sol se animan al entrar en Mi Órbita sin depender de la reproducción',()=>{
+ const css=read('features/account/orbit.css');
+ assert.match(css,/\.flowing #orbitSun canvas:first-child\s*\{\s*animation:\s*flare\b/);
+ assert.match(css,/\.flowing #orbitSun canvas\.solarWave\s*\{\s*animation:\s*ejectPlasma\b/);
+ assert.doesNotMatch(css,/\.audible[^{}]*#orbitSun/);
+});
 test('La barra opaca de Mi Órbita queda por encima de las portadas incluso al enfocarlas',()=>{
  const css=read('features/account/orbit.css');
  const rule=selector=>css.split('\n'+selector+' {')[1].split('}')[0];

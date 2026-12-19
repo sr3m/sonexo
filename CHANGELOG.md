@@ -9,6 +9,7 @@
 - **Important** Add GitHub sign-in with PKCE and separate Sonexo profiles.
 - **Important** Link GitHub, Google and a local username to the same library and My Orbit.
 - **Minor** Connect a trusted local build to a real Sonexo library and My Orbit with explicit browser approval.
+- **Minor** Animate the Sun’s rays on entering My Orbit and keep them moving when playback pauses.
 
 ## 1.1.7 · 2026-12-19
 
