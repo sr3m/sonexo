@@ -1,0 +1,111 @@
+diff --git a/desktop/src/web_link/panel.rs b/desktop/src/web_link/panel.rs
+index ec6fabf..eb3e891 100644
+--- a/desktop/src/web_link/panel.rs
++++ b/desktop/src/web_link/panel.rs
+@@ -16,7 +16,7 @@ use egui_phosphor::regular as ic;
+ use std::sync::{mpsc, Arc};
+ 
+ enum Event {
+-    Browser,
++    Browser(String),
+     Reading,
+     Music(Arc<Grant>, Snapshot),
+     Failed(Error),
+@@ -24,6 +24,7 @@ enum Event {
+ }
+ 
+ struct Job {
++    pairing: Option<String>,
+     rx: mpsc::Receiver<Event>,
+     stop: Arc<AtomicBool>,
+     status: (&'static str, &'static str),
+@@ -57,7 +58,16 @@ fn download(
+         Some(g) => g,
+         None => {
+             let browser = |url: &str| {
+-                let _ = tx.send(Event::Browser);
++                let pairing = reqwest::Url::parse(url)
++                    .map_err(|_| "Invalid link")?
++                    .query_pairs()
++                    .find(|(key, _)| key == "code_challenge")
++                    .ok_or("Missing challenge")?
++                    .1
++                    .chars()
++                    .take(10)
++                    .collect::<String>();
++                let _ = tx.send(Event::Browser(pairing));
+                 browser::open_account(url)
+             };
+             Arc::new(if discovered {
+@@ -128,6 +138,7 @@ impl Link {
+         let (tx, rx) = mpsc::channel();
+         let stop = Arc::new(AtomicBool::new(false));
+         self.job = Some(Job {
++            pairing: None,
+             rx,
+             stop: stop.clone(),
+             status: if disconnect {
+@@ -184,14 +195,16 @@ impl Link {
+         let Some(job) = &mut self.job else { return };
+         match job.rx.try_recv() {
+             Err(mpsc::TryRecvError::Empty) => return,
+-            Ok(Event::Browser) => {
++            Ok(Event::Browser(pairing)) => {
++                job.pairing = Some(pairing);
+                 job.status = (
+-                    "Autoriza la conexión en tu navegador.",
+-                    "Approve the connection in your browser.",
++                    "Comprueba este código en el navegador antes de autorizar.",
++                    "Match this code in your browser before approving.",
+                 );
+                 return;
+             }
+             Ok(Event::Reading) => {
++                job.pairing = None;
+                 job.status = ("Leyendo tu música…", "Reading your music…");
+                 return;
+             }
+@@ -319,6 +332,9 @@ impl Sonexo {
+             ui.horizontal_wrapped(|ui| {
+                 ui.spinner();
+                 ui.label(tr(status.0, status.1));
++                if let Some(code) = self.web_link.job.as_ref().and_then(|j| j.pairing.as_ref()) {
++                    ui.monospace(code.as_str());
++                }
+                 if action(ui, ic::X, tr("Cancelar", "Cancel"), false) {
+                     self.web_link.cancel();
+                 }
+@@ -503,6 +519,7 @@ mod tests {
+         let stop = Arc::new(AtomicBool::new(false));
+         let (tx, rx) = mpsc::channel();
+         app.web_link.job = Some(Job {
++            pairing: None,
+             rx,
+             stop: stop.clone(),
+             status: ("", ""),
+diff --git a/desktop/src/web_link/panel/automatic.rs b/desktop/src/web_link/panel/automatic.rs
+index 5b8d7fc..dee0a17 100644
+--- a/desktop/src/web_link/panel/automatic.rs
++++ b/desktop/src/web_link/panel/automatic.rs
+@@ -357,9 +357,13 @@ impl Sonexo {
+         }
+         if let Some(job) = &self.web_link.job {
+             let label = if en { job.status.1 } else { job.status.0 };
++            let pairing = job.pairing.clone();
+             ui.horizontal_wrapped(|ui| {
+                 ui.spinner();
+                 ui.label(label);
++                if let Some(code) = pairing {
++                    ui.monospace(code);
++                }
+                 if self.web_link.joining && action(ui, ic::X, tr("Cancelar", "Cancel"), false) {
+                     self.web_link.cancel();
+                 }
+@@ -467,6 +471,7 @@ mod tests {
+         let (tx, rx) = mpsc::channel();
+         app.web_link.joining = true;
+         app.web_link.job = Some(Job {
++            pairing: None,
+             rx,
+             stop: Arc::new(AtomicBool::new(false)),
+             status: ("", ""),

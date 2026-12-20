@@ -34,6 +34,8 @@ For ordinary in-memory test accounts, keep using `npm run dev`. For the name flo
 
 The desktop app requests permission on www.sonexo.app. The signed-in profile must have Google as its primary or linked identity. Review the account and compare the code if the desktop app shows one. **Permitir lectura** grants read access for 15 minutes. **Cancelar** denies access. Revocation stops further reads with that grant. It leaves previously imported copies on the computer.
 
+Desktop maintainers can apply the [pairing code patch](../integrations/sonexo-native/Sonexo-Native-Pairing.patch) from the root of [Sonexo Native](https://github.com/Ludwiing/sonexo-native) with `git apply --check Sonexo-Native-Pairing.patch` followed by `git apply Sonexo-Native-Pairing.patch`. It displays the first ten characters of the public PKCE challenge. Compare both screens before approval. A match identifies the request but cannot certify the publisher of the installed binary.
+
 [Vercel rewrites](../vercel.json) route five `/api/desktop/` paths to the [profile function](../api/profile.js). The [desktop handler](../server/desktop.js) serves `config`, `authorize`, `token`, `orbit` and `revoke`. The [music response](../server/desktop-music.js) includes a pseudonymous account identifier, My Orbit entries with likes and activity counts, saved songs, albums and playlists. The local development server does not expose these routes. Run `node --test tests/desktop.test.mjs` to verify consent, read access and revocation with test data.
 
 ## GitHub sign-in
