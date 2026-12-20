@@ -9,6 +9,7 @@
 - **Important** Add GitHub sign-in with PKCE and separate Sonexo profiles.
 - **Important** Link GitHub, Google and a local username to the same library and My Orbit.
 - **Minor** Animate the Sun’s rays on entering My Orbit and keep them moving when playback pauses.
+- **Minor** Add npm run dev:production with one-time profile name confirmation and a tab-only local library.
 
 ## 1.1.7 · 2026-12-19
 

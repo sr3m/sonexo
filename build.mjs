@@ -194,7 +194,7 @@ function versionUrls(text, files) {
   });
 }
 
-export function compile({minify=false, commit=process.env.VERCEL_GIT_COMMIT_SHA}={}) {
+export function compile({minify=false, identityPreview=false, commit=process.env.VERCEL_GIT_COMMIT_SHA}={}) {
   const {version} = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
   const changes = pending(readFileSync(new URL('./CHANGELOG.md', import.meta.url), 'utf8'), version);
   // Mantener la versión local legible. En producción calcular las huellas
@@ -232,7 +232,8 @@ self.postMessage(textures,textures);`);
     `const loadStoryMedia=()=>import("/assets/mediabunny.js?v=${fingerprint(media)}");`,
     `const solarWorkerUrl="/assets/solar-worker.js?v=${fingerprint(solarWorker)}";`,
     bundle(['core/orbit.js']).replace('export function applyOrbit','function applyOrbit'),
-    bundle(['features/account/session.js']),
+    identityPreview ? readFileSync(new URL('./scripts/identity/preview.js',import.meta.url),'utf8') :
+      bundle(['features/account/session.js']),
     'const SEED = ' + JSON.stringify(catalog) + ';',
     'const spotifyTracks = ' + JSON.stringify(JSON.parse(source('data/spotify-tracks.json'))) + ';',
     'const streamSources = ' + JSON.stringify(JSON.parse(source('data/stream-reports.json'))) + ';',
@@ -257,6 +258,8 @@ self.postMessage(textures,textures);`);
   const neon = logo.replace('#ff714f', '#29e5de').replace('#ff354b', '#4787fb').replace('#ed0b45', '#aa79ff');
   const files = {
     'robots.txt': source('robots.txt'),
+    'confirm-name.html': readFileSync(new URL('./scripts/identity/confirm.html', import.meta.url), 'utf8'),
+    'confirm-name.js': readFileSync(new URL('./scripts/identity/confirm.js', import.meta.url), 'utf8'),
     'privacidad.html': source('privacidad.html'),
     ...guideFiles(),
     'favicon.ico': readFileSync(new URL('./src/assets/favicon.ico', import.meta.url)),
@@ -276,7 +279,7 @@ self.postMessage(textures,textures);`);
     })),
     'assets/sonexo.css': compact(bundle(styles),'css'),
     'assets/sonexo.js': js,
-    'assets/profile-start.js': compact(bundle(['features/account/profile-start.js'])),
+    'assets/profile-start.js': identityPreview ? '/* Tab storage only. */' : compact(bundle(['features/account/profile-start.js'])),
     'assets/solar-worker.js': solarWorker,
     'assets/orbit-flight.js': flight,
     'assets/mediabunny.js': media,

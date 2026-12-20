@@ -72,6 +72,10 @@ restoreService();
 resumeTransfer();
 automaticVideo.start();
 if(restoredPlayback)playbackReload.resume(restoredPlayback);
+if(location.hash==='#profile'&&(profileSession.preview||location.origin==='https://www.sonexo.app')){
+ history.replaceState(null,'',location.pathname+location.search);
+ profilePanel();
+}
 
 // Leer el enlace antes de que los servicios retiren los parámetros de OAuth.
 // Resolver solo los ejemplos publicados, con su edición exacta del catálogo local.

@@ -1,7 +1,7 @@
 function accountEntry(){
  return '<button class="profileEntry" id="openProfile">'+ic('account')+'<span><b>'+
   esc(profileSession.name||tr('Mi perfil','My profile'))+'</b><small>'+
-  (profileSession.name?tr('Canciones, galaxias y playlists','Songs, galaxies and playlists'):tr('Iniciar sesión o crear cuenta','Sign in or create account'))+
+  (profileSession.preview?tr('Sesión local · Sin sincronización','Local session · No sync'):profileSession.name?tr('Canciones, galaxias y playlists','Songs, galaxies and playlists'):tr('Iniciar sesión o crear cuenta','Sign in or create account'))+
   '</small></span>'+ic('next')+'</button>';
 }
 
@@ -143,6 +143,7 @@ async function accountMethods(){
 function profilePanel(register=false,like=null){
  const user=profileSession.name;
  if(user)return libraryPanel();
+ if(profileSession.preview)return profileSession.open(like);
  const heading=register?tr('Crear cuenta','Create account'):tr('Iniciar sesión','Sign in');
  const action=register?'register':'login';
  showPanel(tr('Mi perfil','My profile'),'account','<div class="libraryPanel">'+
@@ -205,8 +206,9 @@ function libraryPanel(){
   '<div class="libraryRow"><button data-open-list="'+i+'">'+ic('mix')+
   '<span><b>'+esc(title)+'</b><small>'+mixCount(tracks.length)+
   '</small></span></button><button class="icon" aria-label="'+tr('Quitar ','Remove ')+esc(title)+'" data-remove-list="'+i+'">'+ic('x')+'</button></div>').join('');
- const account=user?'<div class="libraryRow"><b>'+esc(user)+'</b><small id="syncNote" role="status"></small><button class="smallLink" id="syncNow">'+tr('Sincronizar','Sync')+'</button></div><div id="googleAccount"></div>':accountEntry();
- const details=user?'<button class="chip" id="logout">'+tr('Cerrar sesión','Sign out')+'</button>'+
+ const local=user&&profileSession.preview;
+ const account=local?'<div class="libraryRow"><b>'+esc(user)+'</b><small>'+tr('Solo en esta pestaña · Sin sincronización','This tab only · Sync off')+'</small></div>':user?'<div class="libraryRow"><b>'+esc(user)+'</b><small id="syncNote" role="status"></small><button class="smallLink" id="syncNow">'+tr('Sincronizar','Sync')+'</button></div><div id="googleAccount"></div>':accountEntry();
+ const details=local?'<button class="chip" id="logout">'+tr('Cerrar sesión local','End local session')+'</button>':user?'<button class="chip" id="logout">'+tr('Cerrar sesión','Sign out')+'</button>'+
   '<details><summary>'+tr('Eliminar cuenta','Delete account')+'</summary>'+
   (profileSession.provider?'<form id="removeProfile"><p>'+tr('Confirma tu identidad para eliminar definitivamente la cuenta y sus datos.','Confirm your identity to permanently delete your account and data.')+'</p>':
   '<form id="removeProfile"><label>'+tr('Para borrar tus datos de forma permanente, confirma tu contraseña.','Confirm your password to permanently delete your data.')+
@@ -236,7 +238,7 @@ function libraryPanel(){
  $('importPlaylist').onclick=()=>showPlaylistImport();
  if(user){
   if(profileSession.signIn==='unavailable')$('authMsg').textContent=profileFailure(503);
-  accountMethods();
+  if(!local)accountMethods();
   $('profileMusic').onclick=accountPanel;
   $('openOrbit').onclick=myOrbit.enter;
   $('clearOrbit').onclick=()=>{
@@ -244,10 +246,12 @@ function libraryPanel(){
     profileSession.record({kind:'clear'});myOrbit.refresh();libraryPanel();
    }
   };
-  profileSession.status();
-  $('syncNow').onclick=async()=>{await profileSession.flush();profileSession.status()};
-  $('logout').onclick=e=>submitProfile('logout',{},e.currentTarget);
-  $('removeProfile').onsubmit=e=>{
+  if(!local){
+   profileSession.status();
+   $('syncNow').onclick=async()=>{await profileSession.flush();profileSession.status()};
+  }
+  $('logout').onclick=local?profileSession.end:e=>submitProfile('logout',{},e.currentTarget);
+  if(!local)$('removeProfile').onsubmit=e=>{
    e.preventDefault();
    if(profileSession.provider)return authorizeProfile(profileSession.provider,e.currentTarget.querySelector('button'),true);
    submitProfile('delete',{password:e.currentTarget.elements.password.value},e.currentTarget.querySelector('button'));

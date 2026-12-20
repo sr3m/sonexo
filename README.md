@@ -95,6 +95,7 @@ Open [127.0.0.1:3000](http://127.0.0.1:3000/). The bundled map, comparisons and 
 |---|---|
 | `npm start` | Run the local server. Press Ctrl+C to stop it. Override the port with `PORT`. |
 | `npm run dev` | Open the URL printed in the terminal. Development tries ports 3000 through 3010 unless you set `PORT`. Reload for client changes and restart for server or build script changes. |
+| `npm run dev:production` | Open [the local preview](http://127.0.0.1:3200/#profile). Confirm only your profile name on Sonexo. Your library and My Orbit start empty and stay in this tab. [Sign-in details](docs/README.md#local-name-confirmation) |
 | `npm test` | Test ranking, interaction, playback, builds and simulated integrations. |
 | `npm run cambio` | Show the version and pending minor and important changes. |
 | `npm audit` | Check dependencies. Add `--omit=dev` for production dependencies only. |

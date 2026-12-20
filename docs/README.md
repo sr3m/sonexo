@@ -22,6 +22,14 @@ Why can a 90% match miss the star? What survives a shared link? What happens whe
 4. Shuffle around the same track, restore the original and enable Loop. Watch the indicator, queue and confirmed player separately while the next track loads.
 5. Save a galaxy and open its public link signed out. Compare the center and first layer. The recipient's camera and available catalog may differ.
 
+## Local name confirmation
+
+Run `npm run dev:production` to serve the minified frontend on [127.0.0.1:3200](http://127.0.0.1:3200/#profile). This mode uses a fixed loopback origin. Choose **Sign in on Sonexo**. If needed, sign in on www.sonexo.app using the usual provider or password, return to the confirmation tab and check the session. Verify the displayed name before confirming. The dialog expires after five minutes.
+
+The [confirmation page](../scripts/identity/confirm.js) calls the same-origin `displayName` action. The local preview receives a display name once, correlated with a random request ID. The name grants no server permissions. The [preview](../scripts/identity/preview.js) checks the sending origin, popup and request ID. It has no profile API access. The library and My Orbit start empty and use session storage in that tab. **End local session** clears the local profile and leaves the website signed in. Changes to the website session do not update an already confirmed local display name.
+
+For ordinary in-memory test accounts, keep using `npm run dev`. For the name flow, run `node scripts/identity/test.mjs` with the preview running. Chromium and WebKit use a simulated website to check consent, account changes, the single message, reloads and local sign-out.
+
 ## GitHub sign-in
 
 Register a dedicated GitHub OAuth App with homepage `https://www.sonexo.app/` and callback `https://www.sonexo.app/api/auth`. Set `SONEXO_GITHUB_CLIENT_ID` and `SONEXO_GITHUB_CLIENT_SECRET` in the production server environment and redeploy. Keep the secret out of the client and the repository. The button stays hidden until both values exist. Use a separate app for development.

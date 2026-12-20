@@ -303,6 +303,8 @@ export function profileHandler(store=privateStore,local=false,identity=identityS
       if(!id)return send(401);
       const existing=await store.load(id),row=existing?.data;
       if(!validSession(row,session)){setCookie('');return send(401)}
+      // A name confirmation never returns the profile, session ID or provider details.
+      if(action==='displayName')return send(200,{name:row.name});
       // La etiqueta solo asocia el trabajo pendiente de una pestaña con su
       // sesión. La autenticación sigue requiriendo la cookie HttpOnly.
       const batchKey=hash('orbit:'+session).slice(0,24);

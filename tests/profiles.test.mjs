@@ -196,3 +196,20 @@ test('Spotify is private to the configured Google-linked profile and its current
  assert.equal((await run('spotifyToken')).status,422);
  assert.equal((await read(cookie)).spotifyPlayback.linked,false);
 });
+
+test('La confirmación de nombre solo comparte el nombre de la sesión activa y no modifica la cuenta',async()=>{
+ const {post,users}=setup();
+ const name='display_test',request={action:'displayName'};
+ const {cookie}=await post({action:'register',name,password:'temporary passphrase'});
+ await post({action:'update',name,revision:0,changes:{playlists:[{title:'private'}]}},cookie);
+ const stored=structuredClone(users);
+ assert.equal((await post(request)).status,401);
+ assert.equal((await post(request,cookie,{origin:'http://127.0.0.1:3200'})).status,403);
+ const reply=await post({...request,name:'unrelated'},cookie);
+ assert.equal(reply.status,200);
+ assert.deepEqual(reply.body,{name});
+ assert.equal(reply.cookie,undefined);
+ assert.deepEqual(users,stored);
+ await post({action:'logout'},cookie);
+ assert.equal((await post(request,cookie)).status,401);
+});

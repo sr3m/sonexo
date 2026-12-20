@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "node server.mjs --dev",
+    "dev:production": "node server.mjs --dev --identity-preview",
     "start": "node server.mjs",
     "build": "node build.mjs",
     "cambio": "node scripts/version.mjs",

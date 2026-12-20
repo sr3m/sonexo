@@ -254,7 +254,7 @@ const galaxies=(()=>{
    if(song&&ok&&status===$('galaxyStatus')){
     dismiss();notify(tr('Galaxia guardada · ','Galaxy saved · ')+name);return;
    }
-   status.textContent=ok?(profileSession.name?tr('Guardada en tu cuenta.','Saved to your account.'):
+   status.textContent=ok?(profileSession.name&&!profileSession.preview?tr('Guardada en tu cuenta.','Saved to your account.'):
     tr('Guardada en este dispositivo.','Saved on this device.')):tr('No se pudo guardar.','Could not save.');
    if(!ok)button.disabled=false;
    else $('galaxyName')?.addEventListener('input',()=>{button.disabled=false},{once:true});

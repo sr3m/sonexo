@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="same-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'self'; img-src 'self'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<link rel="icon" type="image/png" sizes="192x192" href="/assets/sonexo-192.png">
+<title>Sonexo · Confirmar nombre</title>
+<style>
+:root{color-scheme:dark;font:16px/1.55 system-ui;background:#0b0c10;color:#f8f8fa}
+body{margin:0;min-height:100dvh;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 0%,#28141f,transparent 68%)}
+main{width:min(420px,86vw);padding:32px 0}
+header{display:flex;gap:10px;align-items:center;font-size:18px;font-weight:750}
+h1{line-height:1.15;letter-spacing:-.04em;font-size:clamp(30px,7vw,39px);margin:28px 0 16px}
+p{color:#c1c1ca;margin:16px 0;overflow-wrap:anywhere}
+#status{color:white;border:1px solid #ffffff21;background:#ffffff06;padding:18px;border-radius:18px;margin:22px 0}
+button,a{font:inherit;cursor:pointer;color:white;display:block;text-align:center}
+button{border:0;background:#dc2346;font-weight:650;border-radius:24px;padding:12px;width:100%}
+a{color:#ff8ca1;margin-bottom:18px}
+[hidden]{display:none}
+</style>
+<script defer src="/confirm-name.js"></script>
+</head>
+<body><main>
+<header><img src="/assets/sonexo-squircle.svg" width="34" height="34" alt=""> Sonexo</header>
+<h1>Confirmar nombre</h1>
+<p id="info"></p>
+<p role="status" id="status"></p>
+<a id="login" href="/#profile" target="_blank" rel="noopener noreferrer" hidden></a>
+<button type="button" id="action" hidden></button>
+</main></body></html>

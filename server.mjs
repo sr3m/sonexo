@@ -14,7 +14,10 @@ import {withTvSignal,localSignals} from './server/tv-signal.js';
 import {profileHandler,identityCallback} from './server/profiles.js';
 import {compile} from './build.mjs';
 
-const port = Number(process.env.PORT || 3000);
+// This origin is also the only allowed destination of the name confirmation.
+const identityPreview = process.argv.includes('--identity-preview');
+const port = identityPreview ? 3200 : Number(process.env.PORT || 3000);
+const localBuild = () => compile({minify:identityPreview,identityPreview});
 const dev = process.argv.includes('--dev');
 // Compartir con Vercel las cabeceras generales sin aplicar la caché de producción.
 const config = JSON.parse(readFileSync(new URL('./vercel.json', import.meta.url), 'utf8'));
@@ -32,7 +35,7 @@ const types = {
   ico: 'image/x-icon',
   webmanifest: 'application/manifest+json',
 };
-let files = compile();
+let files = localBuild();
 // El servidor local de desarrollo no escribe en cuentas de producción.
 const links=new Map();
 const galaxy=withTvSignal(galaxyHandler({
@@ -57,6 +60,8 @@ const callback=identityCallback(accountStore,true);
 const server = createServer((req, res) => {
   for (const {key, value} of commonHeaders) res.setHeader(key, value);
   const path = req.url.split('?')[0];
+  if (identityPreview && (req.headers.host !== '127.0.0.1:3200' || path === '/api/profile' || path === '/api/auth'))
+    return res.writeHead(403).end();
   if (path === '/api/galaxy') return galaxy(req,res);
   if (path === '/api/auth') return callback(req,res);
   if (path === '/api/profile') return profile(req, res);
@@ -75,7 +80,7 @@ const server = createServer((req, res) => {
   const file = Object.hasOwn(files, key + '.html') ? key + '.html' : key;
   if (!Object.hasOwn(files, file)) return res.writeHead(404).end();
   if (dev && (file.endsWith('.html') || file === 'version.json')) {
-    try { files = compile(); }
+    try { files = localBuild(); }
     catch (error) {
       console.error(error);
       return res.writeHead(500, {'Content-Type':'text/plain; charset=utf-8'}).end(error.message);
@@ -89,9 +94,24 @@ const server = createServer((req, res) => {
   res.writeHead(200, {'Content-Type': type, 'Cache-Control':'no-store'});
   res.end(files[file]);
 });
-server.once('listening', () =>
-  console.log('Sonexo en http://127.0.0.1:' + server.address().port));
-if (dev && !process.env.PORT) {
+server.once('listening', () => {
+  console.log('Sonexo en http://127.0.0.1:' + server.address().port + (identityPreview ? '/#profile' : ''));
+  if (identityPreview) console.log('Mi perfil → Iniciar sesión en Sonexo · Solo el nombre. Biblioteca y Mi Órbita locales.');
+});
+if (identityPreview) {
+  server.once('error', async error => {
+    if (error.code !== 'EADDRINUSE') throw error;
+    const origin = 'http://127.0.0.1:3200';
+    const existing = await fetch(origin+'/version.txt', {redirect:'error',signal:AbortSignal.timeout(1500)})
+      .then(response => response.ok && response.text()).catch(() => null);
+    if (existing === files['version.txt']) console.log('Sonexo ya está activo en '+origin+'/#profile');
+    else {
+      console.error('El puerto 3200 está ocupado. Cierra el servidor anterior y repite npm run dev:production.');
+      process.exitCode = 1;
+    }
+  });
+}
+if (dev && !identityPreview && !process.env.PORT) {
   let candidate = port;
   function retry(error) {
     if (error.code !== 'EADDRINUSE' || candidate >= port + 10) throw error;
