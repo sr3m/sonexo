@@ -29,7 +29,7 @@ test('El centro del mapa solo tiene un indicador de origen junto a Play',()=>{
 
 function setup({fetch=async()=>response(null),store=new Map(),youtubeSearch=false,mobile=false}={}){
  const nodes={},listeners={},players=[],events=[],scriptsAdded=[],requests=[];
- const $=id=>nodes[id]??={hidden:true,setAttribute(k,v){this[k]=String(v)},style:{removeProperty(key){delete this[key]}},
+ const $=id=>nodes[id]??={hidden:true,before(node){this.previousElementSibling=node},setAttribute(k,v){this[k]=String(v)},style:{removeProperty(key){delete this[key]}},
   offsetWidth:202,offsetHeight:240,classList:{toggle(k,v){this[k]=v},add(k){this[k]=true},remove(k){this[k]=false}},focus(){document.activeElement=this},replaceChildren(...children){this.children=children}};
  const document={
   hidden:false,addEventListener:(type,fn)=>listeners[type]=fn,querySelector:()=>({}),
@@ -1564,6 +1564,131 @@ async function iosViewer(){
  p.ready();p.state(1);
  return env;
 }
+
+async function homeScreenViewer(){
+ const env=await iosViewer();
+ env.window.navigator.standalone=true;
+ env.$('youtubePip').onclick();
+ env.$('pipScreen').onclick();
+ const full=env.players[1];
+ full.ready();
+ return {...env,full};
+}
+
+test('iOS puede ocultar Sonexo antes de confirmar PiP y el primer PLAYING',async()=>{
+ const {api,full,document,listeners,timers,events}=await homeScreenViewer();
+ const before=new Set(timers);
+ document.hidden=true;listeners.visibilitychange();
+ assert.deepEqual(full.calls,['play']);
+ const wait=[...timers].find(fn=>!before.has(fn));
+ assert(wait);
+ full.getPlayerState=()=>1;
+ full.state(1);
+ assert.deepEqual(full.calls,['play']);
+ document.pictureInPictureElement=full.frame;
+ timers.delete(wait);wait();
+ assert.deepEqual(full.calls,['play']);
+ assert.equal(events.at(-1)[0],'progress');
+ document.hidden=false;listeners.visibilitychange();
+ assert.deepEqual(full.calls,['play']);
+ api.stop();assert.equal(timers.size,0);
+});
+
+test('En iOS el control nativo puede pasar de pantalla completa a PiP sin esperar al SDK',async()=>{
+ const {api,players,document,listeners,timers}=await iosViewer();
+ const [p]=players;
+ p.frame.getBoundingClientRect=()=>({width:0,height:0,left:0,right:0,top:0,bottom:0});
+ document.webkitFullscreenElement=p.frame;
+ p.state(1);
+ assert.deepEqual(p.calls,['play']);
+ document.webkitFullscreenElement=null;
+ const before=new Set(timers);
+ document.hidden=true;listeners.visibilitychange();
+ const wait=[...timers].find(fn=>!before.has(fn));
+ assert(wait);
+ document.pictureInPictureElement=p.frame;
+ timers.delete(wait);wait();
+ assert.deepEqual(p.calls,['play']);
+ api.stop();assert.equal(timers.size,0);
+});
+
+test('La espera de PiP de iOS termina si no se confirma, se pausa, se vuelve o se cierra',async()=>{
+ for(const action of ['timeout','pause','stop','return']){
+  const {api,full,document,listeners,timers}=await homeScreenViewer();
+  const before=new Set(timers);
+  document.hidden=true;listeners.visibilitychange();
+  const wait=[...timers].find(fn=>!before.has(fn));
+  assert(wait);
+  if(action==='pause')api.pause();
+  if(action==='stop')api.stop();
+  if(action==='return'){document.hidden=false;listeners.visibilitychange()}
+  if(action==='timeout'){timers.delete(wait);wait()}
+  assert(!timers.has(wait));
+  if(action==='timeout'||action==='pause')assert.deepEqual(full.calls,['play','pause']);
+  else assert(!full.calls.includes('pause'));
+  api.stop();assert.equal(timers.size,0);
+ }
+});
+
+test('En modo instalado el enlace respeta la búsqueda al inicio y se actualiza al tocarlo',async()=>{
+ const {api,players,document,window,listeners,$}=await iosViewer();
+ window.navigator={platform:'MacIntel',maxTouchPoints:5};
+ window.matchMedia=q=>({matches:q==='(display-mode: standalone)'});
+ const [p]=players;
+ document.pictureInPictureElement=p.frame;
+ document.hidden=true;listeners.visibilitychange();
+ p.state(2);
+ document.hidden=false;listeners.visibilitychange();
+ p.getCurrentTime=()=>0;
+ api.seek(0);
+ $('youtubePip').onclick();
+ assert.match($('pipInfo').textContent,/pantalla de inicio/i);
+ assert.equal($('pipContinue').href,watch(video));
+ p.getCurrentTime=()=>12.5;
+ $('pipContinue').onclick();
+ assert.equal($('pipContinue').href,watch(video)+'&t=12s');
+ api.stop();
+});
+
+test('La app instalada sincroniza una pausa de iOS aunque el evento no llegue y conserva el segundo',async()=>{
+ const {api,full,document,listeners,events,$}=await homeScreenViewer();
+ full.getCurrentTime=()=>83.4;
+ full.state(1);
+ document.hidden=true;listeners.visibilitychange();
+ full.getPlayerState=()=>2;
+ full.getCurrentTime=()=>0;
+ document.hidden=false;listeners.visibilitychange();
+ assert.equal(events.at(-1)[0],'pause');
+ assert.equal(api.reloadPlaying,false);
+ assert.deepEqual(full.calls,['play']);
+ $('youtubePip').onclick();
+ assert.match($('pipInfo').textContent,/pantalla de inicio/i);
+ assert.equal($('pipScreen').previousElementSibling,$('pipContinue'));
+ assert.match($('pipContinue').textContent,/1:23/);
+ assert.equal($('pipContinue').href,watch(video)+'&t=83s');
+ $('pipContinue').onclick();
+ assert.equal($('pipContinue').href,watch(video)+'&t=83s');
+ assert.deepEqual(full.calls,['play','pause']);
+ api.stop();
+});
+
+test('En iOS una pausa en PiP se respeta y la ventana activa no dispara el detector de bloqueo',async()=>{
+ const {api,full,document,listeners,timers,events,$}=await homeScreenViewer();
+ full.state(1);
+ document.pictureInPictureElement=full.frame;
+ document.hidden=true;listeners.visibilitychange();
+ for(const tick of [...timers])tick();
+ for(const tick of [...timers])tick();
+ assert(!events.some(([name])=>name==='error'));
+ full.state(2);
+ document.pictureInPictureElement=null;
+ document.hidden=false;listeners.visibilitychange();
+ assert.deepEqual(full.calls,['play']);
+ assert.equal(api.reloadPlaying,false);
+ $('youtubePip').onclick();$('pipCancel').onclick();
+ assert.deepEqual(full.calls,['play']);
+ api.stop();assert.equal(timers.size,0);
+});
 
 test('iPhone solicita pantalla completa al mismo visor y vuelve al modo integrado desde el segundo actual',async()=>{
  const {api,players,$,requests,events,document,listeners}=await iosViewer();

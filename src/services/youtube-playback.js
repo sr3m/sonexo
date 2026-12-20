@@ -384,13 +384,18 @@ const youtubePlayback=(()=>{
    const player=pip?.started&&pip.run===run?pip.player:run.player;
    time=player?.getCurrentTime?.()??time;
   }catch{}
+  // WebKit puede devolver cero al suspender el iframe. Conservar la última
+  // posición hasta que el oyente busque otro punto o se reanude el video.
+  if(run.iosPosition&&!(time>0))time=run.iosPosition;
   if(Number.isFinite(time)&&time>=1)url.searchParams.set('t',Math.floor(time)+'s');
   return url;
  }
  function rememberPosition(run){
   if(!run?.id||!run.started||run.ended)return;
   const url=externalUrl(run);
-  save('lastVideo',{id:run.id,time:parseInt(url.searchParams.get('t'))||0,title:run.title,at:Date.now()});
+  const time=parseInt(url.searchParams.get('t'))||0;
+  save('lastVideo',{id:run.id,time,title:run.title,at:Date.now()});
+  return time;
  }
  function lastVideo(){
   const row=read('lastVideo',null);
@@ -433,6 +438,8 @@ const youtubePlayback=(()=>{
  function visible(run=current){
   if(nativePip(run))return true;
   if(!run?.frame||document.hidden||$('youtubeDock').hidden)return false;
+  // En pantalla completa el rectángulo integrado puede medir cero.
+  if(document.fullscreenElement===run.frame||document.webkitFullscreenElement===run.frame)return true;
   if(!overlay.hidden&&(!floatingVideo.active||floatingVideo.inPlayer))return false;
   const rect=run.frame.getBoundingClientRect?.();
   if(!rect)return true;
@@ -488,7 +495,10 @@ const youtubePlayback=(()=>{
  }
  function seek(f){
   const p=pip?.ready?pip.player:current?.player,d=current?.end||p?.getDuration?.();
-  if(d>0&&Number.isFinite(f))p.seekTo(limit(f,0,1)*d,true);
+  if(d>0&&Number.isFinite(f)){
+   if(current)current.iosPosition=0;
+   p.seekTo(limit(f,0,1)*d,true);
+  }
  }
  async function play(v,cb){
   if(current)stop(v);
@@ -569,6 +579,7 @@ const youtubePlayback=(()=>{
    // el primer capítulo. Los enlaces pegados para otros temas quedan intactos.
    run.end=id==='zxsw8j3hHFA'&&catalog(v).includes('lvOqPo8T-Uo')?184:0;
    const start=transfer?.seconds||0;
+   run.iosPosition=start;
    const selection=run.end||start?{videoId:id,startSeconds:start,...(run.end?{endSeconds:run.end}:{})}:id;
    run.code=undefined;
    run.started=run.blocked=run.ended=run.paused=run.retried=run.deferredBlock=run.resumeOnReturn=false;
@@ -672,11 +683,14 @@ const youtubePlayback=(()=>{
    };
    // Un evento de carga o de pausa inicial no confirma reproducción.
    // La espera solo se cancela si el reloj avanza o el usuario pausa.
+   // En PiP el video nativo puede seguir sonando aunque iOS suspenda
+   // las actualizaciones del reloj del iframe.
+   const suspended=()=>document.hidden&&presentation.isIOS();
    run.monitor=()=>{
-    if(!alive()||run.paused||run.blocked||!visible()||run.stall!=null)return;
+    if(!alive()||run.paused||run.blocked||suspended()||!visible()||run.stall!=null)return;
     run.stall=setTimeout(()=>{
      run.stall=null;
-     if(!alive()||run.paused||run.blocked||!visible())return;
+     if(!alive()||run.paused||run.blocked||suspended()||!visible())return;
      if(waiting())return requestTap();
      if(rollback())return;
      const message=tr('El video no avanza. Puedes abrirlo directamente en YouTube, reintentar o elegir otro enlace.','The video stalled. Open it on YouTube, try again or choose a different link.');
@@ -705,6 +719,12 @@ const youtubePlayback=(()=>{
       if(pip?.run===run)closePip();
      }
      return;
+    }
+    if(run.iosPosition){
+     if(suspended()){
+      if(!(t>0))return;
+      run.iosPosition=t;
+     }else if(t>0)run.iosPosition=0;
     }
     if(cb.volume){
      try{
@@ -823,6 +843,7 @@ const youtubePlayback=(()=>{
       clearTimeout(run.watchdog);
       clearTimeout(run.kick);
       if(!run.started)bindPip(true);
+     if(run.fullscreen&&nativePip(run))cancelNativeWait(run);
       run.started=true;run.paused=run.blocked=run.ended=false;
       soundControl(run.silent&&!run.intentionalMute);
       failures.get(k)?.delete(id);
@@ -936,6 +957,15 @@ const youtubePlayback=(()=>{
  }
  function nativePip(run){
   return !!run?.frame&&document.pictureInPictureElement===run.frame;
+ }
+ // El cambio de app puede adelantar o suprimir un evento del SDK. Leer
+ // su estado en el mismo visor, sin enviar play ni recrear el iframe.
+ function syncNativeState(run){
+  if(!run.ready||run.ended||run.paused||run.blocked||run.recovering)return;
+  const data=playerState(run.player);
+  if((data===2&&run.started)||(data===1&&!run.started&&run.fullscreen&&visible(run))){
+   run.slot?.events?.onStateChange({data,target:run.player});
+  }
  }
  function transferVolume(from,to){
   // Un visor puede permitir reproducción pero bloquear el control de volumen.
@@ -1230,8 +1260,15 @@ const youtubePlayback=(()=>{
  });
  document.addEventListener('visibilitychange',()=>{
   const run=current;
-  if(document.hidden)rememberPosition(run);
   if(!run)return;
+  const ios=presentation.isIOS();
+  if(document.hidden){
+   const time=rememberPosition(run);
+   if(ios){
+    clearStall(run);
+    if(!run.paused&&time>0)run.iosPosition=time;
+   }
+  }
   cancelNativeWait(run);
   if(!document.hidden&&(opening?.automatic||pip?.automatic)&&
      presentation.desktopFirefox()&&document.hasFocus?.()===false)return;
@@ -1253,7 +1290,16 @@ const youtubePlayback=(()=>{
     pause(true);
     run.resumeOnReturn=resume;
    }
-   if(resume&&continuous()&&presentation.desktopChromium()&&presentation.supportsWindow()){
+   if(ios&&run.ready&&!run.blocked&&!run.ended&&(run.fullscreen||run.started)){
+    // La app puede ocultarse antes de confirmar PiP, incluso si el
+    // oyente usó el control nativo directamente en el video integrado.
+    run.nativeWait=setTimeout(()=>{
+     run.nativeWait=null;
+     if(current!==run||!document.hidden)return;
+     if(nativePip(run))return syncNativeState(run);
+     moveOrPause(true);
+    },850);
+   }else if(resume&&continuous()&&presentation.desktopChromium()&&presentation.supportsWindow()){
     // En Chromium la acción de Media Session puede llegar después de
     // visibilitychange. Pedir PiP de inmediato y conservar PLAYING hasta
     // que haya destino, o hasta que termine esta breve espera acotada.
@@ -1265,6 +1311,10 @@ const youtubePlayback=(()=>{
     run.nativeWait=setTimeout(moveOrPause,850);
    }else moveOrPause();
    return;
+  }
+  if(ios&&!run.resumeOnReturn){
+   syncNativeState(run);
+   if(run.ready&&!run.ended&&(!run.started||playerState(run.player)===3))run.monitor?.();
   }
   if(run.resumeOnReturn)resumeWhenVisible(run);
   else tryStart(run);

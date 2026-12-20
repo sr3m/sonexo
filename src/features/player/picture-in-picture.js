@@ -17,13 +17,21 @@ function createPictureInPicture({active,openWindow,windowActive,externalUrl,open
   return /iPhone|iPad|iPod/.test(nav?.userAgent||'')||
    (nav?.platform==='MacIntel'&&nav.maxTouchPoints>1);
  }
+ function homeScreen(){
+  return isIOS()&&(window.navigator?.standalone===true||
+   window.matchMedia?.('(display-mode: standalone)')?.matches===true);
+ }
  function guide(run,denied=false){
   if(!run?.id||active()!==run)return;
   const frame=run.frame,link=$('pipContinue'),cancel=$('pipCancel');
   const valid=()=>active()===run&&run.frame===frame&&!run.ended;
   const ios=isIOS()&&!!run.present&&!denied;
   $('pipTitle').textContent=tr('Imagen en imagen','Picture-in-Picture');
-  $('pipInfo').textContent=ios?
+  const installed=homeScreen();
+  $('pipInfo').textContent=installed&&!denied?
+   tr('Al usar Sonexo desde la pantalla de inicio, iOS puede pausar el video al cambiar de app. Prueba el botón PiP en pantalla completa. En YouTube, la música en PiP requiere Premium.',
+      'When you open Sonexo from the Home Screen, iOS can pause the video as you switch apps. Try the PiP button in full screen. Music in PiP in the YouTube app requires Premium.'):
+   ios?
    (run.fullscreen?
     tr('Mientras suena el video, usa el botón de imagen en imagen de iOS si aparece.',
        'While the video plays, use the iOS Picture in Picture button if available.'):
@@ -46,8 +54,12 @@ function createPictureInPicture({active,openWindow,windowActive,externalUrl,open
    if(!valid())return;
    if(ios)run.present(!run.fullscreen);
   };
-  link.textContent=tr('Continuar en YouTube ↗','Continue on YouTube ↗');
-  link.href=externalUrl(run).href;
+  const url=externalUrl(run);
+  const seconds=installed&&run.paused&&parseInt(url.searchParams.get('t'));
+  const time=seconds?' · '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):'';
+  link.textContent=tr('Continuar en YouTube','Continue on YouTube')+time+' ↗';
+  link.href=url.href;
+  if(installed&&screen.previousElementSibling!==link)screen.before(link);
   link.onclick=event=>{
    if(valid())openExternal(link);
    else event.preventDefault();

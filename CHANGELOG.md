@@ -12,6 +12,7 @@
 - **Minor** Animate the Sun’s rays on entering My Orbit and keep them moving when playback pauses.
 - **Minor** Add npm run dev:production with one-time profile name confirmation and a tab-only local library.
 - **Important** Allow a separately approved, read-only music import in Sonexo Native for 15 minutes.
+- **Minor** Avoid an early pause during iOS Picture-in-Picture and keep the YouTube position when switching apps.
 
 ## 1.1.7 · 2026-12-19
 
