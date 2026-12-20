@@ -1,18 +1,29 @@
 let streaming = null;
 // El acceso directo a YouTube sustituye una pista, sin cambiar la cuenta
 // que se utiliza para las siguientes ni la preferencia del dispositivo.
-let singleVideo=false,awaitingVideo=false,preparedVideo='';
+let singleVideo=false,awaitingVideo=false,preparedVideo='',pipNext;
 const autoVideoOn=()=>typeof automaticVideo!=='undefined'&&automaticVideo.enabled();
+// Una canción suelta no tiene cola. Elegir solo mientras su video está
+// visible en PiP, sin activar Loop ni prolongar una lista del oyente.
+function pipSuggestion(){
+ if(loopOn||queue.length!==1||!currentSample?.t||queueId!==currentSample.id||
+    streaming!==youtubePlayback||!youtubePlayback.suggestInPiP||!autoVideoOn())return;
+ if(pipNext===undefined){
+  const next=nextInLoop(currentSample,recentRecordings(),new Set(),loopDirect(currentSample));
+  pipNext=next?.t&&next.a?.origin!=='soundcloud'?next:null;
+ }
+ return pipNext;
+}
 function cancelVideoPlan(){
  if(!preparedVideo)return;
  preparedVideo='';
  youtubePlayback.cancelPreparation?.();
 }
 function planNextVideo(fraction,seconds){
- if(streaming!==youtubePlayback||!streamPlaying||document.hidden||
+ if(streaming!==youtubePlayback||!streamPlaying||document.hidden&&!youtubePlayback.inIOSPiP||
     navigator.onLine===false||navigator.connection?.saveData||(!autoVideoOn()&&currentService()!==youtubePlayback))return;
- if(!(fraction>0&&fraction<1)||fraction<.4&&(!(seconds>0)||seconds*(1-fraction)>35))return;
- const next=loopOn?loopCandidate():queue[position+1];
+ if(!(fraction>0&&fraction<1)||!youtubePlayback.inIOSPiP&&fraction<.4&&(!(seconds>0)||seconds*(1-fraction)>35))return;
+ const next=loopOn?loopCandidate():queue[position+1]||pipSuggestion();
  if(!next?.t||next.a?.origin==='soundcloud'){cancelVideoPlan();return}
  if(next.id===preparedVideo)return;
  cancelVideoPlan();
@@ -82,7 +93,7 @@ function credit(v) {
 function syncPlayer({startingPreview=false}={}){
  if(!loopOn){
   cancelPreviewPlan();
-  if(preparedVideo!==queue[position+1]?.id)cancelVideoPlan();
+  if(preparedVideo&&preparedVideo!==(queue[position+1]||pipSuggestion())?.id)cancelVideoPlan();
  }
  const running=isRunning();
  app.classList.toggle('audible',running);
@@ -174,6 +185,7 @@ function syncPlayer({startingPreview=false}={}){
 let seeking=false,playbackFraction=0,resumeFraction=0;
 function resetAudio(handoff,nextVideo){
  nextSongPeek.close();
+ pipNext=undefined;
  seeking=false;resumeFraction=0;
  if(typeof idleOrbit!=='undefined')idleOrbit.cancelSeek();
  cancelPreviewPlan();
@@ -636,6 +648,8 @@ function playbackEnded(){
   loopMotion.finish();
   if(!personalLoop&&typeof finishOrbitZoom==='function')finishOrbitZoom(currentSample);
  }
+ const next=pipSuggestion();
+ if(next)return playQueue([next],next.id);
  advanceAudio();
 }
 // El rango nativo ya redondea y limita el porcentaje. Solo repintar el

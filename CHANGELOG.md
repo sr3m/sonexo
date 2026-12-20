@@ -13,6 +13,7 @@
 - **Minor** Add npm run dev:production with one-time profile name confirmation and a tab-only local library.
 - **Important** Allow a separately approved, read-only music import in Sonexo Native for 15 minutes.
 - **Minor** Avoid an early pause during iOS Picture-in-Picture and keep the YouTube position when switching apps.
+- **Minor** Keep the visible iOS YouTube Picture-in-Picture player across queue transitions and suggest a related track for single-song autoplay.
 
 ## 1.1.7 · 2026-12-19
 

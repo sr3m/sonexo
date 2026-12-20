@@ -208,12 +208,12 @@ const youtubePlayback=(()=>{
  function prepare(v){
   if(v?.t&&preparation?.key===key(v))return preparation.promise;
   cancelPreparation();
-  if(!v?.t||document.hidden||window.navigator?.connection?.saveData||window.navigator?.onLine===false)return Promise.resolve(false);
+  if(!v?.t||document.hidden&&!nativePip(current)||window.navigator?.connection?.saveData||window.navigator?.onLine===false)return Promise.resolve(false);
   const plan=preparation={key:key(v)};
   // Nunca se crea un segundo iframe ni se pide contenido audiovisual.
   plan.promise=(async()=>{
    if(needsSearch(v))await find(v,plan);
-   if(preparation!==plan||document.hidden||!idsOf(v).length)return false;
+   if(preparation!==plan||document.hidden&&!nativePip(current)||!idsOf(v).length)return false;
    await load();
    return preparation===plan;
   })().catch(()=>false).finally(()=>{if(preparation===plan)preparation=null});
@@ -275,7 +275,10 @@ const youtubePlayback=(()=>{
   current=null;
   if(!run){closePip();return}
   clearWatch(run);release(run);
-  const reuse=next?.t&&!run.fullscreen&&!run.recovering&&!!choice?.standard===run.standard;
+  // En iOS el iframe con playsinline=0 es dueño de la ventana flotante.
+  // Destruirlo al terminar la canción cierra PiP antes de cargar la siguiente.
+  const continuing=run.ended&&(nativePip(run)||run.fullscreen&&presentation.isIOS()&&!document.hidden);
+  const reuse=next?.t&&(!run.fullscreen||continuing)&&!run.recovering&&!!choice?.standard===run.standard;
   // La ventana visible ya tiene permiso. Al avanzar la cola, desvincular
   // la pista sin cerrar la ventana ni solicitar otro gesto del usuario.
   if(reuse&&pip?.started&&!pip.win.closed&&pip.player.loadVideoById){
@@ -296,7 +299,7 @@ const youtubePlayback=(()=>{
    run.slot.events=null;
    if(!run.ended&&!idsOf(next).length)run.player.pauseVideo();
    handoff={next:key(next),slot:run.slot,player:run.player,frame:run.frame,
-    silent:run.silent};
+    silent:run.silent,fullscreen:run.fullscreen,muted:continuing&&run.intentionalMute};
   }
   const saved=handoff;
   queueMicrotask(()=>{if(handoff===saved)discardHandoff()});
@@ -572,7 +575,7 @@ const youtubePlayback=(()=>{
   function mount(id,previous,transfer){
    if(!transfer)attempts++;
    run.restore=run.pipError=null;
-   run.fullscreen=!!transfer?.fullscreen;
+   run.fullscreen=!!(transfer?.fullscreen||previous?.fullscreen);
    run.recovering=false;
    run.id=id;
    // Este video contiene todo el disco. Solo la selección de Verano usa
@@ -586,15 +589,15 @@ const youtubePlayback=(()=>{
    run.ready=!!previous;
    run.silent=!!previous?.silent;
    run.paused=!!transfer?.paused;
-   run.intentionalMute=!!transfer?.muted;
+   run.intentionalMute=!!(transfer?.muted||previous?.muted);
    run.lastTime=transfer?start:null;
    run.advanced=false;
    soundControl(run.silent);
    // Solo el iframe vigente puede cambiar la cola o el estado de Sonexo.
    const alive=()=>current===run&&run.id===id&&run.frame===frame&&!run.recovering;
    const frame=run.frame=previous?.frame||document.createElement('iframe');
-   // YouTube fija playsinline al crear el visor. Cambiar solo para esta
-   // canción e invalidar los eventos anteriores aunque el ID sea idéntico.
+   // YouTube fija playsinline al crear el visor. Al cambiar de modo,
+   // invalidar los eventos anteriores aunque el ID sea idéntico.
    function switchMode(fullscreen,settings){
     clearWatch(run);
     removePlayer(run,true);
@@ -685,7 +688,7 @@ const youtubePlayback=(()=>{
    // La espera solo se cancela si el reloj avanza o el usuario pausa.
    // En PiP el video nativo puede seguir sonando aunque iOS suspenda
    // las actualizaciones del reloj del iframe.
-   const suspended=()=>document.hidden&&presentation.isIOS();
+   const suspended=()=>presentation.isIOS()&&(document.hidden||nativePip(run)&&run.started);
    run.monitor=()=>{
     if(!alive()||run.paused||run.blocked||suspended()||!visible()||run.stall!=null)return;
     run.stall=setTimeout(()=>{
@@ -704,7 +707,8 @@ const youtubePlayback=(()=>{
     const d=run.end||player.getDuration(),t=player.getCurrentTime();
     // Si falta el evento final, confirmar ENDED con el visor activo.
     // Nunca dar por terminada una pausa, una búsqueda ni una carga lenta.
-    if(run.started&&!run.paused&&!run.blocked&&d>0&&run.lastTime>=d-2&&
+    if(run.started&&!run.paused&&!run.blocked&&run.lastTime!==null&&
+       (d>0&&run.lastTime>=d-2||nativePip(run))&&
        playerState(player)===0&&(loadedId(player)||id)===id){
      run.ended=true;clearInterval(run.timer);clearStall(run);
      cb.ended();
@@ -812,7 +816,7 @@ const youtubePlayback=(()=>{
       run.blocked=run.paused=false;
      }
      if(e.data===0&&(!run.started||run.ended))return;
-     if(e.data===1&&!run.started){
+     if(e.data===1&&!run.started||reuse&&(e.data===0||e.data===2)){
       const actual=loadedId(e.target);
       if(actual&&actual!==id)return;
      }
@@ -904,7 +908,10 @@ const youtubePlayback=(()=>{
     previous=null;
     try{
      buffering();
-     if(alive())whenVisible(run,()=>{soundOn(run.player);run.monitor();run.player.loadVideoById(selection);checkGesture()});
+     if(alive())whenVisible(run,()=>{
+      if(!run.intentionalMute)soundOn(run.player);
+      run.monitor();run.player.loadVideoById(selection);checkGesture();
+     });
      return;
     }catch{
      if(!alive())return;
@@ -942,8 +949,7 @@ const youtubePlayback=(()=>{
   openWindow:openPip,windowActive:()=>!!pip
  });
  const {bind:bindPip,guide:showPipGuide}=presentation;
- const canContinue=()=>presentation.supportsWindow();
- // La preferencia se aplica al salir de la pestaña, nunca al pulsar Play.
+ const canContinue=()=>presentation.supportsWindow()||presentation.isIOS();
  const continuous=()=>read('youtubeContinuous','on')!=='off';
  let pip,opening,pipHintShown=false;
  function setContinuous(enabled){
@@ -956,14 +962,33 @@ const youtubePlayback=(()=>{
    (run.fullscreen||!!window.HTMLVideoElement?.prototype?.webkitSetPresentationMode);
  }
  function nativePip(run){
-  return !!run?.frame&&document.pictureInPictureElement===run.frame;
+  return !!run?.frame&&(document.pictureInPictureElement===run.frame||run.slot?.iosPip===true);
  }
+ // WebKit puede exponer pictureInPictureElement solo dentro del iframe.
+ // La app comunica el modo del sistema, sin acceder al contenido del video.
+ window.addEventListener?.('message',event=>{
+  if(event.data!=='sonexo:pip:enter'&&event.data!=='sonexo:pip:leave')return;
+  const run=current;
+  if(!event.isTrusted||!run?.slot||!presentation.isIOS()||!run.frame?.contentWindow||
+     event.source!==run.frame.contentWindow||
+     event.origin!==(run.standard?'https://www.youtube.com':'https://www.youtube-nocookie.com'))return;
+  run.slot.iosPip=event.data==='sonexo:pip:enter';
+  if(run.slot.iosPip){
+   cancelNativeWait(run);
+   if(run.started)clearStall(run);
+   if(run.pending)tryStart(run);
+   else if(run.started&&!run.paused&&!run.blocked)run.progress?.();
+   else syncNativeState(run);
+  }else if(document.hidden&&!run.paused&&!run.ended&&!run.blocked&&run.started){
+   pause(true);
+  }
+ });
  // El cambio de app puede adelantar o suprimir un evento del SDK. Leer
  // su estado en el mismo visor, sin enviar play ni recrear el iframe.
  function syncNativeState(run){
   if(!run.ready||run.ended||run.paused||run.blocked||run.recovering)return;
   const data=playerState(run.player);
-  if((data===2&&run.started)||(data===1&&!run.started&&run.fullscreen&&visible(run))){
+  if(((data===2||data===0)&&run.started)||(data===1&&!run.started&&run.fullscreen&&visible(run))){
    run.slot?.events?.onStateChange({data,target:run.player});
   }
  }
@@ -1345,6 +1370,9 @@ const youtubePlayback=(()=>{
   },
   get buffering(){return current?.stall!=null},
   get supportsContinuous(){return canContinue()},
+  get iosPiPControls(){return presentation.isIOS()},
+  get inIOSPiP(){return nativePip(current)&&presentation.isIOS()},
+  get suggestInPiP(){return this.inIOSPiP&&continuous()},
   setContinuous,
   get floating(){return floatingVideo.active},
   allowPreviewFallback:false,get url(){return current?.id?watch(current.id):''}

@@ -454,13 +454,17 @@ Affinity Loop, albums and ordered playlists prepare the next YouTube video ID at
 
 Choose **Playback → External links and accounts → Open in YouTube Music** to open the current video with a time parameter or search for a song. The receiving app controls availability and seeking. Embeds can still pause for buffering, ads, autoplay restrictions or a hidden player.
 
-**More → Playback** exposes automatic YouTube playback and, where Document PiP is supported, continuous playback. `youtubeAutoplay` and `youtubeContinuous` default to `on` and respect a stored `off`. The obsolete pop-up preference has no effect.
+**More → Playback** exposes automatic YouTube playback and, on iOS or where Document PiP is supported, continuous playback. `youtubeAutoplay` and `youtubeContinuous` default to `on` and respect a stored `off`. The obsolete pop-up preference has no effect.
 
 Playback begins inline. An automatic request requires a hidden document and a playing track. Chrome and Edge allow 500 ms for a Media Session action before pausing a hidden viewer. Firefox allows 850 ms for native PiP handoff where available. A failed request preserves position. Video handoff never uses `window.open`.
 
 On return, Sonexo cancels a pending automatic request or closes automatic PiP and restores the embedded viewer. Firefox also checks focus to detect a real return. Explicit Document PiP stays open until closed. The queue and Loop can switch tracks within the same Document PiP session.
 
 On iPhone and iPad, the system handles PiP. When the user requests full screen and iOS hides Sonexo between the new player's ready and playing events, Sonexo allows up to 850 ms for the browser to report the frame in PiP. An unconfirmed transfer pauses. No background play command is sent. While the page is hidden the stall timer ignores a frozen iOS player clock. On return Sonexo reads the player state and respects a pause, even if the SDK missed the event.
+
+On natural completion Sonexo can reuse the visible iOS full-screen player with [loadVideoById](https://developers.google.com/youtube/iframe_api_reference#loadVideoById). A hidden page needs confirmed PiP to start another video. WebKit may report PiP only inside the embed. The native app can relay entry and exit, and the page checks the event source against the active frame and its exact YouTube origin. Position changes, a paused clock and a late end event for a different video cannot select the next track.
+
+With confirmed iOS PiP, Sonexo can prepare the next video ID early using the existing metadata lookup. Only one video player runs. A playlist, album or Affinity Loop keeps its normal order and stopping rules. If both playback preferences are on, a standalone song can lead to an unplayed affinity match while PiP stays active. This leaves the Loop setting unchanged. Closing PiP, disabling continuous playback or running out of matches ends single-song suggestions.
 
 The iOS Home Screen menu puts **Continue on YouTube** first and keeps the full-screen option available. A zero clock after suspension can use the last saved position. YouTube controls seeking and subscription eligibility. For device checks, try switching apps immediately after opening PiP and again during playback. Check a manual pause and return, then repeat in Safari. Automated tests simulate the ordering of player and visibility events. They cannot establish [native PiP availability in installed web apps](https://bugs.webkit.org/show_bug.cgi?id=303885).
 

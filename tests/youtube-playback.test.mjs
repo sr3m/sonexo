@@ -46,7 +46,7 @@ function setup({fetch=async()=>response(null),store=new Map(),youtubeSearch=fals
   state(data){this.events.onStateChange({data,target:this})}
   ready(){this.events.onReady({target:this})}
  }
- const window={YT:{Player},innerHeight:844,addEventListener(type,fn){if(type==='focus')listeners.focus=fn},removeEventListener(){}};
+ const window={YT:{Player},innerHeight:844,addEventListener(type,fn){if(type==='focus'||type==='message')listeners[type]=fn},removeEventListener(){}};
  const overlay=Object.assign($('backdrop'),{addEventListener(){},querySelector:()=>null});
  if(mobile){
   window.innerWidth=390;
@@ -1758,6 +1758,87 @@ test('El rechazo de pantalla completa restaura la canción sin marcarla como fal
  assert.deepEqual(api.failedIds(track),[]);
  assert.equal(requests.length,0);
  assert(!events.some(([type])=>type==='error'));
+ api.stop();
+});
+
+test('iOS cambia de canción dos veces sin perder el iframe de PiP ni aceptar un final anterior',async()=>{
+ for(const bridge of [false,true]){
+  const {api,full,document,listeners,players,callbacks,$,timers,window}=await homeScreenViewer();
+  if(bridge)window.navigator={platform:'MacIntel',maxTouchPoints:5};
+  let actual=video;
+  full.getVideoUrl=()=>watch(actual);
+  full.loadVideoById=id=>full.calls.push(['load',id]);
+  full.state(1);
+  const source=full.frame.contentWindow={};
+  const message={data:'sonexo:pip:enter',origin:'https://www.youtube-nocookie.com',source,isTrusted:true};
+  if(bridge){
+   for(const invalid of [{source:{}},{origin:'https://www.youtube.com.example'},{isTrusted:false},{data:'play'}]){
+    listeners.message({...message,...invalid});
+    assert(!api.inIOSPiP);
+   }
+   listeners.message(message);
+  }else document.pictureInPictureElement=full.frame;
+  assert(api.inIOSPiP&&api.suggestInPiP);
+  api.setContinuous(false);
+  assert(api.inIOSPiP&&!api.suggestInPiP);
+  document.hidden=true;listeners.visibilitychange();
+  api.assign(other,watch(custom));
+  assert.equal(await api.prepare(other),true);
+  let ends=0;
+  callbacks.ended=()=>{
+   const next=++ends===1?other:track;
+   api.stop(next);api.play(next,callbacks);
+  };
+  full.state(0);
+  assert.deepEqual(full.calls,['play',['load',custom]]);
+  assert.equal(api.url,watch(custom));
+  full.state(0);full.state(1);full.state(0);
+  assert.equal(ends,1);
+  actual=custom;full.state(1);
+  actual=video;full.state(0);
+  assert.equal(ends,1);
+  actual=custom;full.state(0);
+  assert.equal(ends,2);
+  assert.deepEqual(full.calls,['play',['load',custom],['load',video]]);
+  assert.equal(players.length,2);
+  assert.equal($('youtubeFrame').children[0],full.frame);
+  actual=video;full.state(1);
+  if(bridge)listeners.message({...message,data:'sonexo:pip:leave'});
+  else document.pictureInPictureElement=null;
+  document.hidden=false;listeners.visibilitychange();
+  assert(!api.inIOSPiP);
+  $('youtubePip').onclick();
+  assert.match($('pipScreen').textContent,/integrado/);
+  api.stop();assert.equal(timers.size,0);
+ }
+});
+
+test('iOS en pantalla completa visible conserva el reproductor si WebKit no comunica PiP al marco superior',async()=>{
+ const {api,full,players,callbacks}=await homeScreenViewer();
+ assert(!api.inIOSPiP);
+ full.loadVideoById=id=>full.calls.push(['load',id]);
+ full.state(1);
+ api.assign(other,watch(custom));
+ callbacks.ended=()=>{api.stop(other);api.play(other,callbacks)};
+ full.state(0);
+ assert.equal(players.length,2);
+ assert.deepEqual(full.calls,['play',['load',custom]]);
+ api.stop();
+});
+
+test('Sin PiP confirmado una pantalla completa oculta no carga la siguiente hasta el regreso',async()=>{
+ const {api,full,document,listeners,players,callbacks}=await homeScreenViewer();
+ full.loadVideoById=()=>assert.fail('No iniciar video oculto');
+ full.state(1);
+ document.hidden=true;listeners.visibilitychange();
+ api.assign(other,watch(custom));
+ callbacks.ended=()=>{api.stop(other);api.play(other,callbacks)};
+ full.state(0);
+ assert.equal(full.calls.at(-1),'destroy');
+ assert.equal(players.length,2);
+ document.hidden=false;listeners.visibilitychange();
+ assert.equal(players.length,3);
+ assert.equal(new URL(players[2].frame.src).searchParams.get('playsinline'),'1');
  api.stop();
 });
 

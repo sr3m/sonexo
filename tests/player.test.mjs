@@ -292,6 +292,31 @@ test('El loop prepara una sola vez el video que corresponde y lo entrega al viso
  assert.equal(stopped.at(-1),three.id);assert.equal(videos[1].v,three);
 });
 
+test('PiP sugiere una afín solo para una canción suelta, con reproducción continua y sin cambiar Loop',async()=>{
+ for(const mode of ['single','queue','off','closed']){
+  const {graph,tracks,playSample,playQueue,prepared,videos,youtubePlayback,document,$,current}=setup({connected:false,auto:true});
+  const [one,two,three]=tracks;
+  graph.records=[{v:two,depth:0,parent:-1,score:6},{v:three,depth:0,parent:-1,score:9}];
+  if(mode==='queue')playQueue([one,two],'playlist');
+  else await playSample(one);
+  document.hidden=true;
+  youtubePlayback.inIOSPiP=true;
+  youtubePlayback.suggestInPiP=mode!=='off';
+  videos[0].cb.progress(.05,190);videos[0].cb.progress(.6,190);
+  assert.deepEqual(prepared,mode==='off'?[]:[mode==='queue'?two.id:three.id]);
+  if(mode==='closed')youtubePlayback.inIOSPiP=youtubePlayback.suggestInPiP=false;
+  videos[0].cb.ended();await flush();
+  if(mode==='closed'||mode==='off'){
+   assert.equal(current(),null);assert.equal(videos.length,1);
+  }else{
+   assert.equal(videos[1].v,mode==='queue'?two:three);
+   assert.equal($('playerLoop').getAttribute('aria-pressed'),'false');
+   videos[1].cb.ended();await flush();
+   assert.equal(current(),null);assert.equal(videos.length,2);
+  }
+ }
+});
+
 test('Desactivar el loop cancela la preparación sin detener el video',async()=>{
  const {tracks,graph,$,playSample,prepared,cancelled,videos,isRunning}=setup({connected:false,auto:true});
  graph.records=[{v:tracks[1],depth:0,parent:-1,score:6}];

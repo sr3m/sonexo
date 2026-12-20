@@ -28,8 +28,11 @@ const automaticVideo=(()=>{
   if(!eligible())return '';
   const continuous=typeof youtubePlayback!=='undefined'&&youtubePlayback.supportsContinuous?
    '<label class="videoPreference"><span><b>'+tr('Reproducción continua','Continuous playback')+
-   '</b><small>'+tr('Si el navegador lo permite, usa PiP al salir y vuelve al reproductor al regresar.',
-    'Use PiP when you leave and return to the player when you come back, if allowed by your browser.')+
+   '</b><small>'+(youtubePlayback.iosPiPControls?
+    tr('Con YouTube automático, sigue con una canción afín al terminar una pista suelta en imagen en imagen.',
+       'With YouTube autoplay, follow a single song with a similar one in Picture-in-Picture.'):
+    tr('Si el navegador lo permite, usa PiP al salir y vuelve al reproductor al regresar.',
+       'Use PiP when you leave and return to the player when you come back, if allowed by your browser.'))+
    '</small></span><input type="checkbox" role="switch" id="youtubeContinuous"'+(read('youtubeContinuous','on')!=='off'?' checked':'')+'></label>':'';
   return '<label class="videoPreference"><span><b>'+tr('YouTube automático','YouTube autoplay')+
    '</b><small>'+tr('Reproducir al abrir Sonexo y al cambiar de canción','Play when Sonexo opens and when you change songs')+

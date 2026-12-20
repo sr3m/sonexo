@@ -236,5 +236,7 @@ test('La reproducción automática y continua están activas de inicio y recuerd
  assert.doesNotMatch(init().markup(),/ checked/);
  toggle.checked=true;toggle.onchange();assert.deepEqual(calls,[false,true]);
  assert.match(init().markup(),/id="youtubeContinuous" checked/);
+ service.iosPiPControls=true;
+ assert.match(init().markup(),/canción afín/);
  service.supportsContinuous=false;assert.doesNotMatch(auto.markup(),/youtubeContinuous/);
 });
