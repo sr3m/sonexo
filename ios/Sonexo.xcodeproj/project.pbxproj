@@ -1,0 +1,224 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A42600100000000000000001 /* catalog.json in Resources */ = {isa = PBXBuildFile; fileRef = A42600100000000000000002 /* catalog.json */; };
+		A42600100000000000000021 /* flight-disk.webp in Resources */ = {isa = PBXBuildFile; fileRef = A42600100000000000000022 /* flight-disk.webp */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		A42600100000000000000002 /* catalog.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = catalog.json; path = ../src/data/catalog.json; sourceTree = "<group>"; };
+		A42600100000000000000022 /* flight-disk.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "flight-disk.webp"; path = "../src/assets/flight-disk.webp"; sourceTree = "<group>"; };
+		A42600100000000000000003 /* Sonexo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Sonexo.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A42600100000000000000004 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		A42600100000000000000005 /* Sonexo */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Sonexo;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A42600100000000000000006 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A42600100000000000000007 = {
+			isa = PBXGroup;
+			children = (
+				A42600100000000000000005 /* Sonexo */,
+				A42600100000000000000004 /* Info.plist */,
+				A42600100000000000000002 /* catalog.json */,
+				A42600100000000000000022 /* flight-disk.webp */,
+				A42600100000000000000008 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A42600100000000000000008 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A42600100000000000000003 /* Sonexo.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A42600100000000000000009 /* Sonexo */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A42600100000000000000010 /* Build configuration list for PBXNativeTarget "Sonexo" */;
+			buildPhases = (
+				A42600100000000000000011 /* Sources */,
+				A42600100000000000000006 /* Frameworks */,
+				A42600100000000000000012 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A42600100000000000000005 /* Sonexo */,
+			);
+			name = Sonexo;
+			productName = Sonexo;
+			productReference = A42600100000000000000003 /* Sonexo.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A42600100000000000000013 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				TargetAttributes = {
+					A42600100000000000000009 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+				};
+			};
+			buildConfigurationList = A42600100000000000000014 /* Build configuration list for PBXProject "Sonexo" */;
+			developmentRegion = es;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				es,
+				en,
+				Base,
+			);
+			mainGroup = A42600100000000000000007;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = A42600100000000000000008 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A42600100000000000000009 /* Sonexo */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A42600100000000000000012 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A42600100000000000000001 /* catalog.json in Resources */,
+				A42600100000000000000021 /* flight-disk.webp in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A42600100000000000000011 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		A42600100000000000000015 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		A42600100000000000000016 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		A42600100000000000000017 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 7;
+				INFOPLIST_FILE = Info.plist;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.sonexo.mobile;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A42600100000000000000018 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 7;
+				INFOPLIST_FILE = Info.plist;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.sonexo.mobile;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A42600100000000000000010 /* Build configuration list for PBXNativeTarget "Sonexo" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A42600100000000000000017 /* Debug */,
+				A42600100000000000000018 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A42600100000000000000014 /* Build configuration list for PBXProject "Sonexo" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A42600100000000000000015 /* Debug */,
+				A42600100000000000000016 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = A42600100000000000000013 /* Project object */;
+}

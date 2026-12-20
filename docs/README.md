@@ -12,6 +12,7 @@ Why can a 90% match miss the star? What survives a shared link? What happens whe
 | Investigate rendering | [Map and camera](#map-and-camera) · [Performance measurements](#performance-measurements) |
 | Debug track changes | [Shuffle and Loop](#shuffle-and-loop) · [Playback](#playback) · [Second screen](#second-screen) |
 | Understand persistence | [Library and profiles](#library-and-profiles) |
+| Build the iPhone and iPad app | [iOS and iPadOS](#ios-and-ipados) |
 | Test a release | [Server and tests](#server-and-tests) · [Versioning](#versioning) · [Live build](https://www.sonexo.app/version.json) |
 
 ## Walkthrough
@@ -21,6 +22,50 @@ Why can a 90% match miss the star? What survives a shared link? What happens whe
 3. Zoom out and follow a branch. Compare its immediate parent with the original center. Go back to check camera restoration.
 4. Shuffle around the same track, restore the original and enable Loop. Watch the indicator, queue and confirmed player separately while the next track loads.
 5. Save a galaxy and open its public link signed out. Compare the center and first layer. The recipient's camera and available catalog may differ.
+
+## iOS and iPadOS
+
+[Sonexo.xcodeproj](../ios/Sonexo.xcodeproj) has one Swift app target for both device families. Use Xcode 16 or newer with the iOS platform installed. Select the Sonexo scheme and an iPhone or iPad simulator, then press **⌘R**. To run on a device, sign in to Xcode, select your team in **Signing & Capabilities** and choose a unique bundle ID if `app.sonexo.mobile` is unavailable. [Apple's device setup guide](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices) describes pairing and Developer Mode. This repository contains no team ID or signing credentials.
+
+The [map controller](../ios/Sonexo/MapController.swift) opens the live HTTPS map at [www.sonexo.app](https://www.sonexo.app/). WebKit keeps its own persistent store for sessions and settings. A website deployment changes the map the app sees. Rebuild the app for changes to Swift, bundled scripts, the icon or the catalog. The [SwiftUI catalog](../ios/Sonexo/CatalogView.swift) reads [catalog.json](../src/data/catalog.json) directly from the app bundle. Launching its Home Screen shortcut defers network loading until the catalog closes.
+
+The map handles safe areas and playback. WebKit allows inline video, full screen, AirPlay and picture in picture where a provider supports them. [Navigation](../ios/Sonexo/Navigation.swift) keeps the map and short links in the app. User-selected external links open in the system browser. [Exports](../ios/Sonexo/Exports.swift) sends supported playlist and media files to the system share sheet and removes temporary copies after dismissal.
+
+Build 7 configures the [playback audio session and PiP background mode](https://developer.apple.com/documentation/avfoundation/configuring-your-app-for-media-playback). [PictureInPicture.js](../ios/Sonexo/PictureInPicture.js) listens for system presentation events in direct YouTube embeds. It reports only PiP entry and exit to the matching Sonexo origin. The [map player](../src/services/youtube-playback.js) validates the sender and reuses the visible player. Rebuild the native app for this signal on devices where the main page cannot see PiP.
+
+The native player’s **⋯ → Background play** action appears when the visible YouTube dock has an embedded video and a valid watch link. A user tap sends the current video ID to a native picker. Canceling leaves playback untouched. Choosing YouTube or YouTube Music rechecks the ID, runs the player’s existing watch-link handler to sample the current second and pause, and suppresses the anchor’s default navigation. Swift accepts only the selected video and an optional whole-second timestamp. It builds an HTTPS link for the chosen app and [tries the universal link](https://developer.apple.com/documentation/uikit/uiapplication/openexternalurloptionskey/universallinksonly) before offering to open the link normally. A track change cancels the handoff. The receiving app controls playback, seeking and [Premium eligibility](https://support.google.com/youtube/answer/6308116?co=GENIE.Platform%3DiOS&hl=en). Sonexo keeps its queue and follows [YouTube’s visible player requirements](https://developers.google.com/youtube/terms/developer-policies).
+
+[Menu.js](../ios/Sonexo/Menu.js) runs in an isolated content world. It can request the catalog, the public share sheet or account help from the main Sonexo frame. **Share Sonexo web** in More options and the Home Screen shortcut both share the fixed `Navigation.home` URL. The message carries only `open`, keeping session details, profile links and map selections private. The recipient can use Safari or add the website to the Home Screen. For native testing use Xcode with the tester’s signing team or [TestFlight](https://developer.apple.com/testflight/) with an eligible developer membership.
+
+[MapActions.js](../ios/Sonexo/MapActions.js) waits for the account and toolbar to initialize before invoking search or My Orbit. The app uses Sonexo credentials. Browser-based provider authorization does not transfer sessions to the app. Use [linked sign-in methods](#linked-sign-in-methods) for an existing account. The desktop import flow is independent.
+
+Run `node scripts/ios-icon.mjs` to regenerate the iOS icon and launch mark from the [brand SVG](../src/assets/sonexo-squircle.svg). The [script](../scripts/ios-icon.mjs) uses the same white wave for both. The opaque 1024 × 1024 app icon fills the square so iOS can apply its own mask. The 88-point launch mark keeps the SVG squircle and transparent corners at 2× and 3×. The script checks the 180 × 180 app icon rendering against the Apple touch icon.
+
+The static iOS launch screen uses the background color alone so the system transition never shows the logo twice. [StartupView](../ios/Sonexo/StartupView.swift) uses the [bundled spiral disk](../src/assets/flight-disk.webp) from the My Orbit flight and projects stars at different depths. The galaxy appears only on the initial map load. Opening the offline catalog hides it. A failure, a successful load or launching directly into the catalog or share sheet ends the opening phase. Retries and later navigations skip the galaxy. Reduce Motion and an inactive scene pause the animation.
+
+The map controller checks the current navigation and the JavaScript readiness result before fading out the cover. There is no minimum display time. A 30-second deadline covers navigation and map initialization. The offline catalog stays available during loading and after failure.
+
+### Mobile checks
+
+From the repository root, run the following commands on a Mac. The WebKit check needs the project's Node dependencies and Playwright WebKit. It intercepts requests locally and simulates native menu callbacks, YouTube and PiP state.
+
+~~~sh
+xcodebuild -project ios/Sonexo.xcodeproj -scheme Sonexo -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+xcodebuild -project ios/Sonexo.xcodeproj -scheme Sonexo -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+swiftc ios/Sonexo/Navigation.swift ios/Tests/main.swift -o "$TMPDIR/sonexo-navigation"
+"$TMPDIR/sonexo-navigation"
+node scripts/ios-icon.mjs --check
+node ios/Tests/picture-in-picture.mjs
+node ios/Tests/webkit.mjs
+~~~
+
+1. Check portrait and landscape on both devices. Resize the iPad window and verify keyboard search and the bottom player. The keyboard shortcuts are **⌘F** for search, **⌘O** for My Orbit and **⌘L** for the catalog.
+2. In a Debug scheme, add `-SonexoShortcut catalog` to the launch arguments to test a cold start without the network. Try `share` and check that the sheet opens with the public URL on both device families. Dismiss it to open the map. Try `orbit` and `search` with connectivity. Remove the argument for ordinary launches.
+3. Disable connectivity, try the catalog, reconnect and open a track. Confirm that search uses the selected song and artist. Verify **Retry** after a failed map load.
+4. On a signed device, check session persistence across launches, audio interruptions, supported playback providers, playlist export and sharing an image from My Orbit. Validate privacy disclosures and [App Review requirements](https://developer.apple.com/app-store/review/guidelines/#minimum-functionality) separately before distribution.
+5. Start a YouTube song, cancel **Background play** and check that the song keeps playing. Open it again, choose the installed app and check the position, lock-screen playback with an eligible account and return without duplicate audio. Test a missing destination and a track change while the picker is open. The WebKit test uses a simulated YouTube SDK.
+6. Check startup in portrait, landscape and a narrow iPad window. Test Reduce Motion and large text, open the catalog during loading, then force a network failure and check that **Retry** reveals the map after reconnecting.
+7. On an eligible device, start an album or Affinity Loop and enter system PiP. Switch apps and check two consecutive song changes. Record whether the next song plays and whether the floating window stays open separately. In the iPad simulator, YouTube advanced to the next song in the same iframe while WebKit returned the video to inline mode. Pause and resume, close PiP during lookup and try a single song with continuous playback on and off.
 
 ## Local name confirmation
 

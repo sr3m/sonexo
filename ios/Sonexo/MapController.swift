@@ -1,0 +1,336 @@
+import SwiftUI
+import WebKit
+
+// Keep the WebKit user content controller from retaining the entire scene.
+private final class MenuHandler: NSObject, WKScriptMessageHandler {
+    weak var owner: MapController?
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame, let url = message.frameInfo.request.url,
+              Navigation.isMap(url), let value = message.body as? String else { return }
+        if message.name == "youtube" {
+            if Navigation.YouTubeApp.validID(value) { owner?.chooseYouTubeApp(videoID: value) }
+            return
+        }
+        guard value == "open" else { return }
+        switch message.name {
+        case "catalog": owner?.perform(.catalog)
+        case "share": owner?.perform(.share)
+        case "accountHelp": owner?.showSignInHelp(spotify: false)
+        default: break
+        }
+    }
+}
+
+final class MapController: UIViewController, WKNavigationDelegate, WKUIDelegate {
+    private var web: WKWebView!
+    private var cover: UIHostingController<StartupView>?
+    private var pending: (Shortcut, String)?
+    private var loading: Task<Void, Never>?
+    private var deadline: Task<Void, Never>?
+    private var activeNavigation: WKNavigation?
+    private var opening = true
+    private var ready = false
+    private var failed = false
+    private var deferredMap = false
+    private let exports = Exports()
+
+    private static func script(_ name: String) -> String? {
+        guard let url = Bundle.main.url(forResource: name, withExtension: "js") else { return nil }
+        return try? String(contentsOf: url, encoding: .utf8)
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = UIColor(named: "Background") ?? .black
+        view.tintColor = UIColor(red: 1, green: 0.35, blue: 0.44, alpha: 1)
+        exports.owner = self
+
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .default()
+        configuration.allowsInlineMediaPlayback = true
+        configuration.allowsAirPlayForMediaPlayback = true
+        configuration.allowsPictureInPictureMediaPlayback = true
+        configuration.preferences.isElementFullscreenEnabled = true
+        configuration.mediaTypesRequiringUserActionForPlayback = []
+        if let source = Self.script("PictureInPicture") {
+            configuration.userContentController.addUserScript(WKUserScript(
+                source: source, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: .defaultClient))
+        }
+        if let source = Self.script("Menu") {
+            let handler = MenuHandler()
+            handler.owner = self
+            let content = configuration.userContentController
+            content.add(handler, contentWorld: .defaultClient, name: "catalog")
+            content.add(handler, contentWorld: .defaultClient, name: "share")
+            content.add(handler, contentWorld: .defaultClient, name: "accountHelp")
+            content.add(handler, contentWorld: .defaultClient, name: "youtube")
+            content.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentEnd,
+                                              forMainFrameOnly: true, in: .defaultClient))
+        }
+        web = WKWebView(frame: view.bounds, configuration: configuration)
+        web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        web.navigationDelegate = self
+        web.uiDelegate = self
+        web.isOpaque = false
+        // Sonexo uses viewport-fit=cover and CSS safe-area-inset-* on all four sides.
+        web.scrollView.contentInsetAdjustmentBehavior = .never
+        web.scrollView.bounces = false
+        web.allowsBackForwardNavigationGestures = false
+        view.addSubview(web)
+        // Keep the player idle when opening a native shortcut directly.
+        deferredMap = pending?.0 == .catalog || pending?.0 == .share
+        opening = !deferredMap
+        if !deferredMap { loadMap() }
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        runPending()
+    }
+
+    override var keyCommands: [UIKeyCommand]? {
+        [
+            UIKeyCommand(title: Shortcut.search.item.localizedTitle, action: #selector(search),
+                         input: "f", modifierFlags: .command),
+            UIKeyCommand(title: Shortcut.orbit.item.localizedTitle, action: #selector(orbit),
+                         input: "o", modifierFlags: .command),
+            UIKeyCommand(title: Shortcut.catalog.item.localizedTitle, action: #selector(catalog),
+                         input: "l", modifierFlags: .command)
+        ]
+    }
+
+    @objc private func search() { perform(.search) }
+    @objc private func orbit() { perform(.orbit) }
+    @objc private func catalog() { perform(.catalog) }
+
+    func perform(_ action: Shortcut, term: String = "") {
+        pending = (action, term)
+        if failed && (action == .search || action == .orbit) { loadMap() }
+        runPending()
+    }
+
+    private func runPending() {
+        guard let (action, term) = pending, viewIfLoaded?.window != nil,
+              presentedViewController == nil else { return }
+        if action == .catalog {
+            pending = nil
+            cover?.rootView.behindSheet = true
+            let catalog = CatalogView { [weak self] query in
+                self?.dismiss(animated: true) { self?.perform(.search, term: query) }
+            }
+            let modal = UIHostingController(rootView: catalog.onDisappear { [weak self] in
+                self?.cover?.rootView.behindSheet = false
+                self?.resumeMap()
+            })
+            present(modal, animated: !deferredMap)
+        } else if action == .share {
+            pending = nil
+            // Share only the public homepage, even when a private map is open.
+            shareURL(Navigation.home) { [weak self] in self?.resumeMap() }
+        } else if ready {
+            pending = nil
+            runAction(action.rawValue, term: term)
+        }
+    }
+
+    private func resumeMap() {
+        guard deferredMap else { return }
+        deferredMap = false
+        loadMap()
+    }
+
+    private func loadMap() {
+        showCover(failure: false)
+        activeNavigation = web.load(URLRequest(url: Navigation.home, timeoutInterval: 20))
+        if activeNavigation == nil { showCover(failure: true) }
+    }
+
+    private func showCover(failure: Bool) {
+        loading?.cancel()
+        deadline?.cancel()
+        failed = failure
+        if failure { opening = false }
+        ready = false
+        if cover?.rootView.failed == failure { return }
+        let state = StartupView(failed: failure, retry: { [weak self] in self?.loadMap() },
+                                catalog: { [weak self] in self?.catalog() },
+                                behindSheet: presentedViewController != nil, opening: opening)
+        if let cover {
+            cover.rootView = state
+        } else {
+            let controller = UIHostingController(rootView: state)
+            addChild(controller)
+            controller.view.frame = view.bounds
+            controller.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            view.addSubview(controller.view)
+            controller.didMove(toParent: self)
+            cover = controller
+        }
+        web.accessibilityElementsHidden = true
+    }
+
+    private func revealMap() {
+        deadline?.cancel()
+        opening = false
+        ready = true
+        web.accessibilityElementsHidden = false
+        if let outgoing = cover {
+            // Detach this particular cover even if another navigation begins during the fade.
+            cover = nil
+            outgoing.view.isUserInteractionEnabled = false
+            outgoing.view.accessibilityElementsHidden = true
+            outgoing.willMove(toParent: nil)
+            UIView.animate(withDuration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.26,
+                           delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
+                outgoing.view.alpha = 0
+            } completion: { _ in
+                outgoing.view.removeFromSuperview()
+                outgoing.removeFromParent()
+            }
+        }
+        runPending()
+    }
+
+    private func runAction(_ action: String, term: String = "") {
+        guard let url = web.url, Navigation.isMap(url), let code = Self.script("MapActions") else {
+            showCover(failure: true)
+            return
+        }
+        loading?.cancel()
+        loading = Task { [weak self] in
+            let result = try? await self?.web.callAsyncJavaScript(code,
+                arguments: ["action": action, "term": term], in: nil, contentWorld: .page)
+            guard let self, !Task.isCancelled else { return }
+            guard result as? Bool == true else { showCover(failure: true); return }
+            revealMap()
+        }
+    }
+
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        activeNavigation = navigation
+        showCover(failure: false)
+        // Bound the entire startup, including the map's JavaScript readiness check.
+        deadline = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(30)) } catch { return }
+            self?.showCover(failure: true)
+        }
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        if navigation === activeNavigation && !failed { runAction("ready") }
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        if navigation === activeNavigation, (error as? URLError)?.code != .cancelled { showCover(failure: true) }
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        if navigation === activeNavigation, (error as? URLError)?.code != .cancelled { showCover(failure: true) }
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        showCover(failure: true)
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        guard let url = action.request.url else { decisionHandler(.cancel); return }
+        if action.targetFrame?.isMainFrame == false {
+            decisionHandler(action.shouldPerformDownload ? .cancel : .allow)
+            return
+        }
+        let fromMap = action.sourceFrame.isMainFrame &&
+            action.sourceFrame.request.url.map(Navigation.isMap) == true
+        switch Navigation.route(url, newWindow: action.targetFrame == nil,
+                                link: action.navigationType == .linkActivated,
+                                download: action.shouldPerformDownload, fromMap: fromMap) {
+        case .map: decisionHandler(.allow)
+        case .download: decisionHandler(.download)
+        case .cancel: decisionHandler(.cancel)
+        case .browser:
+            decisionHandler(.cancel)
+            UIApplication.shared.open(url)
+        case .signInHelp:
+            decisionHandler(.cancel)
+            if fromMap { showSignInHelp(spotify: url.host == "accounts.spotify.com") }
+        }
+    }
+
+    fileprivate func chooseYouTubeApp(videoID: String) {
+        guard presentedViewController == nil, web.url.map(Navigation.isMap) == true else { return }
+        let sheet = UIAlertController(
+            title: localized("Seguir en segundo plano", "Continue in the background"),
+            message: localized("Elige dónde seguir escuchando esta canción. Para escuchar música con la pantalla bloqueada necesitas Premium en la app que elijas.",
+                               "Choose where to continue this song. Listening to music with the screen locked requires Premium in the app you choose."),
+            preferredStyle: .actionSheet)
+        for app in Navigation.YouTubeApp.allCases {
+            sheet.addAction(UIAlertAction(title: app.rawValue, style: .default) { [weak self] _ in
+                Task { await self?.continueVideo(videoID, in: app) }
+            })
+        }
+        sheet.addAction(UIAlertAction(title: localized("Cancelar", "Cancel"), style: .cancel))
+        if let popover = sheet.popoverPresentationController {
+            popover.sourceView = view
+            popover.sourceRect = CGRect(x: view.bounds.midX, y: view.safeAreaLayoutGuide.layoutFrame.maxY,
+                                        width: 1, height: 1)
+            popover.permittedArrowDirections = .down
+        }
+        present(sheet, animated: true)
+    }
+
+    private func continueVideo(_ id: String, in app: Navigation.YouTubeApp) async {
+        guard web.url.map(Navigation.isMap) == true else { return }
+        let result = try? await web.callAsyncJavaScript("return globalThis.sonexoHandoff?.(videoID) ?? null",
+            arguments: ["videoID": id], in: nil, contentWorld: .defaultClient)
+        guard let link = result as? String, let url = app.destination(for: link, videoID: id) else {
+            let alert = UIAlertController(title: localized("El video ya no está disponible", "Video no longer available"),
+                message: localized("Vuelve a elegir la canción en el reproductor.", "Choose the song again in the player."),
+                preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "OK", style: .default))
+            present(alert, animated: true)
+            return
+        }
+        // A web browser cannot promise lock-screen playback. Ask before using it.
+        if await UIApplication.shared.open(url, options: [.universalLinksOnly: true]) { return }
+        let alert = UIAlertController(
+            title: localized("No se pudo abrir \(app.rawValue)", "Couldn’t open \(app.rawValue)"),
+            message: localized("Comprueba que tienes la app instalada y que abre enlaces. La canción quedó en pausa en Sonexo.",
+                               "Check that the app is installed and opens links. The song is paused in Sonexo."),
+            preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: localized("Abrir enlace", "Open link"), style: .default) { _ in
+            UIApplication.shared.open(url)
+        })
+        alert.addAction(UIAlertAction(title: localized("Volver a Sonexo", "Back to Sonexo"), style: .cancel))
+        present(alert, animated: true)
+    }
+
+    fileprivate func showSignInHelp(spotify: Bool) {
+        guard presentedViewController == nil else { return }
+        let message = spotify
+            ? localized("Para vincular Spotify, abre Sonexo en el navegador e inicia sesión con tu mismo perfil.",
+                        "To link Spotify, open Sonexo in your browser and sign in to the same profile.")
+            : localized("En el navegador, entra con tu proveedor y añade un usuario y una contraseña en Mi biblioteca → Métodos de acceso. Úsalos aquí para entrar en esa misma cuenta.",
+                        "Sign in with your provider in the browser and add a username and password under My library → Sign-in methods. Use them here to sign in to the same account.")
+        let alert = UIAlertController(title: "Sonexo", message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: localized("Cancelar", "Cancel"), style: .cancel))
+        alert.addAction(UIAlertAction(title: localized("Abrir en el navegador", "Open in browser"), style: .default) { _ in
+            UIApplication.shared.open(Navigation.profile)
+        })
+        present(alert, animated: true)
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+        guard frame.isMainFrame, frame.request.url.map(Navigation.isMap) == true,
+              presentedViewController == nil else { completionHandler(false); return }
+        let alert = UIAlertController(title: "Sonexo", message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: localized("Cancelar", "Cancel"), style: .cancel) { _ in completionHandler(false) })
+        alert.addAction(UIAlertAction(title: localized("Confirmar", "Confirm"), style: .destructive) { _ in completionHandler(true) })
+        present(alert, animated: true)
+    }
+
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+        download.delegate = exports
+    }
+}

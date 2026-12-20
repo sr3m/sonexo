@@ -1,0 +1,243 @@
+// Exercise the two bundled scripts against the current web build, without a server.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {webkit} from 'playwright';
+import {compile} from '../../build.mjs';
+
+const files = compile({minify:true});
+files['index.html'] = files['index.html'].replace(/<link rel="preconnect"[^>]*>/g, '');
+const types = {html:'text/html', js:'text/javascript', css:'text/css', svg:'image/svg+xml',
+  png:'image/png', webp:'image/webp', json:'application/json'};
+const origin = 'https://sonexo.test';
+const source = name => readFileSync(new URL(`../Sonexo/${name}.js`, import.meta.url), 'utf8');
+const menu = source('Menu'), actions = source('MapActions');
+const browser = await webkit.launch();
+
+async function checkYouTube(page, locale) {
+  const more = page.locator('#playerMore');
+  const background = page.locator('#playerOptions > div #iosBackground');
+  const link = page.locator('#youtubeOpen');
+  const watch = 'https://www.youtube.com/watch?v=4NRXx6U8ABQ';
+  await more.click();
+  assert.equal(await background.isVisible(), false);
+  await more.click();
+
+  // Only the provider SDK is simulated. Sonexo mounts the iframe, updates the
+  // watch link, reads the live clock on confirmation and pauses the player.
+  await page.evaluate(() => {
+    window.video = {time:17, pauses:0, requests:[]};
+    window.YT = {Player:class {
+      constructor(frame, {events}) {
+        this.events = events;
+        queueMicrotask(() => events.onReady({target:this}));
+      }
+      getDuration() { return 240 }
+      getCurrentTime() { return window.video.time }
+      playVideo() { this.events.onStateChange({target:this, data:1}) }
+      pauseVideo() {
+        window.video.pauses++;
+        this.events.onStateChange({target:this, data:2});
+      }
+    }};
+    document.getElementById('playYouTube').click();
+  });
+  await page.locator('#youtubeDock:not([hidden]) #youtubeFrame iframe').waitFor();
+  await page.locator('#playYouTube[aria-pressed="true"]').waitFor({state:'attached'});
+  assert.equal(await link.getAttribute('href'), watch + '&t=17s');
+  await link.evaluate(el => { el.href = 'https://www.youtube.com/results?search_query=test' });
+  await more.click();
+  assert.equal(await background.isVisible(), false);
+  await more.click();
+  await link.evaluate((el, url) => { el.href = url }, watch + '&t=17s');
+  await more.click();
+  await background.waitFor();
+  assert.equal(await background.locator('span').textContent(),
+    locale === 'es-DO' ? 'Segundo plano' : 'Background play');
+  await background.evaluate(el => el.click());
+  assert.deepEqual(await page.evaluate(() => window.video.requests), []);
+  if (await page.locator('#playerOptions').isHidden()) await more.click();
+  await background.click();
+  assert.deepEqual(await page.evaluate(() => window.video.requests), ['4NRXx6U8ABQ']);
+  assert.equal(await page.evaluate(() => window.video.pauses), 0);
+
+  // A stale prompt cannot stop a different video. A current prompt must use
+  // the position at confirmation, even before the next progress tick.
+  const stale = await link.evaluate(el => {
+    const original = el.href;
+    el.href = 'https://www.youtube.com/watch?v=AbCdEF123_-';
+    const result = window.sonexoHandoff(window.video.requests[0]);
+    el.href = original;
+    return result;
+  });
+  assert.equal(stale, null);
+  assert.equal(await page.evaluate(() => window.video.pauses), 0);
+  const result = await page.evaluate(() => {
+    window.video.time = 83.75;
+    return window.sonexoHandoff(window.video.requests[0]);
+  });
+  assert.equal(result, watch + '&t=83s');
+  assert.equal(await page.evaluate(() => window.video.pauses), 1);
+  assert.equal(page.context().pages().length, 1);
+  await page.evaluate(() => document.getElementById('youtubeClose').click());
+  await more.click();
+  assert.equal(await background.isVisible(), false);
+  await more.click();
+}
+
+// Real minified map and queue. WebKit headless has no system PiP window, so
+// simulate only its document state, the provider SDK and video ID lookup.
+async function checkNativePiP(page) {
+  const lookup = origin + '/api/youtube?*';
+  const ids = new Map([['Blinding Lights', '4NRXx6U8ABQ']]);
+  await page.route(lookup, route => {
+    const params = new URL(route.request().url()).searchParams;
+    const title = params.get('title'), channel = params.get('artist');
+    if (!ids.has(title)) ids.set(title, 'PiP' + String(ids.size).padStart(8, '0'));
+    const id = ids.get(title);
+    return route.fulfill({json:{id, candidates:[{id, title, channel}]}});
+  });
+  await page.evaluate(() => {
+    window.pipTest = {players:[], loads:[]};
+    window.YT = {Player:class {
+      constructor(frame, {events}) {
+        this.frame = frame;
+        this.events = events;
+        this.id = new URL(frame.src).pathname.split('/').pop();
+        window.pipTest.players.push(this);
+        queueMicrotask(() => events.onReady({target:this}));
+      }
+      getDuration() { return 240 }
+      getCurrentTime() { return 17 }
+      getVideoUrl() { return 'https://www.youtube.com/watch?v=' + this.id }
+      state(data) { this.events.onStateChange({target:this, data}) }
+      playVideo() { this.state(1) }
+      pauseVideo() { this.state(2) }
+      destroy() { this.destroyed = true }
+      loadVideoById(selection) {
+        this.id = selection.videoId ?? selection;
+        window.pipTest.loads.push(this.id);
+        queueMicrotask(() => this.playVideo());
+      }
+    }};
+    document.getElementById('playYouTube').click();
+  });
+  await page.locator('#youtubePip:not([hidden])').waitFor({state:'attached'});
+  const next = await page.evaluate(() => {
+    const get = id => document.getElementById(id);
+    get('playerLoop').click();
+    get('peekNext').click();
+    const title = get('nextSongTitle').textContent;
+    get('youtubePip').click();
+    return title;
+  });
+  assert.ok(next && next !== 'Blinding Lights');
+  await page.locator('#pipScreen').click();
+  await page.waitForFunction(() => window.pipTest.players.length === 2 && !document.getElementById('youtubePip').hidden);
+  await page.evaluate(() => {
+    const full = window.pipTest.players[1];
+    Object.defineProperties(document, {
+      pictureInPictureElement:{value:full.frame, configurable:true},
+      hidden:{value:true, configurable:true}
+    });
+    document.dispatchEvent(new Event('visibilitychange'));
+    full.state(0);
+    full.state(0); // A duplicate ENDED must not consume another track.
+  });
+  await page.waitForFunction(() => window.pipTest.loads.length || !window.pipTest.players[1].frame.isConnected);
+  const result = await page.evaluate(() => {
+    const {players, loads} = window.pipTest;
+    const full = players[1];
+    return {players:players.length, loads,
+      reused:!full.destroyed && full.frame === document.querySelector('#youtubeFrame iframe'),
+      title:document.getElementById('now').textContent, link:document.getElementById('youtubeOpen').href};
+  });
+  assert.ok(ids.has(next), 'The next song should be resolved by the YouTube lookup');
+  assert.deepEqual(result, {players:2, loads:[ids.get(next)], reused:true, title:next,
+    link:'https://www.youtube.com/watch?v=' + ids.get(next) + '&t=17s'});
+  await page.evaluate(() => {
+    delete document.hidden;
+    delete document.pictureInPictureElement;
+    document.dispatchEvent(new Event('visibilitychange'));
+    document.getElementById('youtubeClose').click();
+  });
+  await page.unroute(lookup);
+}
+
+async function check(device, width, height, locale) {
+  const platform = device === 'iPhone' ? 'iPhone; CPU iPhone OS' : 'iPad; CPU OS';
+  const page = await browser.newPage({viewport:{width,height}, isMobile:true, hasTouch:true,
+    userAgent:`Mozilla/5.0 (${platform} 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148`,
+    deviceScaleFactor:2, reducedMotion:'reduce', locale, serviceWorkers:'block'});
+  page.setDefaultTimeout(6000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('popup', () => errors.push('Unexpected popup'));
+  await page.context().route('**/*', route => {
+    const url = new URL(route.request().url());
+    const key = url.pathname.slice(1) || 'index.html';
+    if (url.origin !== origin || !Object.hasOwn(files, key)) return route.abort();
+    return route.fulfill({body:files[key], contentType:types[key.split('.').pop()] || 'application/octet-stream'});
+  });
+  await page.goto(origin + '/#ejemplo=blinding-lights', {waitUntil:'domcontentloaded'});
+  // Playwright has no WKContentWorld. Scope the menu separately and mock only its receiver.
+  await page.addScriptTag({content:`
+    window.messages = [];
+    window.webkit = {messageHandlers:{
+      catalog:{postMessage: value => window.messages.push(value)},
+      youtube:{postMessage: value => window.video.requests.push(value)},
+      share:{postMessage: value => window.messages.push('share-' + value)},
+      accountHelp:{postMessage: value => window.messages.push('help-' + value)}
+    }};
+    (() => { ${menu} })();
+    window.mapAction = async (action, term) => { ${actions} };
+  `});
+  async function run(action, term = '') {
+    assert.equal(await page.evaluate(args => window.mapAction(...args), [action, term]), true, action);
+  }
+
+  await run('ready');
+  await checkYouTube(page, locale);
+  await checkNativePiP(page);
+  const term = 'Blinding Lights The Weeknd';
+  await run('search', term);
+  assert.equal(await page.locator('#query').inputValue(), term);
+  await page.locator('#matches .result').filter({hasText:/Blinding Lights.*The Weeknd/}).first().waitFor();
+  await page.setViewportSize({width:height, height:width});
+  await page.evaluate(() => document.getElementById('mobileMore').click());
+  const catalog = page.locator('#panel [data-action="iosCatalog"]');
+  assert.equal(await catalog.locator('span').textContent(), locale === 'es-DO' ? 'Catálogo sin conexión' : 'Offline catalog');
+  await catalog.click();
+  assert.deepEqual(await page.evaluate(() => window.messages), ['open']);
+  assert.equal(await page.locator('#backdrop').isHidden(), true);
+
+  await page.evaluate(() => document.getElementById('mobileMore').click());
+  const share = page.locator('#panel [data-action="iosShare"]');
+  assert.equal(await share.locator('span').textContent(), locale === 'es-DO' ? 'Compartir Sonexo web' : 'Share Sonexo web');
+  await share.click();
+  assert.deepEqual(await page.evaluate(() => window.messages), ['open', 'share-open']);
+  assert.equal(await page.locator('#backdrop').isHidden(), true);
+
+  await page.evaluate(() => document.getElementById('mobileMore').click());
+  await page.locator('#openProfile').click();
+  await page.locator('#iosAccountHelp').click();
+  assert.deepEqual(await page.evaluate(() => window.messages), ['open', 'share-open', 'help-open']);
+  assert.equal(await page.locator('#authForm [name="username"]').isVisible(), true);
+  assert.equal(await page.locator('#signInOptions').isHidden(), true);
+
+  await run('orbit');
+  await page.locator('#orbit').waitFor();
+  await page.setViewportSize({width, height});
+  await run('orbit');
+  assert.equal(await page.locator('#saved').getAttribute('aria-expanded'), 'true');
+  assert.equal(await page.locator('#orbit').isVisible(), true);
+  assert.deepEqual(errors, []);
+  await page.close();
+  console.log(`${device} WebKit (${locale}): YouTube handoff, simulated PiP queue, search, catalog, sharing, rotation and My Orbit passed`);
+}
+
+try {
+  await check('iPhone', 390, 844, 'es-DO');
+  await check('iPad', 820, 1180, 'en-US');
+} finally {
+  await browser.close();
+}

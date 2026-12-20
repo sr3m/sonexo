@@ -28,6 +28,7 @@ Built by [sr3m](https://github.com/sr3m) with assistance from **Codex GPT 6.3-As
 |---|---|
 | Turn a YouTube playlist into a galaxy | [Import a playlist](#import-a-youtube-playlist) · [How it works](docs/README.md#from-playlist-to-galaxy) |
 | Use another screen | [Sonexo on TV](#sonexo-on-tv) |
+| Run the iPhone and iPad app | [Open the Xcode project](#iphone-and-ipad-app) · [Build and test](docs/README.md#ios-and-ipados) |
 | Explore or change the language | [Navigation](#language-and-navigation) · [First steps](#explore-the-map) |
 | Understand my personal map | [My Orbit](#my-orbit) · [Storage and privacy](#storage-and-privacy) |
 | Understand an 86% match | [Formula and weights](#how-affinity-works) · [Worked example](#a-reproducible-example) |
@@ -103,11 +104,25 @@ Open [127.0.0.1:3000](http://127.0.0.1:3000/). The bundled map, comparisons and 
 
 Use Node or Vercel for live chart updates. Static output includes fallback snapshots.
 
+## iPhone and iPad app
+
+Open [ios/Sonexo.xcodeproj](ios/Sonexo.xcodeproj) in Xcode, select **Sonexo**, choose an iPhone or iPad running iOS or iPadOS 17 or later and press **Run**. The project includes the app icon and catalog. It needs no local web server. For a physical device select your team under **Signing & Capabilities**. [Setup and testing](docs/README.md#ios-and-ipados)
+
+When the app opens, a spiral galaxy turns around the Sonexo squircle above **Loading your music map**. The galaxy disappears when you open **Offline catalog** and does not replay on retries or subsequent map loads. The map fades in as soon as it is ready. Turn on **Reduce Motion** for a still image and an immediate transition.
+
+Touch and hold the app icon to search, open **My Orbit** or browse the **Offline catalog**. You can also open the catalog from **More options**. Search by song, artist or album and expand a record to see its tracks. Tap a track to search the online map. The catalog contains metadata. The map, account sync and streaming require internet access.
+
+While a YouTube video is loaded, tap **⋯ → Background play** in the player and select **YouTube** or **YouTube Music** before switching apps or locking the screen. Sonexo pauses the embedded video and passes the current track and second to the selected app. The queue stays in Sonexo. Background music requires [Premium and background playback enabled](https://support.google.com/youtube/answer/6308116?co=GENIE.Platform%3DiOS&hl=en) in the destination app.
+
+To invite someone to try the web version, choose **Share Sonexo web** under **More options** or touch and hold the app icon after the first launch. The system share sheet includes only [Sonexo’s public homepage](https://www.sonexo.app/). The recipient can [add it to the Home Screen](#add-sonexo-to-the-home-screen). Testing the native offline catalog requires the iOS app.
+
+Sign in with a Sonexo username and password. If you usually use Google, GitHub or Apple, open your existing account in the browser and add a username and password under **My library → Sign-in methods**. Use those credentials in the app to keep your library and My Orbit.
+
 ## Add Sonexo to the home screen
 
 In Safari on iPhone or iPad, open [Sonexo](https://www.sonexo.app/), choose **Share → Add to Home Screen** and leave web app mode enabled if offered. On Android use **Add to Home screen** or **Install app** in Chrome. Shortcuts can cache old icons. Check the new one before removing the old one. Sonexo needs connectivity.
 
-The header and browser tab use the same orbital wave. Neon shifts the background from cyan to violet. Classic uses Sonexo red or Spotify green. The ICO fallback contains 16, 32, 48 and 64 px icons. Home icons keep the white wave on red with padding for Android masks. The lowercase wordmark uses six vector letters and a text fallback. When updating the artwork, refresh the PNGs, ICO and both GitHub logo variants.
+The header and browser tab use the same orbital wave. Neon shifts the background from cyan to violet. Classic uses Sonexo red or Spotify green. The ICO fallback contains 16, 32, 48 and 64 px icons. On iPhone and iPad, the app and the web shortcut share the same large white wave on a coral gradient. The launch screen uses the [Sonexo squircle](src/assets/sonexo-squircle.svg) with transparent corners. The Android maskable icon keeps extra padding. The lowercase wordmark uses six vector letters and a text fallback. When updating the artwork, refresh the PNGs, ICO and both GitHub logo variants.
 
 ## Explore the map
 
@@ -552,7 +567,7 @@ If the browser blocks autoplay in an open PiP window, press **▶** inside the Y
 - **Chrome and Edge.** [Automatic PiP](https://developer.chrome.com/blog/automatic-picture-in-picture-media-playback) may require permission or a user gesture. Choose PiP before leaving if needed.
 - **Firefox.** Check [native PiP](https://support.mozilla.org/kb/about-picture-picture-firefox) and [autoplay settings](https://support.mozilla.org/kb/block-autoplay). A hidden viewer can pause. Returning restores playback only when it was previously playing.
 - **iPhone and iPad.** Choose **Picture-in-Picture → Open in full screen**. Tap Play if needed, then use the [system PiP button](https://support.apple.com/guide/iphone/iphcc3587b5d/ios) before switching apps. The [YouTube player](https://developers.google.com/youtube/player_parameters#playsinline) may reload at the current position.
-- **Next song in iOS PiP.** Sonexo keeps the visible player for the next track in a queue or Affinity Loop. For a single song, enable **YouTube autoplay** and **Continuous playback** under **More → Playback** to follow it with a related song when Sonexo can confirm PiP. Closing PiP stops these suggestions. Lists end at their last track.
+- **Next song in iOS PiP.** Sonexo keeps the visible player for the next track in a queue or Affinity Loop. The system may close the floating window when YouTube switches videos, even if the next song starts. For a single song, enable **YouTube autoplay** and **Continuous playback** under **More → Playback** to follow it with a related song when Sonexo can confirm PiP. Closing PiP stops these suggestions. Lists end at their last track.
 - **From the iOS Home Screen.** [WebKit can limit PiP in installed web apps](https://bugs.webkit.org/show_bug.cgi?id=303885). If the window closes or pauses, try the same video in Safari. **Continue on YouTube** sends the video and its current position to YouTube. Music in PiP in the YouTube app requires [YouTube Premium](https://support.google.com/youtube/answer/7552722?co=GENIE.Platform%3DiOS&hl=en).
 
 Signing in with Google does not grant YouTube playback privileges. YouTube manages the viewer, subscription and [background playback](https://support.google.com/youtube/answer/6308116?hl=en). See [YouTube policies](https://developers.google.com/youtube/terms/developer-policies), [iOS support](https://support.google.com/youtube/answer/7552722?co=GENIE.Platform%3DiOS&hl=en) and [handoff details](docs/README.md#youtube-and-tab-changes).
