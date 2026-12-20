@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
-import {privateStore,readSession,validSession,throttle} from '../../server/profiles.js';
-import {desktopHandler} from '../../server/desktop.js';
+import {privateStore,readSession,validSession,throttle} from './profiles.js';
+import {desktopHandler} from './desktop.js';
 
 export default desktopHandler({
   readSession,validSession,throttle,load:id=>privateStore.load(id),

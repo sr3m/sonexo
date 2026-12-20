@@ -62,7 +62,7 @@ export function desktopHandler(db){
       const route=url.pathname.match(/^\/api\/desktop\/(config|authorize|token|orbit|revoke)$/)?.[1];
       requireThat(route&&(!url.search||route==='authorize'&&!post),404);
       requireThat(req.method==='GET'||post,405);
-      requireThat(!db.throttle('desktop:'+(h['x-vercel-forwarded-for']||req.socket?.remoteAddress),90),429);
+      requireThat(!db.throttle('desktop:'+(h['x-vercel-forwarded-for']||req.socket?.remoteAddress),60),429);
       if(route==='config'&&!post)return send(200,{version:1,client_id:client,scope,pkce:'S256'});
       let value,form,auth,owner;
       if(route==='authorize'){

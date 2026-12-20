@@ -35,6 +35,10 @@
   },
   "rewrites": [
     {
+      "source": "/api/desktop/:operation(config|authorize|token|orbit|revoke)",
+      "destination": "/api/profile?desktopOperation=:operation"
+    },
+    {
       "source": "/:galaxy(g[A-Za-z0-9_-]{12})/preview.jpg",
       "destination": "/api/galaxy?image=:galaxy"
     },
