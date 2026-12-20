@@ -635,7 +635,9 @@ Node listens on `127.0.0.1` and serves compiled resources and the same handlers 
 
 ### Deploy on Vercel
 
-Import the repository at its root. [vercel.json](vercel.json) runs `npm run build` and serves `dist/`. Configure each environment before building. Verify allowed origins and Spotify callbacks for custom domains. Check map, API and language switching in preview, then verify the production domain serves the expected commit.
+Import the repository at its root. [vercel.json](vercel.json) runs `npm ci` followed by `npm run build` and serves `dist/`. The install script approval in [package.json](package.json) covers only the pinned version of esbuild. Review the script again when upgrading esbuild.
+
+Configure each environment before building. Verify allowed origins and Spotify callbacks for custom domains. Check map, API and language switching in preview, then verify the production domain serves the expected commit.
 
 ## Versions and builds
 

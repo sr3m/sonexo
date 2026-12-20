@@ -8,6 +8,7 @@
 - **Important** Share My Orbit by link with a skippable rocket flight and let visitors save individual songs and albums.
 - **Important** Add GitHub sign-in with PKCE and separate Sonexo profiles.
 - **Important** Link GitHub, Google and a local username to the same library and My Orbit.
+- **Minor** Use the lockfile on Vercel, remove the unsupported npm cache option and approve the pinned esbuild installer.
 - **Minor** Animate the Sun’s rays on entering My Orbit and keep them moving when playback pauses.
 - **Minor** Add npm run dev:production with one-time profile name confirmation and a tab-only local library.
 

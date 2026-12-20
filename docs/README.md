@@ -554,6 +554,10 @@ The server checks the revision and storage conflicts. The client compares pendin
 
 ## Server and tests
 
+On Vercel, [the install and build commands](../vercel.json) remove `npm_config_cache_dir` and `NPM_CONFIG_CACHE_DIR` from the environment passed to npm. This leaves the supported `npm_config_cache` setting intact. Installation uses `npm ci` with the committed lockfile.
+
+When updating esbuild, inspect its new `install.js` and run `npm install-scripts ls`. After review, run `npm install-scripts approve esbuild` and check that [allowScripts](../package.json) names the exact version in the lockfile. Verify with a clean install and build.
+
 Use Node.js 26. Run `npm ci` once, then `npm run dev` at the repository root. The development server tries ports 3000 through 3010 in order unless you set `PORT`. In another terminal try the read-only requests below, replacing 3000 with the port shown at startup.
 
 ~~~sh
