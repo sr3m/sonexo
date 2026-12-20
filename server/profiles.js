@@ -48,7 +48,7 @@ async function parse(req){
 }
 
 const attempts=new Map();
-function throttle(key,limit){
+export function throttle(key,limit){
   const now=Date.now();
   if(attempts.size>3000)for(const [k,v] of attempts)if(v.until<=now)attempts.delete(k);
   const row=attempts.get(key);
@@ -70,14 +70,14 @@ function view(row){
 const cookieName=local=>local?'sonexo-dev':'__Host-sonexo';
 const sessionCookie=(local,value)=>cookieName(local)+'='+value+'; Path=/; HttpOnly; SameSite=Lax; Max-Age='+
   (value?life:0)+(local?'':'; Secure');
-function readSession(req,local){
+export function readSession(req,local){
   const name=cookieName(local)+'=';
   const raw=req.headers.cookie?.split(/;\s*/).find(pair=>pair.startsWith(name))?.slice(name.length);
   if(!/^[a-f0-9]{64}\.[a-f0-9]{64}$/.test(raw||''))return {};
   const [id,token]=raw.split('.');
   return {id,session:hash(token)};
 }
-const validSession=(row,session)=>row?.sessions?.find(s=>s.id===session&&s.expires>Date.now());
+export const validSession=(row,session)=>row?.sessions?.find(s=>s.id===session&&s.expires>Date.now());
 const conflict=e=>e instanceof BlobPreconditionFailedError||/already exists/i.test(e?.message);
 
 // No registrar la excepción del SDK. Puede contener la ruta privada del perfil.
