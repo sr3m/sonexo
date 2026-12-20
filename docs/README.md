@@ -30,6 +30,12 @@ The [confirmation page](../scripts/identity/confirm.js) calls the same-origin `d
 
 For ordinary in-memory test accounts, keep using `npm run dev`. For the name flow, run `node scripts/identity/test.mjs` with the preview running. Chromium and WebKit use a simulated website to check consent, account changes, the single message, reloads and local sign-out.
 
+## Sonexo Native
+
+The desktop app requests permission on www.sonexo.app. The signed-in profile must have Google as its primary or linked identity. Review the account and compare the code if the desktop app shows one. **Permitir lectura** grants read access for 15 minutes. **Cancelar** denies access. Revocation stops further reads with that grant. It leaves previously imported copies on the computer.
+
+[Vercel rewrites](../vercel.json) route five `/api/desktop/` paths to the [profile function](../api/profile.js). The [desktop handler](../server/desktop.js) serves `config`, `authorize`, `token`, `orbit` and `revoke`. The [music response](../server/desktop-music.js) includes a pseudonymous account identifier, My Orbit entries with likes and activity counts, saved songs, albums and playlists. The local development server does not expose these routes. Run `node --test tests/desktop.test.mjs` to verify consent, read access and revocation with test data.
+
 ## GitHub sign-in
 
 Register a dedicated GitHub OAuth App with homepage `https://www.sonexo.app/` and callback `https://www.sonexo.app/api/auth`. Set `SONEXO_GITHUB_CLIENT_ID` and `SONEXO_GITHUB_CLIENT_SECRET` in the production server environment and redeploy. Keep the secret out of the client and the repository. The button stays hidden until both values exist. Use a separate app for development.

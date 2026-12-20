@@ -495,6 +495,10 @@ Open **More → Playback → Change video**. The **Back** arrow at the top left 
 
 Use **More → Saved** for your library and **More → Playback** for music services and preferences. The [player](src/features/player/player.js) follows the center before playback and the active track afterward. Select a service beside the player or use the mobile source selector. [Account settings](src/features/account/account.js) remember the browser's choice. Sign-in, playback and playlist export use separate authorizations.
 
+### Sonexo Native
+
+A profile with Google as a sign-in method can grant [Sonexo Native](docs/README.md#sonexo-native) 15 minutes of read-only access to My Orbit, likes, play and search counts, bookmarks and playlists. Approve only a request you started on your computer. Imported copies remain on that device. The local web preview started with `npm run dev:production` only confirms a display name.
+
 ### iTunes previews
 
 Apple previews are the default sample source. With a MusicKit token and track ID, non-touch devices can compare up to three samples and choose the longest measurable one. Touch devices start the request on first tap. If a URL is missing, [/api/preview](api/preview.js) checks the US store and then the browser region if different. It checks title and artist, prioritizes ID and then album, and redirects `play=1` requests to Apple.
