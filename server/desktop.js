@@ -56,11 +56,13 @@ export function desktopHandler(db){
       if(row?.sessions?.some(s=>hash('binding:'+s.id)===session&&db.validSession(row,s.id))&&(row.provider==='google'||row.googleLink))return row;
     }
     try{
-      requireThat(h.host===host&&req.url.length<=4200,404);
+      requireThat(h.host===host,421);
+      requireThat(req.url.length<=4200,414);
       const url=new URL(req.url,'https://'+host);
       requireThat(!url.username&&!url.password&&url.origin==='https://'+host,400);
       const route=url.pathname.match(/^\/api\/desktop\/(config|authorize|token|orbit|revoke)$/)?.[1];
-      requireThat(route&&(!url.search||route==='authorize'&&!post),404);
+      requireThat(route,404);
+      requireThat(!url.search||route==='authorize'&&!post,400);
       requireThat(req.method==='GET'||post,405);
       requireThat(!db.throttle('desktop:'+(h['x-vercel-forwarded-for']||req.socket?.remoteAddress),60),429);
       if(route==='config'&&!post)return send(200,{version:1,client_id:client,scope,pkce:'S256'});

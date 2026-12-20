@@ -34,10 +34,11 @@
     "api/galaxy.js": { "includeFiles": "dist/index.html" }
   },
   "rewrites": [
-    {
-      "source": "/api/desktop/:operation(config|authorize|token|orbit|revoke)",
-      "destination": "/api/profile?desktopOperation=:operation"
-    },
+    { "source": "/api/desktop/config", "destination": "/api/profile?desktopOperation=config" },
+    { "source": "/api/desktop/authorize", "destination": "/api/profile?desktopOperation=authorize" },
+    { "source": "/api/desktop/token", "destination": "/api/profile?desktopOperation=token" },
+    { "source": "/api/desktop/orbit", "destination": "/api/profile?desktopOperation=orbit" },
+    { "source": "/api/desktop/revoke", "destination": "/api/profile?desktopOperation=revoke" },
     {
       "source": "/:galaxy(g[A-Za-z0-9_-]{12})/preview.jpg",
       "destination": "/api/galaxy?image=:galaxy"
