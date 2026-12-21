@@ -8,7 +8,8 @@ const files = compile({minify:true});
 files['index.html'] = files['index.html'].replace(/<link rel="preconnect"[^>]*>/g, '');
 const types = {html:'text/html', js:'text/javascript', css:'text/css', svg:'image/svg+xml',
   png:'image/png', webp:'image/webp', json:'application/json'};
-const origin = 'https://sonexo.test';
+// Match the native bridge's exact origin. Every request is intercepted below.
+const origin = 'https://www.sonexo.app';
 const source = name => readFileSync(new URL(`../Sonexo/${name}.js`, import.meta.url), 'utf8');
 const menu = source('Menu'), actions = source('MapActions');
 const browser = await webkit.launch();
@@ -163,6 +164,66 @@ async function checkNativePiP(page) {
   await page.unroute(lookup);
 }
 
+async function checkSignIn(page, locale) {
+  const language = locale === 'es-DO' ? 'es' : 'en';
+  const code = 'a'.repeat(64) + '.' + 'b'.repeat(64), verifier = 'x'.repeat(43);
+  const attempts = [], reads = [];
+  await page.route(origin + '/api/profile', async route => {
+    const request = route.request(), body = request.postDataJSON();
+    if (body.action === 'providers') return route.fulfill({json:{providers:['google','github']}});
+    if (body.action === 'mobileRedeem') {
+      attempts.push({body, url:request.url(), method:request.method()});
+      if (attempts.length === 1) return route.fulfill({status:401, json:{}});
+      return route.fulfill({headers:{'Set-Cookie':'__Host-sonexo=mock; Path=/; Secure; HttpOnly; SameSite=Lax'},
+        json:{ok:true}});
+    }
+    if (body.action === 'read') {
+      // WebKit exposes cookies through the context, not intercepted request headers.
+      const cookies = await page.context().cookies(request.url());
+      reads.push(cookies.some(c => c.name === '__Host-sonexo' && c.value === 'mock' && c.httpOnly && c.secure));
+      return route.fulfill({json:{provider:'github',name:'GitHub · test',preferences:{},orbit:[],revision:0}});
+    }
+    return route.abort();
+  });
+  await page.evaluate(() => document.getElementById('mobileMore').click());
+  await page.locator('#openProfile').click();
+  const button = page.locator('#iosSignIn');
+  assert.equal(await button.textContent(), language === 'es' ? 'Continuar con Google o GitHub' : 'Continue with Google or GitHub');
+  assert.equal(await page.locator('#authForm [name="username"]').isVisible(), true);
+  assert.equal(await page.locator('#signInOptions').isHidden(), true);
+  assert.equal(await page.locator('#signInOptions').getAttribute('data-ios-sign-in'), '1');
+  const redeem = () => page.evaluate(args => window.sonexoRedeem(...args), [code,verifier]);
+  await button.evaluate(el => el.click());
+  assert.equal(await redeem(), false, 'A synthetic click must not start sign-in');
+  assert.deepEqual(await page.evaluate(() => window.messages), ['open', 'share-open']);
+  await button.click();
+  assert.deepEqual(await page.evaluate(() => window.messages), ['open', 'share-open', 'signIn-' + language]);
+  await page.locator('#switchAuth').click();
+  assert.equal(await redeem(), false, 'Ignore a callback after the user left the original form');
+  assert.equal(attempts.length, 0);
+  await page.locator('#switchAuth').click();
+  await button.click();
+  assert.equal(await redeem(), false, 'Failure keeps the guest map and allows retry');
+  assert.equal(await page.evaluate(() => localStorage.getItem('sonexo.session')), null);
+  assert.equal(await redeem(), false, 'Ignore duplicate callbacks');
+  assert.equal(attempts.length, 1);
+
+  await button.click();
+  const loaded = page.waitForEvent('domcontentloaded');
+  assert.equal(await redeem(), true);
+  await loaded;
+  await page.waitForFunction(() => localStorage.getItem('sonexo.session') === '1');
+  assert.equal(attempts.length, 2);
+  for (const attempt of attempts) assert.deepEqual(attempt,
+    {body:{action:'mobileRedeem', code, verifier}, url:origin + '/api/profile', method:'POST'});
+  assert.ok(reads.length && reads.every(Boolean));
+  assert.ok(!page.url().includes(code) && !page.url().includes(verifier));
+  assert.equal(await page.evaluate(() => document.cookie.includes('__Host-sonexo')), false);
+  await page.locator('#saved[aria-expanded="true"]').waitFor({state:'attached'});
+  await page.evaluate(() => document.getElementById('mobileMore').click());
+  assert.match(await page.locator('#openProfile').textContent(), /GitHub · test/);
+}
+
 async function check(device, width, height, locale) {
   const platform = device === 'iPhone' ? 'iPhone; CPU iPhone OS' : 'iPad; CPU OS';
   const page = await browser.newPage({viewport:{width,height}, isMobile:true, hasTouch:true,
@@ -186,6 +247,7 @@ async function check(device, width, height, locale) {
       catalog:{postMessage: value => window.messages.push(value)},
       youtube:{postMessage: value => window.video.requests.push(value)},
       share:{postMessage: value => window.messages.push('share-' + value)},
+      signIn:{postMessage: value => window.messages.push('signIn-' + value)},
       accountHelp:{postMessage: value => window.messages.push('help-' + value)}
     }};
     (() => { ${menu} })();
@@ -217,22 +279,16 @@ async function check(device, width, height, locale) {
   assert.deepEqual(await page.evaluate(() => window.messages), ['open', 'share-open']);
   assert.equal(await page.locator('#backdrop').isHidden(), true);
 
-  await page.evaluate(() => document.getElementById('mobileMore').click());
-  await page.locator('#openProfile').click();
-  await page.locator('#iosAccountHelp').click();
-  assert.deepEqual(await page.evaluate(() => window.messages), ['open', 'share-open', 'help-open']);
-  assert.equal(await page.locator('#authForm [name="username"]').isVisible(), true);
-  assert.equal(await page.locator('#signInOptions').isHidden(), true);
-
   await run('orbit');
   await page.locator('#orbit').waitFor();
   await page.setViewportSize({width, height});
   await run('orbit');
   assert.equal(await page.locator('#saved').getAttribute('aria-expanded'), 'true');
   assert.equal(await page.locator('#orbit').isVisible(), true);
+  await checkSignIn(page, locale);
   assert.deepEqual(errors, []);
   await page.close();
-  console.log(`${device} WebKit (${locale}): YouTube handoff, simulated PiP queue, search, catalog, sharing, rotation and My Orbit passed`);
+  console.log(`${device} WebKit (${locale}): account handoff, YouTube, simulated PiP queue, search, catalog, sharing, rotation and My Orbit passed`);
 }
 
 try {

@@ -21,6 +21,7 @@
 - **Important** Continue a song at the current timestamp in YouTube or YouTube Music from the native iPhone and iPad player.
 - **Minor** Animate the Sonexo squircle and musical orbits during iPhone and iPad startup with a reduced motion option.
 - **Minor** Show Sonexo’s spiral galaxy only while the native iPhone and iPad app opens.
+- **Important** Sign in to the same Sonexo account on iPhone and iPad using the system browser and a one-time return to the app.
 
 ## 1.1.7 · 2026-12-19
 

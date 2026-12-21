@@ -28,6 +28,36 @@ precondition(Navigation.exportName("../../test.txt") == "Sonexo.txt")
 precondition(Navigation.exportName("Sonexo.WEBM") == "Sonexo.webm")
 precondition(Navigation.exportName("Sonexo.jpg.exe") == nil)
 
+let first = Navigation.SignIn()
+let second = Navigation.SignIn()
+precondition(first.verifier != second.verifier)
+precondition(first.verifier.wholeMatch(of: #/[A-Za-z0-9_-]{43}/#) != nil)
+precondition(Navigation.SignIn.challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk") ==
+             "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")
+let challenge = Navigation.SignIn.challenge(first.verifier)
+for english in [false, true] {
+    let start = first.startURL(english: english).absoluteString
+    precondition(start == "https://www.sonexo.app/api/auth?mobile=" + challenge + "&lang=" + (english ? "en" : "es"))
+    precondition(!start.contains(first.verifier))
+}
+precondition(Navigation.SignIn.allowed(Navigation.home))
+precondition(Navigation.SignIn.allowed(URL(string: "https://www.sonexo.app/g1234567890_-")!))
+for url in ["https://sonexo.app/", "https://www.sonexo.app/api/profile", "http://www.sonexo.app/",
+            "https://www.sonexo.app.evil.test/", "https://www.sonexo.app:8443/", "https://user@www.sonexo.app/"] {
+    precondition(!Navigation.SignIn.allowed(URL(string: url)!))
+}
+let callback = "sonexo-auth://login#"
+let code = String(repeating: "a", count: 64) + "." + String(repeating: "0", count: 64)
+precondition(Navigation.SignIn.code(URL(string: callback + code)!) == code)
+precondition(route(callback + code, link: true) == .cancel)
+for url in ["https://login#" + code, "sonexo-auth://other#" + code, "sonexo-auth://login/#" + code,
+            "sonexo-auth://login?x#" + code, "sonexo-auth://user@login#" + code,
+            "sonexo-auth://login:443#" + code, callback, callback + code + "0",
+            callback + String(code.dropLast()), callback + code.uppercased(), callback + code + "?x",
+            callback + code.replacingOccurrences(of: ".", with: "%2E")] {
+    precondition(Navigation.SignIn.code(URL(string: url)!) == nil)
+}
+
 let id = "AbCdEF123_-"
 let watch = "https://www.youtube.com/watch?v=" + id
 let youtube = Navigation.YouTubeApp.youtube
@@ -46,4 +76,4 @@ for link in ["https://www.youtube.com.example.org/watch?v=" + id, "https://user@
     precondition(youtube.destination(for: link, videoID: id) == nil)
     precondition(music.destination(for: link, videoID: id) == nil)
 }
-print("Sonexo navigation, export and YouTube handoff checks passed")
+print("Sonexo sign-in, navigation, export and YouTube handoff checks passed")

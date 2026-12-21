@@ -1,8 +1,43 @@
+import CryptoKit
 import Foundation
 
 enum Navigation {
     static let home = URL(string: "https://www.sonexo.app/")!
     static let profile = URL(string: "https://www.sonexo.app/#profile")!
+
+    struct SignIn {
+        static let scheme = "sonexo-auth"
+        let verifier = SymmetricKey(size: .bits256).withUnsafeBytes { base64URL(Data($0)) }
+
+        private static func base64URL(_ data: Data) -> String {
+            data.base64EncodedString().replacingOccurrences(of: "+", with: "-")
+                .replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+        }
+
+        static func challenge(_ verifier: String) -> String {
+            base64URL(Data(SHA256.hash(data: Data(verifier.utf8))))
+        }
+
+        func startURL(english: Bool) -> URL {
+            home.appending(path: "api/auth").appending(queryItems: [
+                URLQueryItem(name: "mobile", value: Self.challenge(verifier)),
+                URLQueryItem(name: "lang", value: english ? "en" : "es")
+            ])
+        }
+
+        static func allowed(_ url: URL) -> Bool {
+            isMap(url) && url.host?.lowercased() == home.host
+        }
+
+        // Only the system authentication session may deliver this URL.
+        // No registered URL handler, untrusted path, query or decoded fragment.
+        static func code(_ url: URL) -> String? {
+            let prefix = scheme + "://login#"
+            guard url.absoluteString.hasPrefix(prefix) else { return nil }
+            let code = String(url.absoluteString.dropFirst(prefix.count))
+            return code.wholeMatch(of: #/[a-f0-9]{64}\.[a-f0-9]{64}/#) == nil ? nil : code
+        }
+    }
 
     enum YouTubeApp: String, CaseIterable {
         case youtube = "YouTube"

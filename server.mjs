@@ -12,6 +12,7 @@ import youtube from './api/youtube.js';
 import {galaxyHandler} from './server/galaxy-links.js';
 import {withTvSignal,localSignals} from './server/tv-signal.js';
 import {profileHandler,identityCallback} from './server/profiles.js';
+import {withMobileSignIn} from './server/mobile-signin.js';
 import {compile} from './build.mjs';
 
 // This origin is also the only allowed destination of the name confirmation.
@@ -55,7 +56,7 @@ const accountStore={
   }
 };
 const profile=profileHandler(accountStore,true);
-const callback=identityCallback(accountStore,true);
+const callback=withMobileSignIn(identityCallback(accountStore,true));
 
 const server = createServer((req, res) => {
   for (const {key, value} of commonHeaders) res.setHeader(key, value);

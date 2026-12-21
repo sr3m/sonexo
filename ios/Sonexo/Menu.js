@@ -1,23 +1,29 @@
 // Isolated WKContentWorld. Observe the dialog container, never the animated map.
 const panel = document.getElementById('panel');
 if (panel) {
+    let pendingSignIn;
     const updateMenu = () => {
-        // Browser OAuth would finish in a different cookie store. Offer the
-        // existing account's linked sign-in method beside the Sonexo form.
+        const english = document.documentElement.lang === 'en';
         const providers = panel.querySelector('#signInOptions');
-        if (providers && !panel.querySelector('#iosAccountHelp')) {
+        if (providers && !panel.querySelector('#iosSignIn') &&
+            window === top && location.origin === 'https://www.sonexo.app') {
+            // The provider must run in the system authentication sheet, not WebKit.
+            providers.dataset.iosSignIn = '1';
             providers.style.display = 'none';
-            const help = document.createElement('button');
-            help.id = 'iosAccountHelp';
-            help.className = 'chip';
-            help.textContent = document.documentElement.lang === 'en'
-                ? 'Already use Google, GitHub or Apple?' : '¿Ya usas Google, GitHub o Apple?';
-            help.addEventListener('click', () => window.webkit.messageHandlers.accountHelp.postMessage('open'));
-            providers.after(help);
+            const signIn = document.createElement('button');
+            signIn.id = 'iosSignIn';
+            signIn.type = 'button';
+            signIn.className = 'providerSignIn';
+            signIn.textContent = english ? 'Continue with Google or GitHub' : 'Continuar con Google o GitHub';
+            signIn.addEventListener('click', event => {
+                if (!event.isTrusted || !providers.isConnected || panel.querySelector('#authForm button:disabled')) return;
+                pendingSignIn = providers;
+                window.webkit.messageHandlers.signIn.postMessage(english ? 'en' : 'es');
+            });
+            providers.after(signIn);
         }
         const source = panel.querySelector('.mobileMenu [data-action="bookmarks"]');
         if (!source || panel.querySelector('[data-action="iosCatalog"]')) return;
-        const english = document.documentElement.lang === 'en';
         function menuButton(action, title, handler) {
             const button = source.cloneNode(true);
             button.dataset.action = action;
@@ -37,6 +43,49 @@ if (panel) {
     };
     new MutationObserver(updateMenu).observe(panel, { childList: true });
     updateMenu();
+
+    // Called only by the system session's completion handler in the isolated world.
+    // The browser and the map never need access to each other's session cookies.
+    globalThis.sonexoRedeem = async (code, verifier) => {
+        const providers = pendingSignIn;
+        pendingSignIn = null;
+        if (window !== top || location.origin !== 'https://www.sonexo.app' || !providers?.isConnected) return false;
+        const form = panel.querySelector('#authForm');
+        const button = panel.querySelector('#iosSignIn');
+        if (!form || !button || form.querySelector('button:disabled')) return false;
+        const label = button.textContent;
+        form.inert = button.disabled = true;
+        button.textContent = document.documentElement.lang === 'en' ? 'Signing in…' : 'Iniciando sesión…';
+        try {
+            const response = await fetch('https://www.sonexo.app/api/profile', {
+                method: 'POST', redirect: 'error', mode: 'same-origin', credentials: 'same-origin',
+                cache: 'no-store', referrerPolicy: 'strict-origin', signal: AbortSignal.timeout(15000),
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({action:'mobileRedeem', code, verifier})
+            });
+            if (!response.ok || (await response.json()).ok !== true) return false;
+        } finally {
+            form.inert = button.disabled = false;
+            button.textContent = label;
+        }
+        providers.dispatchEvent(new Event('sonexo:mobile:signin'));
+        // A fragment-only change would skip the account bootstrap on the home map.
+        location.replace(location.origin + (location.search === '?ios=1' ? '/' : '/?ios=1') + '#signin=ok');
+        return true;
+    };
+
+    // Provider linking and deletion require a separate browser confirmation.
+    // Sonexo password forms remain within the app.
+    panel.addEventListener('submit', event => {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement)) return;
+        if ((form.matches('#googleAccount form') && !form.elements.username) ||
+            (form.id === 'removeProfile' && !form.elements.password)) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            if (event.isTrusted) window.webkit.messageHandlers.accountHelp.postMessage('open');
+        }
+    }, true);
 }
 
 // Keep the extra action out of the compact transport bar. The public watch

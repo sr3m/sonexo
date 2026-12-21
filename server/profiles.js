@@ -1,5 +1,5 @@
 import {spotifyConfig,spotifyAction} from './spotify-link.js';
-import {identityService} from './identity.js';
+import {identityService,mobileFlowProvider} from './identity.js';
 import {readPrivateJson} from './private-json.js';
 import {applyOrbit} from '../src/core/orbit.js';
 import {randomBytes, createHash, scrypt, timingSafeEqual} from 'node:crypto';
@@ -31,20 +31,29 @@ export const privateStore={
   async remove(id,etag){await del(path(id),{access:'private',ifMatch:etag})}
 };
 
-async function parse(req){
+async function parse(req,form=false){
   if(Number(req.headers['content-length'])>maxBytes)throw Error();
-  if(req.body!=null){
-    const body=typeof req.body==='string'?req.body:JSON.stringify(req.body);
-    if(Buffer.byteLength(body)>maxBytes)throw Error();
-    return JSON.parse(body);
+  let body=req.body;
+  if(body==null){
+    let n=0;const parts=[];
+    for await(const chunk of req){
+      n+=chunk.length;
+      if(n>maxBytes)throw Error();
+      parts.push(chunk);
+    }
+    body=Buffer.concat(parts);
   }
-  let n=0;const parts=[];
-  for await(const chunk of req){
-    n+=chunk.length;
-    if(n>maxBytes)throw Error();
-    parts.push(chunk);
+  // Vercel parses forms before invoking the handler. The local Node server
+  // delivers the original stream instead.
+  if(Buffer.isBuffer(body))body=body.toString();
+  const raw=typeof body==='string'?body:JSON.stringify(body);
+  if(Buffer.byteLength(raw)>maxBytes)throw Error();
+  if(form&&typeof body==='string'){
+    const params=new URLSearchParams(body);
+    if(params.getAll('credential').length!==1||params.getAll('g_csrf_token').length!==1)throw Error();
+    return Object.fromEntries(params);
   }
-  return JSON.parse(Buffer.concat(parts).toString());
+  return JSON.parse(raw);
 }
 
 const attempts=new Map();
@@ -119,6 +128,32 @@ async function startSession(store,id,row,etag,method){
   return id+'.'+token;
 }
 
+const mobileReturn='sonexo-auth://login#';
+async function mobileCode(store,owner,row,provider,challenge,origin){
+  // The browser gets a short-lived code only. Neither the verifier nor the
+  // eventual app session travels through the browser or the custom scheme.
+  const code=secret(),now=Date.now();
+  row.mobileCodes=(row.mobileCodes||[]).filter(c=>c.expires>now&&c.challenge!==challenge).slice(-3);
+  row.mobileCodes.push({digest:hash(code),provider,origin,challenge,expires:now+90000});
+  await store.write(owner.id,row,owner.entry?.etag);
+  return mobileReturn+owner.id+'.'+code;
+}
+
+async function redeemMobile(store,origin,id,code,verifier){
+  const digest=hash(code),challenge=createHash('sha256').update(verifier).digest('base64url');
+  // Consume the grant and create its session with the same conditional write.
+  // A concurrent profile update can win that race. Reload and recheck once.
+  for(let attempt=0;attempt<2;attempt++){
+    const existing=await store.load(id),row=existing?.data;
+    const grant=row?.mobileCodes?.find(c=>c.digest===digest);
+    if(!grant||grant.origin!==origin||grant.expires<=Date.now()||grant.challenge!==challenge)return;
+    row.mobileCodes=row.mobileCodes.filter(c=>c!==grant&&c.expires>Date.now());
+    if(!row.mobileCodes.length)delete row.mobileCodes;
+    try{return await startSession(store,id,row,existing.etag,grant.provider)}
+    catch(e){if(attempt||!conflict(e))throw e}
+  }
+}
+
 // Alias records grant access only when the owner has the matching random key.
 function recentOwner(row,session){
   return row.provider&&session.method===row.provider&&session.expires>=Date.now()+(life-600)*1000;
@@ -184,17 +219,35 @@ export function identityCallback(store=privateStore,local=false,identity=identit
     res.setHeader('Cache-Control','private, no-store');
     res.setHeader('Referrer-Policy','no-referrer');
     const origin=(local?'http://':'https://')+req.headers.host;
-    const popup=req.method==='POST';
-    if(!popup&&req.method!=='GET'){res.statusCode=405;return res.end()}
+    const mobileProvider=mobileFlowProvider(req,origin,local);
+    const form=req.method==='POST'&&/^application\/x-www-form-urlencoded(?:;|$)/i.test(req.headers['content-type']||'');
+    const popup=req.method==='POST'&&!form;
+    if(req.method!=='POST'&&req.method!=='GET'){res.statusCode=405;return res.end()}
     if(popup&&(req.headers.origin!==origin||!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))){
       res.statusCode=403;return res.end();
     }
+    let credential=null;
+    if(form){
+      // Only the mobile Google redirect uses a cross-site form POST. Check
+      // Google's double-submit cookie before verifying the ID token and nonce.
+      const csrf=req.headers.cookie?.split(/;\s*/).find(c=>c.startsWith('g_csrf_token='))?.slice(13);
+      const from=req.headers.origin;
+      if(mobileProvider!=='google'||!csrf||from&&![origin,'https://accounts.google.com','null'].includes(from)){
+        res.statusCode=403;return res.end();
+      }
+      const data=await parse(req,true).catch(()=>null);
+      if(data?.g_csrf_token!==csrf||typeof data.credential!=='string'){
+        res.statusCode=403;return res.end();
+      }
+      credential=data.credential;
+    }
     const cookies=[identity.clear(local)];
-    let result='error';
+    let result='error',callback;
     try{
-      const credential=popup?(await parse(req)).credential:null;
+      if(popup)credential=(await parse(req)).credential;
       if(popup&&typeof credential!=='string')throw Error();
-      const {provider,action,subject,linkKey}=await identity.finish(req,origin,local,credential);
+      const {provider,action,subject,linkKey,mobile}=await identity.finish(req,origin,local,credential);
+      if(form&&(!mobile||action!=='login'||provider!=='google'))throw Error();
       // Espacio de nombres independiente de los usuarios con contraseña.
       const id=hash(provider+':'+subject);
       const auth=readSession(req,local);
@@ -211,7 +264,8 @@ export function identityCallback(store=privateStore,local=false,identity=identit
         const owner=await resolveIdentity(store,id,provider);
         const row=owner.entry?.data||{provider,name:({github:'GitHub',apple:'Apple',google:'Google'})[provider]+' · '+id.slice(0,16),
           sessions:[],preferences:{},revision:0};
-        cookies.push(sessionCookie(local,await startSession(store,owner.id,row,owner.entry?.etag,provider)));
+        if(mobile)callback=await mobileCode(store,owner,row,provider,mobile,origin);
+        else cookies.push(sessionCookie(local,await startSession(store,owner.id,row,owner.entry?.etag,provider)));
         result='ok';
       }
     }catch(e){
@@ -222,9 +276,9 @@ export function identityCallback(store=privateStore,local=false,identity=identit
     if(popup){
       res.setHeader('Content-Type','application/json; charset=utf-8');
       res.statusCode=result==='error'?401:result==='conflict'?409:result==='unavailable'?503:200;
-      return res.end(JSON.stringify({result}));
+      return res.end(JSON.stringify({result,callback}));
     }
-    res.setHeader('Location','/#signin='+result);
+    res.setHeader('Location',callback||(mobileProvider?mobileReturn+result:'/#signin='+result));
     res.statusCode=303;res.end();
   };
 }
@@ -249,7 +303,7 @@ export function profileHandler(store=privateStore,local=false,identity=identityS
       if(action==='providers')return send(200,{providers:identity.providers(),googleRedirect:identity.googleRedirect()});
       if(action==='authorize'){
         const link=body.link===true;
-        const flow=identity.begin(body.provider,origin,local,body.remove===true,link);
+        const flow=identity.begin(body.provider,origin,local,body.remove===true,link,body.mobile);
         if(!flow)return send(400);
         if(link){
           const auth=readSession(req,local);
@@ -270,6 +324,17 @@ export function profileHandler(store=privateStore,local=false,identity=identityS
         }
         res.setHeader('Set-Cookie',flow.cookie);
         return send(200,flow.url?{url:flow.url}:{clientId:flow.clientId,nonce:flow.nonce});
+      }
+      if(action==='mobileRedeem'){
+        if(typeof body.code!=='string'||!/^[a-f0-9]{64}\.[a-f0-9]{64}$/.test(body.code)||
+           typeof body.verifier!=='string'||!/^[-\w]{43}$/.test(body.verifier))return send(400);
+        const ip=req.headers['x-vercel-forwarded-for']||req.socket?.remoteAddress||'unknown';
+        if(throttle('mobile:'+ip,60))return send(429);
+        const [id,code]=body.code.split('.');
+        const value=await redeemMobile(store,origin,id,code,body.verifier);
+        if(!value)return send(401);
+        setCookie(value);
+        return send(200,{ok:true});
       }
       if(action==='register'||action==='login'||action==='linkLocal'){
         if(typeof name!=='string'||!/^[a-z0-9_-]{3,32}$/i.test(name)||typeof password!=='string'||

@@ -116,7 +116,7 @@ While a YouTube video is loaded, tap **⋯ → Background play** in the player a
 
 To invite someone to try the web version, choose **Share Sonexo web** under **More options** or touch and hold the app icon after the first launch. The system share sheet includes only [Sonexo’s public homepage](https://www.sonexo.app/). The recipient can [add it to the Home Screen](#add-sonexo-to-the-home-screen). Testing the native offline catalog requires the iOS app.
 
-Sign in with a Sonexo username and password. If you usually use Google, GitHub or Apple, open your existing account in the browser and add a username and password under **My library → Sign-in methods**. Use those credentials in the app to keep your library and My Orbit.
+In build 8 or later, open **My profile → Continue with Google or GitHub**. Choose the provider and account you use on the web. After you sign in, the system browser closes and Sonexo opens the same library and My Orbit. You can also enter your existing Sonexo username and password directly in the app. [Sign-in help](https://github.com/sr3m/sonexo/wiki/Accounts#sign-in-on-iphone-and-ipad)
 
 ## Add Sonexo to the home screen
 
@@ -580,7 +580,7 @@ Set environment values before starting Node or deploying to Vercel. The [build](
 |---|---|
 | `BLOB_READ_WRITE_TOKEN` | Private Vercel Blob store for profiles and saved public selections. Server only. |
 | `SONEXO_BLOB_READER` | Independent server marker for [protected Blob reads](https://vercel.com/docs/vercel-blob/security#firewall-and-waf-integration). Restrict any exception to the private store host, GET, [profile and galaxy documents](server/private-json.js) and an exact `x-sonexo-reader` match. Blob authentication still applies. |
-| `SONEXO_GOOGLE_CLIENT_ID`, `SONEXO_GOOGLE_CLIENT_SECRET` | Set authorized origins for Google sign-in. The optional server secret enables the code flow with PKCE. |
+| `SONEXO_GOOGLE_CLIENT_ID`, `SONEXO_GOOGLE_CLIENT_SECRET` | Set authorized origins for Google sign-in. For [iPhone and iPad sign-in](docs/README.md#sign-in-on-iphone-and-ipad), also register `https://www.sonexo.app/api/auth` as a redirect URI. The optional server secret enables the code flow with PKCE. |
 | `SONEXO_APPLE_SERVICE_ID`, `SONEXO_APPLE_TEAM_ID`, `SONEXO_APPLE_KEY_ID`, `SONEXO_APPLE_PRIVATE_KEY` | Sign in with Apple. Register the HTTPS `/api/auth` callback for every domain using a code flow. |
 | `SONEXO_SPOTIFY_CLIENT_ID` | Public Spotify ID for Sonexo. Production uses `https://www.sonexo.app/`. |
 | `SONEXO_SPOTIFY_PAUSED` | Set to `1` to suspend public browser sign-in and direct export. Private profile linking is configured separately. |

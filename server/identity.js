@@ -8,8 +8,26 @@ const keys={
 };
 const sha=value=>createHash('sha256').update(value).digest('base64url');
 const cookieName=local=>local?'sonexo-dev-flow':'__Host-sonexo-flow';
-const flowCookie=(local,value)=>cookieName(local)+'='+value+'; Path=/; HttpOnly; SameSite=Lax; Max-Age='+
- (value?600:0)+(local?'':'; Secure');
+// Only the mobile Google button can POST back from another site. The
+// signed-in session cookie and all ordinary OAuth flows stay SameSite=Lax.
+const flowCookie=(local,value,googlePost=false)=>cookieName(local)+'='+value+'; Path=/; HttpOnly; SameSite='+
+ (googlePost&&!local?'None':'Lax')+'; Max-Age='+(value?600:0)+(local?'':'; Secure');
+
+function readFlow(req,origin,local){
+ const name=cookieName(local)+'=';
+ const flow=req.headers.cookie?.split(/;\s*/).find(pair=>pair.startsWith(name))?.slice(name.length);
+ if(!/^(google|apple|github)\.(login|delete|link)\.\d{13}\.[\w-]{43}(?:\.[\w-]{43}\.[\w-]{43})?$/.test(flow||''))return;
+ const [provider,action,started,verifier,mobile,site]=flow.split('.');
+ if(mobile&&(action!=='login'||site!==sha(origin)))return;
+ return {flow,provider,action,started,verifier,mobile};
+}
+
+// Use only for routing errors and checking the form type. Successful sign-in
+// always requires finish() to authenticate the entire flow via state or nonce.
+export function mobileFlowProvider(req,origin,local){
+ const ticket=readFlow(req,origin,local);
+ return ticket?.mobile?ticket.provider:null;
+}
 
 function config(provider,env){
  if(provider==='github'&&env.SONEXO_GITHUB_CLIENT_ID&&env.SONEXO_GITHUB_CLIENT_SECRET){
@@ -38,12 +56,15 @@ export function identityService({env=process.env,fetchToken=fetch,publicKeys=key
  return {
   providers:()=>['google','apple','github'].filter(p=>config(p,env)),
   googleRedirect:()=>config('google',env)?.popup===false,
-  begin(provider,origin,local,remove=false,link=false){
+  begin(provider,origin,local,remove=false,link=false,mobile){
    const service=config(provider,env);
    if(!service||link&&(remove||!['google','github'].includes(provider)))return null;
+   if(mobile!==undefined&&(remove||link||typeof mobile!=='string'||!/^[-\w]{43}$/.test(mobile)))return null;
    const verifier=randomBytes(32).toString('base64url');
-   const flow=[provider,link?'link':remove?'delete':'login',Date.now(),verifier].join('.');
-   const ticket={cookie:flowCookie(local,flow),...(link?{linkKey:sha('link:'+flow)}:{})};
+   const parts=[provider,link?'link':remove?'delete':'login',Date.now(),verifier];
+   if(mobile)parts.push(mobile,sha(origin));
+   const flow=parts.join('.');
+   const ticket={cookie:flowCookie(local,flow,mobile&&service.popup),...(link?{linkKey:sha('link:'+flow)}:{})};
    if(service.popup)return {clientId:service.client,nonce:sha('nonce:'+flow),...ticket};
    const url=new URL(service.authorize);
    url.search=new URLSearchParams({client_id:service.client,redirect_uri:origin+'/api/auth',
@@ -57,12 +78,12 @@ export function identityService({env=process.env,fetchToken=fetch,publicKeys=key
   clear:local=>flowCookie(local,''),
   async finish(req,origin,local,credential=null){
    const params=new URL(req.url,origin).searchParams;
-   const name=cookieName(local)+'=';
-   const flow=req.headers.cookie?.split(/;\s*/).find(pair=>pair.startsWith(name))?.slice(name.length);
-   if(!/^(google|apple|github)\.(login|delete|link)\.\d{13}\.[\w-]{43}$/.test(flow||''))throw Error();
-   const [provider,action,started,verifier]=flow.split('.');
+   const ticket=readFlow(req,origin,local);
+   if(!ticket)throw Error();
+   const {flow,provider,action,started,verifier,mobile}=ticket;
    const service=config(provider,env);
    if(!service||Date.now()-started>600000||Number(started)>Date.now()+30000)throw Error();
+   const identity={provider,action,...(mobile?{mobile}:{}),...(action==='link'?{linkKey:sha('link:'+flow)}:{})};
    let id_token=credential;
    if(service.popup){
     if(typeof credential!=='string'||!credential||credential.length>16384)throw Error();
@@ -84,7 +105,7 @@ export function identityService({env=process.env,fetchToken=fetch,publicKeys=key
      if(!user.ok)throw Error();
      const {id}=await user.json();
      if(!Number.isSafeInteger(id)||id<=0)throw Error();
-     return {provider,action,subject:String(id),...(action==='link'?{linkKey:sha('link:'+flow)}:{})};
+     return {...identity,subject:String(id)};
     }
     id_token=token.id_token;
    }
@@ -96,7 +117,7 @@ export function identityService({env=process.env,fetchToken=fetch,publicKeys=key
    if(Array.isArray(payload.aud)&&payload.aud.some(id=>id!==service.client))throw Error();
    if(payload.nonce!==sha('nonce:'+flow)||typeof payload.sub!=='string'||!payload.sub||
       (payload.azp!==undefined&&payload.azp!==service.client))throw Error();
-   return {provider,action,subject:payload.sub,...(action==='link'?{linkKey:sha('link:'+flow)}:{})};
+   return {...identity,subject:payload.sub};
   }
  };
 }

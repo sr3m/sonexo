@@ -1,2 +1,3 @@
 import {identityCallback} from '../server/profiles.js';
-export default identityCallback();
+import {withMobileSignIn} from '../server/mobile-signin.js';
+export default withMobileSignIn(identityCallback());

@@ -1,3 +1,4 @@
+import AuthenticationServices
 import SwiftUI
 import WebKit
 
@@ -8,6 +9,11 @@ private final class MenuHandler: NSObject, WKScriptMessageHandler {
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame, let url = message.frameInfo.request.url,
               Navigation.isMap(url), let value = message.body as? String else { return }
+        if message.name == "signIn" {
+            guard Navigation.SignIn.allowed(url), value == "es" || value == "en" else { return }
+            owner?.signIn(english: value == "en")
+            return
+        }
         if message.name == "youtube" {
             if Navigation.YouTubeApp.validID(value) { owner?.chooseYouTubeApp(videoID: value) }
             return
@@ -22,13 +28,14 @@ private final class MenuHandler: NSObject, WKScriptMessageHandler {
     }
 }
 
-final class MapController: UIViewController, WKNavigationDelegate, WKUIDelegate {
+final class MapController: UIViewController, WKNavigationDelegate, WKUIDelegate, ASWebAuthenticationPresentationContextProviding {
     private var web: WKWebView!
     private var cover: UIHostingController<StartupView>?
     private var pending: (Shortcut, String)?
     private var loading: Task<Void, Never>?
     private var deadline: Task<Void, Never>?
     private var activeNavigation: WKNavigation?
+    private var authentication: ASWebAuthenticationSession?
     private var opening = true
     private var ready = false
     private var failed = false
@@ -63,6 +70,7 @@ final class MapController: UIViewController, WKNavigationDelegate, WKUIDelegate 
             let content = configuration.userContentController
             content.add(handler, contentWorld: .defaultClient, name: "catalog")
             content.add(handler, contentWorld: .defaultClient, name: "share")
+            content.add(handler, contentWorld: .defaultClient, name: "signIn")
             content.add(handler, contentWorld: .defaultClient, name: "accountHelp")
             content.add(handler, contentWorld: .defaultClient, name: "youtube")
             content.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentEnd,
@@ -305,13 +313,70 @@ final class MapController: UIViewController, WKNavigationDelegate, WKUIDelegate 
         present(alert, animated: true)
     }
 
+    func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+        // signIn checks that the scene has a window before starting the sheet.
+        view.window!
+    }
+
+    fileprivate func signIn(english: Bool) {
+        guard authentication == nil, ready, viewIfLoaded?.window != nil, presentedViewController == nil,
+              web.url.map(Navigation.SignIn.allowed) == true else { return }
+        let request = Navigation.SignIn()
+        let navigation = activeNavigation
+        let completion: ASWebAuthenticationSession.CompletionHandler = { [weak self] callback, error in
+            Task { @MainActor in
+                guard let self else { return }
+                defer { self.authentication = nil }
+                guard (error as? ASWebAuthenticationSessionError)?.code != .canceledLogin,
+                      self.activeNavigation === navigation, self.ready,
+                      self.web.url.map(Navigation.SignIn.allowed) == true else { return }
+                guard error == nil, let callback, let code = Navigation.SignIn.code(callback) else {
+                    self.signInFailed()
+                    return
+                }
+                // Redeem inside the original WebKit data store. The server sets
+                // the app's HttpOnly cookie directly, without copying Safari cookies.
+                let ok = try? await self.web.callAsyncJavaScript(
+                    "return await globalThis.sonexoRedeem(code, verifier)",
+                    arguments: ["code": code, "verifier": request.verifier], in: nil, contentWorld: .defaultClient)
+                if ok as? Bool != true && self.activeNavigation === navigation && self.ready {
+                    self.signInFailed()
+                }
+            }
+        }
+        let url = request.startURL(english: english)
+        let session: ASWebAuthenticationSession
+        if #available(iOS 17.4, *) {
+            session = ASWebAuthenticationSession(url: url, callback: .customScheme(Navigation.SignIn.scheme),
+                                                 completionHandler: completion)
+        } else {
+            session = ASWebAuthenticationSession(url: url, callbackURLScheme: Navigation.SignIn.scheme,
+                                                 completionHandler: completion)
+        }
+        session.presentationContextProvider = self
+        authentication = session
+        if !session.start() {
+            authentication = nil
+            signInFailed()
+        }
+    }
+
+    private func signInFailed() {
+        guard presentedViewController == nil else { return }
+        let message = localized("No se pudo completar el inicio de sesión. Comprueba tu conexión y vuelve a intentarlo desde Mi perfil.",
+                                "Sign-in could not be completed. Check your connection and try again from My profile.")
+        let alert = UIAlertController(title: "Sonexo", message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "OK", style: .default))
+        present(alert, animated: true)
+    }
+
     fileprivate func showSignInHelp(spotify: Bool) {
         guard presentedViewController == nil else { return }
         let message = spotify
             ? localized("Para vincular Spotify, abre Sonexo en el navegador e inicia sesión con tu mismo perfil.",
                         "To link Spotify, open Sonexo in your browser and sign in to the same profile.")
-            : localized("En el navegador, entra con tu proveedor y añade un usuario y una contraseña en Mi biblioteca → Métodos de acceso. Úsalos aquí para entrar en esa misma cuenta.",
-                        "Sign in with your provider in the browser and add a username and password under My library → Sign-in methods. Use them here to sign in to the same account.")
+            : localized("Para gestionar los métodos de acceso o eliminar una cuenta vinculada a un proveedor, abre Sonexo en el navegador e inicia sesión con tu mismo perfil.",
+                        "To manage sign-in methods or delete a provider account, open Sonexo in the browser and sign in to the same profile.")
         let alert = UIAlertController(title: "Sonexo", message: message, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: localized("Cancelar", "Cancel"), style: .cancel))
         alert.addAction(UIAlertAction(title: localized("Abrir en el navegador", "Open in browser"), style: .default) { _ in

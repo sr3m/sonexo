@@ -26,9 +26,10 @@ function profileFailure(status,action){
 
 async function signInOptions(like){
  const host=$('signInOptions');
+ host.addEventListener('sonexo:mobile:signin',()=>myOrbit.beforeLogin(like),{once:true});
  try{
   const {providers,googleRedirect}=await profileSession.providers();
-  if(!host.isConnected)return;
+  if(!host.isConnected||host.dataset?.iosSignIn==='1')return;
   for(const provider of providers){
    if(provider==='google'&&!googleRedirect){
     const slot=document.createElement('div');
