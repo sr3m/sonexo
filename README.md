@@ -106,6 +106,8 @@ Use Node or Vercel for live chart updates. Static output includes fallback snaps
 
 ## iPhone and iPad app
 
+On supported Now Playing screens, use Previous and Next to move through the Sonexo queue. The system and the active provider determine which buttons appear.
+
 Open [ios/Sonexo.xcodeproj](ios/Sonexo.xcodeproj) in Xcode, select **Sonexo**, choose an iPhone or iPad running iOS or iPadOS 17 or later and press **Run**. The project includes the app icon and catalog. It needs no local web server. For a physical device select your team under **Signing & Capabilities**. [Setup and testing](docs/README.md#ios-and-ipados)
 
 When the app opens, a spiral galaxy turns around the Sonexo squircle above **Loading your music map**. The galaxy disappears when you open **Offline catalog** and does not replay on retries or subsequent map loads. The map fades in as soon as it is ready. Turn on **Reduce Motion** for a still image and an immediate transition.

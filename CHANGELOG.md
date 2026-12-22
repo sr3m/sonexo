@@ -8,20 +8,24 @@
 - **Important** Share My Orbit by link with a skippable rocket flight and let visitors save individual songs and albums.
 - **Important** Add GitHub sign-in with PKCE and separate Sonexo profiles.
 - **Important** Link GitHub, Google and a local username to the same library and My Orbit.
+- **Important** Allow a separately approved, read-only music import in Sonexo Native for 15 minutes.
+- **Important** Add a universal iPhone and iPad app with an offline catalog, Home Screen shortcuts and native sharing for exports.
+- **Important** Share the public Sonexo web link from More options or the Home Screen on iPhone and iPad.
+- **Important** Continue a song at the current timestamp in YouTube or YouTube Music from the native iPhone and iPad player.
+- **Important** Sign in to the same Sonexo account on iPhone and iPad using the system browser and a one-time return to the app.
+
+## 1.1.8 · 2026-12-21
+
 - **Minor** Use the lockfile on Vercel, remove the unsupported npm cache option and approve the pinned esbuild installer.
 - **Minor** Animate the Sun’s rays on entering My Orbit and keep them moving when playback pauses.
 - **Minor** Add npm run dev:production with one-time profile name confirmation and a tab-only local library.
-- **Important** Allow a separately approved, read-only music import in Sonexo Native for 15 minutes.
 - **Minor** Avoid an early pause during iOS Picture-in-Picture and keep the YouTube position when switching apps.
 - **Minor** Keep the visible iOS YouTube Picture-in-Picture player across queue transitions and suggest a related track for single-song autoplay.
-- **Important** Add a universal iPhone and iPad app with an offline catalog, Home Screen shortcuts and native sharing for exports.
 - **Minor** Match the iPhone and iPad app icon to the larger white wave on the Sonexo Apple touch icon.
-- **Important** Share the public Sonexo web link from More options or the Home Screen on iPhone and iPad.
 - **Minor** Use the transparent Sonexo squircle on the iPhone and iPad launch screen.
-- **Important** Continue a song at the current timestamp in YouTube or YouTube Music from the native iPhone and iPad player.
 - **Minor** Animate the Sonexo squircle and musical orbits during iPhone and iPad startup with a reduced motion option.
 - **Minor** Show Sonexo’s spiral galaxy only while the native iPhone and iPad app opens.
-- **Important** Sign in to the same Sonexo account on iPhone and iPad using the system browser and a one-time return to the app.
+- **Minor** Route external previous and next controls to the Sonexo queue, including the iOS YouTube player.
 
 ## 1.1.7 · 2026-12-19
 

@@ -967,11 +967,18 @@ const youtubePlayback=(()=>{
  // WebKit puede exponer pictureInPictureElement solo dentro del iframe.
  // La app comunica el modo del sistema, sin acceder al contenido del video.
  window.addEventListener?.('message',event=>{
-  if(event.data!=='sonexo:pip:enter'&&event.data!=='sonexo:pip:leave')return;
+  const trackButton=event.data==='sonexo:track:previous'?'prevAudio':event.data==='sonexo:track:next'?'nextAudio':null;
+  if(!trackButton&&event.data!=='sonexo:pip:enter'&&event.data!=='sonexo:pip:leave')return;
   const run=current;
   if(!event.isTrusted||!run?.slot||!presentation.isIOS()||!run.frame?.contentWindow||
      event.source!==run.frame.contentWindow||
      event.origin!==(run.standard?'https://www.youtube.com':'https://www.youtube-nocookie.com'))return;
+  if(trackButton){
+   if(!run.started||run.ended||run.blocked)return;
+   const button=$(trackButton);
+   if(button&&!button.disabled)button.click();
+   return;
+  }
   run.slot.iosPip=event.data==='sonexo:pip:enter';
   if(run.slot.iosPip){
    cancelNativeWait(run);

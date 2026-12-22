@@ -25,6 +25,8 @@ Why can a 90% match miss the star? What survives a shared link? What happens whe
 
 ## iOS and iPadOS
 
+Now Playing requests previous and next track actions for the Sonexo queue. Rebuild the iOS app to include the YouTube frame bridge. Test a three-song queue from the middle in CarPlay and on the lock screen. Verify that each press changes one song, pause still works and unavailable directions do not seek. Apps opened outside Sonexo manage their own playback.
+
 [Sonexo.xcodeproj](../ios/Sonexo.xcodeproj) has one Swift app target for both device families. Use Xcode 16 or newer with the iOS platform installed. Select the Sonexo scheme and an iPhone or iPad simulator, then press **⌘R**. To run on a device, sign in to Xcode, select your team in **Signing & Capabilities** and choose a unique bundle ID if `app.sonexo.mobile` is unavailable. [Apple's device setup guide](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices) describes pairing and Developer Mode. This repository contains no team ID or signing credentials.
 
 The [map controller](../ios/Sonexo/MapController.swift) opens the live HTTPS map at [www.sonexo.app](https://www.sonexo.app/). WebKit keeps its own persistent store for sessions and settings. A website deployment changes the map the app sees. Rebuild the app for changes to Swift, bundled scripts, the icon or the catalog. The [SwiftUI catalog](../ios/Sonexo/CatalogView.swift) reads [catalog.json](../src/data/catalog.json) directly from the app bundle. Launching its Home Screen shortcut defers network loading until the catalog closes.

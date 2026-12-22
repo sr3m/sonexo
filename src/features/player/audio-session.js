@@ -51,12 +51,17 @@ const audioSessionControls=(()=>{
   const current=owned,{session,actions,metadata}=current;
   if(session.metadata!==metadata){owned=null;return}
   artworkLoaded(song.a);
-  // Si el SDK dejó libre la ficha, completar solo los datos de la pista.
-  if(streaming)return;
+  // Registrar solo navegación en streaming. El proveedor sigue controlando play/pausa.
+  if(!current.seekCleared){
+   current.seekCleared=true;
+   for(const action of ['seekbackward','seekforward']){
+    try{session.setActionHandler(action,null)}catch{}
+   }
+  }
   const handlers={
-   play:()=>{if(audio.paused)toggleAudio()},
+   ...(!streaming&&{play:()=>{if(audio.paused)toggleAudio()},
    pause:()=>{if(!audio.paused)toggleAudio()},
-   stop:stopSample,
+   stop:stopSample}),
    previoustrack:$('prevAudio').disabled?null:()=>$('prevAudio').click(),
    nexttrack:$('nextAudio').disabled?null:()=>$('nextAudio').click()
   };
@@ -64,21 +69,21 @@ const audioSessionControls=(()=>{
    if(actions.has(action)===!!handler)continue;
    try{
     session.setActionHandler(action,handler&&(()=>{
-     if(owned===current&&currentSample===song&&!streaming&&!loadingSample&&session.metadata===metadata)handler();
+     if(owned===current&&actions.has(action)&&currentSample===song&&streaming===current.provider&&!loadingSample&&session.metadata===metadata)handler();
     }));
     if(handler)actions.add(action);
     else actions.delete(action);
    }catch{} // Algunos navegadores solo admiten ciertas acciones.
   }
-  session.playbackState=audio.paused?'paused':'playing';
+  if(!streaming)session.playbackState=audio.paused?'paused':'playing';
  }
  function sync(startingPreview=false){
   const eligible=currentSample?.t&&streaming!==youtubePlayback;
-  const song=eligible&&!loadingSample&&(streaming||audio.src)?currentSample:null;
+  const song=currentSample?.t&&!loadingSample&&(streaming||audio.src)?currentSample:null;
   // Retirar los controles de la pista anterior durante la carga, pero
   // conservar la sesión que ya usamos hasta que arranque la siguiente.
   const continuing=eligible&&loadingSample&&claimedAudio;
-  try{syncAudio(continuing||song&&(isRunning()||startingPreview&&!streaming))}catch{}
+  try{syncAudio(continuing||eligible&&song&&(isRunning()||startingPreview&&!streaming))}catch{}
   try{syncMedia(song)}catch{}
  }
  return {sync,artworkLoaded};

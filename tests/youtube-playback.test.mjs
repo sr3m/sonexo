@@ -2566,3 +2566,22 @@ test('A missing final event advances once only when the active YouTube player re
  assert.equal(timers.size,0);
  api.stop();
 });
+
+test('iOS only accepts track commands from the active player and respects queue boundaries',async()=>{
+ const {api,full,listeners,$,window}=await homeScreenViewer();
+ window.navigator={platform:'MacIntel',maxTouchPoints:5};
+ full.state(1);
+ const source=full.frame.contentWindow={};
+ const calls=[];
+ for(const id of ['prevAudio','nextAudio'])$(id).click=()=>calls.push(id);
+ const message={data:'sonexo:track:next',origin:'https://www.youtube-nocookie.com',source,isTrusted:true};
+ for(const invalid of [{source:{}},{origin:'https://example.org'},{isTrusted:false}])listeners.message({...message,...invalid});
+ $('nextAudio').disabled=true;
+ listeners.message(message);
+ $('nextAudio').disabled=false;
+ listeners.message(message);
+ listeners.message({...message,data:'sonexo:track:previous'});
+ api.stop();
+ listeners.message(message);
+ assert.deepEqual(calls,['nextAudio','prevAudio']);
+});

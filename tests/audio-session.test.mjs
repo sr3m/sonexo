@@ -94,7 +94,8 @@ test('si el servicio de audio deja la ficha libre, Sonexo publica la portada sin
  assert.equal(mediaSession.metadata,null);
  env.streamPlaying=true;sync();
  assert.deepEqual(mediaSession.metadata.artwork,[{src:cover}]);
- assert.equal(handlers.size,1);
+ assert.equal(handlers.size,2);
+ assert(handlers.has('nexttrack'));
  assert.equal(handlers.get('play'),play);
  const sdk=mediaSession.metadata={title:'SDK'};
  const late=image(env.currentSample.a);
@@ -144,7 +145,7 @@ test('el fragmento conserva controles al pausar y los libera al detenerse',()=>{
  assert.equal(handlers.size,0);
 });
 
-test('al cambiar de pista se invalidan los controles anteriores y YouTube queda fuera',()=>{
+test('al cambiar de pista se invalidan los controles anteriores y YouTube conserva play y pausa',()=>{
  const {env,sync,handlers,audioSession,mediaSession}=setup();
  sync();
  const pause=handlers.get('pause');
@@ -158,8 +159,8 @@ test('al cambiar de pista se invalidan los controles anteriores y YouTube queda 
  assert.equal(mediaSession.metadata.title,'Dos');
  env.streaming=env.youtubePlayback;env.streamPlaying=true;sync();
  assert.equal(audioSession.type,'auto');
- assert.equal(mediaSession.metadata,null);
- assert.equal(handlers.size,0);
+ assert.equal(mediaSession.metadata.title,'Dos');
+ assert.deepEqual([...handlers.keys()],['nexttrack']);
 });
 
 test('preparar un fragmento solo solicita la sesiÃ³n para audio nativo disponible',()=>{
@@ -233,4 +234,46 @@ test('sin soporte, con permisos restringidos o acciones parciales la reproducciÃ
  assert.equal(mediaSession.playbackState,'playing');
  env.currentSample=null;sync();
  assert.equal(handlers.size,0);
+});
+
+test('iOS video frame requests track changes without replacing play or pause',()=>{
+ const script=readFileSync(new URL('../ios/Sonexo/PictureInPicture.js',import.meta.url),'utf8');
+ const {mediaSession,handlers}=setup();
+ const host='https://www.sonexo.app',messages=[],events={};
+ const top={postMessage:(...args)=>messages.push(args)};
+ const document={addEventListener:(name,fn)=>events[name]=fn};
+ const location={origin:'https://www.youtube.com',pathname:'/embed/abcdefghijk',search:'?origin='+host};
+ class Video {}
+ const play=()=>{};
+ for(const key of ['seekforward','seekbackward','play','pause'])handlers.set(key,play);
+ Function('window','top','parent','document','location','navigator','HTMLVideoElement',script)(
+  {addEventListener(){}},top,top,document,location,{mediaSession},Video);
+ events.playing({target:new Video(),isTrusted:false});
+ assert(!handlers.has('nexttrack'));
+ events.playing({target:new Video(),isTrusted:true});
+ assert(!handlers.has('seekforward')&&!handlers.has('seekbackward'));
+ assert.equal(handlers.get('play'),play);
+ assert.equal(handlers.get('pause'),play);
+ handlers.get('nexttrack')();
+ handlers.get('previoustrack')();
+ assert.deepEqual(messages,[['sonexo:track:next',host],['sonexo:track:previous',host]]);
+});
+
+test('streaming track controls follow the queue and expire when the provider changes',()=>{
+ const {env,sync,buttons,handlers,clicks}=setup();
+ env.streaming=env.youtubePlayback;
+ env.streamPlaying=true;
+ buttons.prevAudio.disabled=false;
+ sync();
+ const next=handlers.get('nexttrack');
+ next();
+ handlers.get('previoustrack')();
+ buttons.nextAudio.disabled=true;
+ sync();
+ next();
+ const prev=handlers.get('previoustrack');
+ env.streaming={};
+ sync();
+ prev();
+ assert.deepEqual(clicks,['next','prev']);
 });

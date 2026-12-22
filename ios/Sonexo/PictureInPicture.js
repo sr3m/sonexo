@@ -1,11 +1,28 @@
 // WebKit delivers presentation events in the document that owns the media.
-// Relay only the system's PiP state from a direct YouTube embed to Sonexo.
+// Relay PiP state and system track requests from a direct YouTube embed to Sonexo.
 (() => {
     if (window === top || parent !== top ||
         !['https://www.youtube.com', 'https://www.youtube-nocookie.com'].includes(location.origin) ||
         !/^\/embed\/[\w-]{11}\/?$/.test(location.pathname)) return;
     const host = new URLSearchParams(location.search).get('origin');
     if (host !== 'https://www.sonexo.app' && host !== 'https://sonexo.app') return;
+
+    // The playing frame can own Now Playing even when Sonexo owns the queue.
+    function trackControls(event) {
+        if (!event.isTrusted || !(event.target instanceof HTMLVideoElement)) return;
+        const session = navigator.mediaSession;
+        if (!session) return;
+        const actions = {
+            seekbackward: null,
+            seekforward: null,
+            previoustrack: () => parent.postMessage('sonexo:track:previous', host),
+            nexttrack: () => parent.postMessage('sonexo:track:next', host)
+        };
+        for (const [action, handler] of Object.entries(actions)) {
+            try { session.setActionHandler(action, handler); } catch {} // Optional WebKit action.
+        }
+    }
+    document.addEventListener('playing', trackControls, true);
 
     let active = false;
     function signal(next) {
