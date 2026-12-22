@@ -122,6 +122,11 @@ function loopEdge(d,atStart,atEnd,ratio=1){
  };
 }
 
+function previewVolume(el,value){
+ if(typeof previewMeter!=='undefined')return previewMeter.level(el,value);
+ if(value!=null)el.volume=value;
+ return el.volume;
+}
 const loopMotion=(()=>{
  let binding=null,frame=0,nextFrame=0,progress=0,held=false;
  let branchFrame=0,deferred=false;
@@ -150,25 +155,26 @@ const loopMotion=(()=>{
   }
   // Conservar cualquier cambio de volumen del oyente. Algunos dispositivos
   // solo aceptan volumen físico. Mantener allí la salida nativa del audio.
-  if((locked&&factor!==1)||!Number.isFinite(audio.volume))return;
-  if(baseVolume==null||Math.abs(audio.volume-lastVolume)>.0001)baseVolume=audio.volume;
+  const volume=previewVolume(audio);
+  if((locked&&factor!==1)||!Number.isFinite(volume))return;
+  if(baseVolume==null||Math.abs(volume-lastVolume)>.0001)baseVolume=volume;
   try{
    const target=baseVolume*factor;
-   audio.volume=target;
-   lastVolume=audio.volume;
+   lastVolume=previewVolume(audio,target);
    locked=Math.abs(target-lastVolume)>.05;
   }catch{locked=true}
   if(factor===1){baseVolume=lastVolume=undefined;locked=false}
  }
  function getVolume(){
-  return baseVolume!=null&&Math.abs(audio.volume-lastVolume)<.0001?baseVolume:audio.volume;
+  const value=previewVolume(audio);
+  return baseVolume!=null&&Math.abs(value-lastVolume)<.0001?baseVolume:value;
  }
  function setVolume(value){
   if(streaming||!Number.isFinite(value))return false;
   const target=value*gain;
-  audio.volume=target;
-  if(Math.abs(audio.volume-target)>.01)return false;
-  baseVolume=value;lastVolume=audio.volume;
+  lastVolume=previewVolume(audio,target);
+  if(Math.abs(lastVolume-target)>.01)return false;
+  baseVolume=value;
   if(loopOn)project();
   return true;
  }

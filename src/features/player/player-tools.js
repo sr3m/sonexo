@@ -198,7 +198,7 @@ const playerTools=(()=>{
   let n;
   try{n=await output?.getVolume?.()}catch{}
   if(stamp!==revision)return;
-  render(n);
+  render(uniformVolume.display(output,n));
   if(focus&&!panel.hidden&&!level.hidden)level.focus({preventScroll:true});
  }
  async function adjust(n){
@@ -209,7 +209,7 @@ const playerTools=(()=>{
   // El iframe confirma el valor al recibir su siguiente mensaje. Ignorar
   // lecturas anteriores mientras se está arrastrando el control.
   try{
-   const ok=await output.setVolume(n);
+   const ok=await uniformVolume.adjust(output,n);
    if(stamp!==revision)return;
    if(!ok)throw Error();
    verify=setTimeout(async()=>{
@@ -217,6 +217,7 @@ const playerTools=(()=>{
     try{actual=await output.getVolume()}catch{}
     if(stamp!==revision)return;
     changing=false;
+    actual=uniformVolume.display(output,actual);
     locked=!Number.isFinite(actual)||Math.abs(actual-n)>.025;
     render(actual);
    },450);
@@ -225,7 +226,7 @@ const playerTools=(()=>{
   }
  }
  function volumeChanged(n){
-  if(output===streaming&&!changing&&!locked&&Number.isFinite(n))render(n);
+  if(output===streaming&&!changing&&!locked&&Number.isFinite(n))render(uniformVolume.display(output,n));
  }
  level.oninput=()=>adjust(Number(level.value)/100);
  mute.onclick=()=>adjust(Number(level.value)?0:(previous||50)/100);

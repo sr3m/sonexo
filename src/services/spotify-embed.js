@@ -92,6 +92,7 @@ const spotifyEmbed=(()=>{
    controller.addListener('ready',()=>{
     if(current!==run)return;
     clearTimeout(run.timer);
+    cb.level?.(run.id);
     cb.ready('Pulsa ▶ en Spotify','Press ▶ in Spotify');
     // Un navegador puede exigir otro gesto al cambiar de iframe.
     run.timer=setTimeout(()=>{

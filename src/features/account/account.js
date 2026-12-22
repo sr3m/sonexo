@@ -168,6 +168,7 @@ function accountPanel(action) {
   const resume=youtubePlayback.lastVideo?.();
   const track=v.t?'<div class="playbackTrack"><b>'+esc(v.title)+'</b><small>'+esc(v.artist)+'</small></div>':'';
   const preferences=!videoMode&&auto?.markup();
+  const levels=!videoMode&&typeof uniformVolume!=='undefined'?uniformVolume.markup():'';
   const selected=connected?'<div class="playbackSource"><b>'+esc(names[serviceName]||'YouTube')+'</b>'+
     '<button class="smallLink" id="disconnectMusic">'+(youtube?tr('Dejar de usar YouTube','Stop using YouTube'):
      connected===spotifyPlayback&&spotifyPlayback.managed?tr('Dejar de usar Spotify','Stop using Spotify'):tr('Desconectar','Disconnect'))+'</button></div>':'';
@@ -182,7 +183,7 @@ function accountPanel(action) {
     (track?'<div class="playbackCurrent">'+track+
       (youtube||preferences?'<button class="smallLink" id="changeTrackVideo">'+tr('Otro video','Change video')+ic('next')+'</button>':'')+'</div>':'')+
     (problem ? '<p class="playbackWarning" role="alert">'+esc(problem)+'</p>'+retry : '')+
-    (preferences?'<div class="playbackGroup">'+preferences+'</div>':'')+
+    (preferences||levels?'<div class="playbackGroup">'+(preferences||'')+levels+'</div>':'')+
     '<h3>'+tr('Servicios de música','Music services')+'</h3><div class="playbackGroup">'+
     (selected||loading||choices)+quickVideo+spotifyChoice+profileLink+
     '<button class="provider" id="scAccount">'+ic('soundcloud')+'<span><b>SoundCloud</b><small>'+
@@ -201,6 +202,7 @@ function accountPanel(action) {
   if($('changeTrackVideo'))$('changeTrackVideo').onclick=()=>accountPanel('video');
   const status=$('connectionStatus');
   auto?.bind(v);
+  if(levels)uniformVolume.bind();
   if(!videoMode)$('youtubeSignIn').onclick=e=>youtubePlayback.openExternal(e.currentTarget,true);
   if(!videoMode&&musicUrl)$('youtubeMusic').onclick=e=>{
     if(streaming===youtubePlayback)youtubePlayback.openExternal(e.currentTarget,false,true);

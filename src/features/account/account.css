@@ -141,3 +141,21 @@
 .playbackExtra { margin-top:14px }
 .playbackExtra summary { padding:12px 0; cursor:pointer; font-size:15px; color:var(--accent) }
 .videoSelection #videoChoices { max-height:none; overflow:visible }
+
+.volumeSettings { padding:12px 0; text-align:left }
+.videoPreference + .volumeSettings { border-top:1px solid #ffffff16 }
+.volumeSettings label, #volumeTrim { display:flex; align-items:center; gap:8px }
+.volumeSettings label { flex-wrap:wrap; justify-content:space-between; font-size:15px }
+.volumeSettings select {
+ field-sizing:content; width:auto; max-width:100%; min-height:40px; padding:6px 10px; margin:0;
+ color:inherit; background:#ffffff0d; border:1px solid #ffffff24; border-radius:10px;
+ font:inherit; font-size:16px; cursor:pointer; color-scheme:dark;
+}
+.volumeSettings select option { background:#202027; color:white }
+#volumeState { display:block; color:#bbbcc4; font-size:13px; line-height:1.4; margin-top:4px }
+#volumeTrim { margin-top:10px; font-size:14px; flex-wrap:wrap }
+#volumeTrim span { margin-right:auto }
+#volumeTrim button { background:#ffffff10; border-radius:50%; width:42px; height:42px; font-size:20px; color:inherit }
+#trackDb { min-width:48px; font-variant-numeric:tabular-nums; text-align:center }
+#volumeTrim[hidden], #clearVolume[hidden] { display:none }
+#clearVolume { margin:8px 0 0; padding:6px 0 }

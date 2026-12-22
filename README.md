@@ -512,6 +512,12 @@ Open **More → Playback → Change video**. The **Back** arrow at the top left 
 
 Use **More → Saved** for your library and **More → Playback** for music services and preferences. The [player](src/features/player/player.js) follows the center before playback and the active track afterward. Select a service beside the player or use the mobile source selector. [Account settings](src/features/account/account.js) remember the browser's choice. Sign-in, playback and playlist export use separate authorizations.
 
+### Normalize volume
+
+Open **More → Playback → Normalize volume**. **Normal** is the default. Choose **Quiet**, **Loud** or **Off** to change it. The panel identifies live measurement, estimated levels and sources that require their own volume controls.
+
+While listening, use **−** or **+** beside **This track** to correct a recording. Sonexo remembers the change on this device. After three distinct corrections on a service, it estimates a starting level for other tracks there. **Clear learned levels** resets these adjustments. See [how it works](docs/README.md#volume-normalization) and the [playback guide](https://github.com/sr3m/sonexo/wiki/Playback#normalize-volume).
+
 ### Sonexo Native
 
 A profile with Google as a sign-in method can grant [Sonexo Native](docs/README.md#sonexo-native) 15 minutes of read-only access to My Orbit, likes, play and search counts, bookmarks and playlists. Approve only a request you started on your computer. Imported copies remain on that device. The local web preview started with `npm run dev:production` only confirms a display name.

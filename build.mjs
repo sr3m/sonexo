@@ -43,6 +43,8 @@ const scripts = [
   'services/recommendations.js',
   'features/map/discovery.js',
   'features/map/interactions.js',
+  'features/player/volume.js',
+  'features/player/preview-meter.js',
   'features/player/previews.js',
   'features/player/next-in-loop.js',
   'features/player/affinity-loop.js',
@@ -225,11 +227,14 @@ self.postMessage(textures,textures);`);
     bundle(['features/share/solar-lens.js','features/share/flight-sky.js','features/share/orbit-flight.js']),
     'return orbitFlight(arrive,route);}'
   ].join('\n'));
+  const loudness = compact(bundle(['features/player/loudness-processor.js']));
+  new Script(loudness, {filename:'loudness-processor.js'});
   const config = serviceConfig();
   const js = compact([
     "(async () => {\n'use strict';",
     `const loadFlight=()=>import("/assets/orbit-flight.js?v=${fingerprint(flight)}");`,
     `const loadStoryMedia=()=>import("/assets/mediabunny.js?v=${fingerprint(media)}");`,
+    `const loudnessUrl="/assets/loudness-processor.js?v=${fingerprint(loudness)}";`,
     `const solarWorkerUrl="/assets/solar-worker.js?v=${fingerprint(solarWorker)}";`,
     bundle(['core/orbit.js']).replace('export function applyOrbit','function applyOrbit'),
     identityPreview ? readFileSync(new URL('./scripts/identity/preview.js',import.meta.url),'utf8') :
@@ -281,6 +286,7 @@ self.postMessage(textures,textures);`);
     'assets/sonexo.js': js,
     'assets/profile-start.js': identityPreview ? '/* Tab storage only. */' : compact(bundle(['features/account/profile-start.js'])),
     'assets/solar-worker.js': solarWorker,
+    'assets/loudness-processor.js': loudness,
     'assets/orbit-flight.js': flight,
     'assets/mediabunny.js': media,
   };

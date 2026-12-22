@@ -132,7 +132,8 @@ test('Una cuenta activa reproduce en Sonexo y conserva la cola tras usar YouTube
 });
 
 function setupPlayerTools(){
- const code=readFileSync(new URL('../src/features/player/player-tools.js',import.meta.url),'utf8');
+ const code=['volume','player-tools'].map(name=>
+  readFileSync(new URL('../src/features/player/'+name+'.js',import.meta.url),'utf8')).join('\n');
  const nodes={},events={},opened=[];
  let selected,focus;
  const $=id=>nodes[id]??={id,hidden:true,dataset:{},before(){},addEventListener(){},getBoundingClientRect:()=>({width:0}),classList:{toggle(k,v){this[k]=v}},
@@ -141,7 +142,7 @@ function setupPlayerTools(){
  const media={matches:false,addEventListener:(k,fn)=>events[k]=fn};
  const actions=new Set();
  $('playerOptions').firstElementChild={style:{},append:el=>actions.add(el)};
- const env={$,keyOf:v=>v.t,galaxies:{panelView:v=>opened.push(v)},document:{addEventListener:(k,fn)=>events[k]=fn,
+ const env={$,read:(_,fallback)=>fallback,keyOf:v=>v.t,galaxies:{panelView:v=>opened.push(v)},document:{addEventListener:(k,fn)=>events[k]=fn,
   createComment:()=>({replaceWith:el=>actions.delete(el)})},
   matchMedia:()=>media,graph:{},cur:track,
   currentSample:null,loadingSample:false,sampleRequest:0,idleSource:()=>'youtube',

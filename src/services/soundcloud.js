@@ -105,6 +105,7 @@ const soundcloudPlayback=(()=>{
   on('READY',()=>{
    clearTimeout(run.timer);
    widget.getDuration(ms=>{if(current===run&&ms>0)run.duration=ms});
+   cb.level?.(id);
    cb.ready('Pulsa ▶ en SoundCloud','Press ▶ in SoundCloud');
    widget.play();
   });

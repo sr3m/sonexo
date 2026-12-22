@@ -299,7 +299,7 @@ const youtubePlayback=(()=>{
    run.slot.events=null;
    if(!run.ended&&!idsOf(next).length)run.player.pauseVideo();
    handoff={next:key(next),slot:run.slot,player:run.player,frame:run.frame,
-    silent:run.silent,fullscreen:run.fullscreen,muted:continuing&&run.intentionalMute};
+    silent:run.silent,fullscreen:run.fullscreen,muted:run.intentionalMute};
   }
   const saved=handoff;
   queueMicrotask(()=>{if(handoff===saved)discardHandoff()});
@@ -337,10 +337,15 @@ const youtubePlayback=(()=>{
   const value=p.getVolume();
   if(Number.isFinite(value))return limit(value,0,100)/100;
  }
- function setVolume(value){
+ function setVolume(value,automatic=false){
   const p=volumePlayer();
   if(!p?.setVolume||!Number.isFinite(value))return false;
   const level=Math.round(limit(value,0,1)*100);
+  if(automatic){
+   if(!level||p.isMuted?.())return false;
+   p.setVolume(level);
+   return true;
+  }
   if(level===0&&p.mute)p.mute();
   else{
    p.setVolume(level);
@@ -778,6 +783,7 @@ const youtubePlayback=(()=>{
        if(transfer.muted)e.target.mute?.();
       }catch{}
      }
+     if(!transfer)cb.level?.(id);
      if(run.paused){
       cb.ready?.('Pulsa ▶ para continuar en YouTube','Press ▶ to resume YouTube');
       return;
@@ -899,6 +905,7 @@ const youtubePlayback=(()=>{
     bindPip(true);
     buffering();
     run.watchdog=setTimeout(timedOut,14000);
+    cb.level?.(id);
     try{pip.player.loadVideoById(selection)}catch{closePip(true)}
     return;
    }
@@ -910,6 +917,7 @@ const youtubePlayback=(()=>{
      buffering();
      if(alive())whenVisible(run,()=>{
       if(!run.intentionalMute)soundOn(run.player);
+      cb.level?.(id);
       run.monitor();run.player.loadVideoById(selection);checkGesture();
      });
      return;

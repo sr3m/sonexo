@@ -485,6 +485,25 @@ When the visible and audible songs differ, identify the map center, `queue[posit
 
 A saved YouTube choice wins. Keyed searches use API candidates. Public links and the bundled index have limited coverage. Up to five alternatives can be tried before playback starts. A deliberate pause must stop advancement. Docking and detaching reuse the same viewer.
 
+### Volume normalization
+
+Open **More → Playback → Normalize volume**. The [volume controller](../src/features/player/volume.js) keeps the listener's master volume separate from per-track corrections and Affinity Loop fades. **Normal** is the default. **Off** restores the listening level and preserves saved corrections for later.
+
+| Mode | Target for measured previews | Initial adjustment on a volume-only player |
+|---|---|---|
+| Quiet | −18 LUFS | −7 dB |
+| Normal | −14 LUFS | −3 dB |
+| Loud | −11 LUFS | 0 dB |
+| Off | Bypass | Bypass |
+
+**Live measurement.** The [preview graph](../src/features/player/preview-meter.js) loads a [48 kHz AudioWorklet](../src/features/player/loudness-processor.js) on demand. It uses the K-weighting filters, 400 ms blocks at 100 ms intervals, absolute and relative gates, and four-phase peak interpolation in [ITU-R BS.1770-5](https://www.itu.int/rec/R-REC-BS.1770/en). It measures the part of a mono or stereo preview heard so far. The estimate updates every half second. Each deck limits positive gain to 6 dB, waits three seconds before boosting and aims for a true peak at or below −1 dBTP. A short or dynamic recording can finish below the target. A preview never determines the loudness of a full recording. Incompatible browsers, data saver and missing cross-origin permission fall back to ordinary playback.
+
+**Estimated level.** YouTube, MusicKit, SoundCloud and the Spotify Web Playback SDK expose player controls on supported devices. Their volume curves vary. Sonexo applies a bounded relative adjustment through those controls and verifies the result. The Spotify embed and players that reject volume changes keep their own controls. Sonexo cannot measure these streams or control external apps, hardware volume or CarPlay output.
+
+**This track.** Use the two buttons to adjust a recording in 1 dB steps within ±6 dB and the available headroom. After three distinct track adjustments on one service, new tracks use the rounded median of up to nine recent adjustments on that service. The volume slider, mute and fades never train the estimate. Up to 160 corrections and the mode stay in local browser storage, separate by Sonexo profile. Use **Clear learned levels** to remove them. Preview measurements stay in memory. The feature never opens the microphone, stores audio or sends audio to a server.
+
+Run `node --test tests/volume.test.mjs tests/player.test.mjs` to check reference tones, peak handling, silence, provider handoff, crossfades and late callbacks.
+
 ### Spotify sign-in and playback
 
 Register the exact Spotify return URL `https://www.sonexo.app/`. A local loopback URL must include its port. Set `SONEXO_SPOTIFY_CLIENT_ID` and keep the client secret out of the app. Public browser authorization and direct export are disabled at build time when `SONEXO_SPOTIFY_PAUSED=1` or a profile restriction is present. Embeds remain available.

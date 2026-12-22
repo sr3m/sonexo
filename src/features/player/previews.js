@@ -82,7 +82,7 @@ const previewMix=(()=>{
   staged=null;
   detach(el);
   el.pause();el.removeAttribute('src');el.load();
-  spare=el;
+  spare=previewMeter.release(el);
  }
  function prepare(v,sample){
   if(!sample||!loopOn||streaming||currentService()||
@@ -103,7 +103,7 @@ const previewMix=(()=>{
   el.onerror=el.onended=()=>{if(staged===stage)discard()};
   el.onwaiting=()=>{
    if(staged!==stage||!stage.requested)return;
-   stage.ready=false;stage.window=0;el.volume=0;
+   stage.ready=false;stage.window=0;previewVolume(el,0);
    loopMotion.project();
   };
   el.onplaying=()=>{
@@ -111,6 +111,7 @@ const previewMix=(()=>{
    if(!stage.window)stage.window=Math.max(.001,audio.duration-audio.currentTime);
    stage.ready=true;
   };
+  previewMeter.prepare(el,v);
   el.preload='auto';el.src=sample.url;
  }
  function pause(){
@@ -137,7 +138,7 @@ const previewMix=(()=>{
   // descarga tarda, la rampa se comprime en el tiempo que aún queda.
   if(!stage.ready||(el.paused&&!audio.paused))return 1;
   const angle=Math.PI*.5*loopEase(1-remaining/stage.window);
-  try{el.volume=volume*Math.sin(angle)}
+  try{previewVolume(el,volume*Math.sin(angle))}
   catch{blocked=true;discard();return 1}
   return Math.cos(angle);
  }

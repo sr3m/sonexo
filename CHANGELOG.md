@@ -13,6 +13,7 @@
 - **Important** Share the public Sonexo web link from More options or the Home Screen on iPhone and iPad.
 - **Important** Continue a song at the current timestamp in YouTube or YouTube Music from the native iPhone and iPad player.
 - **Important** Sign in to the same Sonexo account on iPhone and iPad using the system browser and a one-time return to the app.
+- **Important** Normalize compatible previews on-device and remember track volume adjustments across supported music services.
 
 ## 1.1.8 · 2026-12-21
 

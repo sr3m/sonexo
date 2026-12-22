@@ -5,7 +5,7 @@ import test from 'node:test';
 import {setImmediate as flush} from 'node:timers/promises';
 
 const source=readFileSync(new URL('../src/core/versions.js',import.meta.url),'utf8')+'\n'+
- ['previews','next-in-loop','affinity-loop','loop-motion','music-services','audio-session','player'].map(name=>
+ ['volume','preview-meter','previews','next-in-loop','affinity-loop','loop-motion','music-services','audio-session','player'].map(name=>
  readFileSync(new URL('../src/features/player/'+name+'.js',import.meta.url),'utf8')
 ).join('\n');
 
@@ -20,7 +20,7 @@ test('La portada comparte el alto de las filas de la canción, sin incluir los v
  assert.match(css,/#playerMain #playerArt\s*\{[^}]*position: absolute[^}]*inset: 0 auto 0 0/);
 });
 
-function setup({auto,spotifyEmbed,compare,fetchTracks,idleOrbit,myOrbit,connected=true,fail=false,mobile=false,fixedVolume=false,appleToken='',hostname='localhost',apple=async()=>[],pendingService=null,appleSessionProblem=()=>''}={}){
+function setup({volumeMode='off',auto,spotifyEmbed,compare,fetchTracks,idleOrbit,myOrbit,connected=true,fail=false,mobile=false,fixedVolume=false,appleToken='',hostname='localhost',apple=async()=>[],pendingService=null,appleSessionProblem=()=>''}={}){
  const album={id:'disc',title:'Tres',artist:'Grupo',complete:true,tracks:['Uno','Dos','Tres'],url:'https://music.apple.com/album/1'};
  if(mobile)Object.assign(album,{
   id:'1122782080',title:'Parachutes',artist:'Coldplay',tracks:['Parachutes','Yellow','Sparks'],
@@ -84,7 +84,7 @@ function setup({auto,spotifyEmbed,compare,fetchTracks,idleOrbit,myOrbit,connecte
   stop(v){stopped.push(v?.id)},pause(){videos.at(-1).cb.pause()},resumeAudio(){videos.at(-1).cb.playing()}
  };
  const graph={records:[]};
- const storage=new Map();
+ const storage=new Map([['volumeMode',volumeMode]]);
  const env={
   read:key=>storage.get(key)??[],save:(key,data)=>storage.set(key,data),
   soundcloudPlayback:{...provider,service:'soundcloud'},idleOrbit,myOrbit,picture:album=>album.title,loadArt(){},finishOrbitZoom:v=>finished.push(v),
@@ -101,7 +101,7 @@ function setup({auto,spotifyEmbed,compare,fetchTracks,idleOrbit,myOrbit,connecte
  const api=spanishModule(...Object.keys(env),source+`
  function go(v,_,start,disc,origin){moves.push([v.id,origin?.id]);cur=v}
  function accountPanel(){notify(fullProblem)}
- return {syncPlayer,playFromService,playAt,loopMotion,playQueue,playSample,followServiceSelection,toggleQueuedNext,loopCandidate,
+ return {uniformVolume,syncPlayer,playFromService,playAt,loopMotion,playQueue,playSample,followServiceSelection,toggleQueuedNext,loopCandidate,
   samples,audio,activeDeck:()=>audio,isRunning,current:()=>currentSample,choosePreview:()=>playAt(position,1,true)};
  `)(...Object.values(env));
  if(!mobile)for(const v of tracks)api.samples.set(v.id,{url:'https://audio.example/'+v.t,link:album.url});
@@ -857,8 +857,8 @@ test('el servicio de música conserva la sesión entre pistas y la suelta antes 
 });
 
 const closeTo=(actual,expected)=>assert(Math.abs(actual-expected)<1e-8,actual+' ≠ '+expected);
-async function crossfade(){
- const player=setup({connected:false});
+async function crossfade(volumeMode='off'){
+ const player=setup({connected:false,volumeMode});
  const {playSample,tracks,graph,audio,$}=player;
  graph.records=[{v:tracks[1],depth:0,parent:-1,score:9},{v:tracks[2],depth:0,parent:-1,score:8}];
  audio.volume=.6;
@@ -1313,4 +1313,39 @@ test('Repeated playback events preserve the button icons until playback or the p
  mix.dataset.personal='true';syncPlayer();syncPlayer();
  assert.equal(mix.textContent,'Reproducir playlist');
  assert.deepEqual([toggles,mixes],[2,2]);
+});
+
+test('The master survives preview handoff, fades and a switch back to native levels',async()=>{
+ const {audio,decks,$,loopMotion,uniformVolume,activeDeck}=await crossfade('normal');
+ const gain=10**(-3/20);
+ closeTo(audio.volume,.6*gain);
+ uniformVolume.bind();
+ tick(audio,27);tick(audio,28.5);
+ closeTo(audio.volume**2+decks[1].volume**2,(.6*gain)**2);
+ $('volumeDown').onclick();
+ closeTo(audio.volume,.6*Math.SQRT1_2*10**(-4/20));
+ closeTo(decks[1].volume,.6*Math.SQRT1_2*gain);
+ finish(audio);await flush();
+ closeTo(activeDeck().volume,.6*gain);
+ closeTo(loopMotion.getVolume(),.6);
+ $('volumeMode').onchange({target:{value:'off'}});
+ closeTo(activeDeck().volume,.6);
+});
+
+test('The current provider alone can register its real edition for the next volume change',async()=>{
+ const {startAlbum,calls,provider,$,uniformVolume}=setup({volumeMode:'normal'});
+ let raw=.9;
+ provider.getVolume=()=>raw;
+ provider.setVolume=n=>{raw=n;return true};
+ startAlbum();await flush();
+ calls[0].cb.level('songA');await flush();
+ closeTo(raw,.9*10**(-3/20));
+ calls[0].cb.ended();await flush();
+ calls[1].cb.level('songB');await flush();
+ calls[0].cb.level('songA');
+ uniformVolume.bind();
+ $('volumeDown').onclick();
+ assert.equal(uniformVolume.settings('apple|disc:dos|songB').trim,-1);
+ assert.equal(uniformVolume.settings('apple|disc:uno|songA').trim,0);
+ uniformVolume.end();
 });

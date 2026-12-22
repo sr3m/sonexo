@@ -93,7 +93,8 @@ test('La página carga su CSS, JS y logo por separado', () => {
   for (const path of readdirSync(dir, {recursive:true})) {
     if (!/\.(css|js)$/.test(path)) continue;
     const name=path.replaceAll('\\','/');
-    const file = ['features/share/solar-lens.js','features/share/flight-sky.js','features/share/orbit-flight.js'].includes(name)
+    const file = name==='features/player/loudness-processor.js' ? output['assets/loudness-processor.js']
+      : ['features/share/solar-lens.js','features/share/flight-sky.js','features/share/orbit-flight.js'].includes(name)
       ? output['assets/orbit-flight.js'] : name==='features/account/profile-start.js' ? output['assets/profile-start.js'] : output['assets/sonexo.' + path.split('.').pop()];
     assert.equal(file.split('/* ' + path.replaceAll('\\','/') + ' */').length, 2, path);
   }

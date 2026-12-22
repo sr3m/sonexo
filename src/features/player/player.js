@@ -183,6 +183,13 @@ function syncPlayer({startingPreview=false}={}){
  if(typeof audioSessionControls!=='undefined')audioSessionControls.sync(startingPreview);
 }
 let seeking=false,playbackFraction=0,resumeFraction=0;
+function releasePreview(){
+ const next=previewMeter.release(audio);
+ if(next!==audio){
+  audio.onplay=audio.onpause=audio.ontimeupdate=audio.onplaying=audio.onended=audio.onerror=null;
+  audio=next;bindPreview();
+ }
+}
 function resetAudio(handoff,nextVideo){
  nextSongPeek.close();
  pipNext=undefined;
@@ -193,6 +200,7 @@ function resetAudio(handoff,nextVideo){
  ++sampleRequest;previewRetry=false;
  if(!nextVideo||nextVideo.id!==preparedVideo)cancelVideoPlan();
  else preparedVideo='';
+ uniformVolume.end();
  streaming?.stop(nextVideo);
  audio.onended=audio.onerror=audio.onplaying=null;
  if(!audio.paused)audio.pause();
@@ -200,10 +208,11 @@ function resetAudio(handoff,nextVideo){
  streaming=null;streamPlaying=false;
  if(audio.src){audio.removeAttribute('src');audio.load()}
  updateSeek(0);
+ releasePreview();
  if(handoff){
   audio.onplay=audio.onpause=audio.ontimeupdate=null;
   previewMix.recycle(audio);
-  handoff.el.volume=audio.volume;
+  previewVolume(handoff.el,previewVolume(audio));
   audio=handoff.el;bindPreview();
  }
 }
@@ -292,6 +301,7 @@ function skipMissing(token,dir){
 async function resumeAudio(token,dir=1){
  // Solicitar la sesión dentro del gesto, antes de iniciar el audio nativo.
  syncPlayer({startingPreview:true});
+ previewMeter.resume();
  try{await audio.play()}
  catch(e){
   if(token!==sampleRequest)return;
@@ -408,6 +418,10 @@ async function playAt(index,dir=1,previewOnly=false,video=false,issue=null,direc
    };
    try{
     await provider.play(v,{
+     level(id){
+      if(valid())uniformVolume.ready(provider,
+       provider===youtubePlayback?'youtube':provider.service||'apple',v.id+'|'+(id||''));
+     },
      options(rows,id){
       if(valid()&&provider===youtubePlayback)videoList.show(v,rows,id);
      },
@@ -447,18 +461,28 @@ async function playAt(index,dir=1,previewOnly=false,video=false,issue=null,direc
   setPlayerNote('Buscando fragmento…','Finding a preview…');
   const direct=samples.get(v.id),touch=!!navigator.maxTouchPoints;
   let retried=false;
-  function open(sample,alreadyPlaying=false){
+  function open(sample,alreadyPlaying=false,plain=false){
    const sourceToken=token;
    if(token!==sampleRequest)return;
    if(!sample)return skipMissing(token,dir);
    $('storeLink').href=sample.link;$('storeLink').textContent='Apple Music';
    $('storeLink').hidden=true;
    credit(v);
+   const key=alreadyPlaying?previewMeter.info(audio)?.key:previewMeter.prepare(audio,v,plain);
+   if(key)uniformVolume.preview(audio,key,loopMotion);
    if(!alreadyPlaying)audio.src=sample.url;
    audio.onerror=async()=>{
     if(sourceToken!==sampleRequest)return;
+    // CORS can forbid analysis while native playback is still available.
+    const retryPlain=previewMeter.info(audio)?.cors&&audio.readyState===0;
+    audio.onerror=null;
+    releasePreview();
+    if(retryPlain){
+     token=++sampleRequest;
+     return open(sample,false,true);
+    }
     if(retried){skipMissing(token,dir);return}
-    retried=true;audio.onerror=null;cancelPreviewPlan();
+    retried=true;cancelPreviewPlan();
     const retryToken=++sampleRequest;
     loadingSample=true;syncPlayer();
     try{
@@ -677,11 +701,15 @@ function setPlaybackPosition(fraction,seconds){
  loopMotion.seek(fraction,seconds);
 }
 function bindPreview(){
- audio.onplay=syncPlayer;
+ audio.onplay=()=>{
+  previewMeter.resume();
+  syncPlayer();
+ };
  audio.onpause=()=>{
   // Al terminar, `pause` precede a `ended`. Este último avanza o cierra la cola.
-  if(audio.ended)return;
+  if(audio.ended||!audio.paused)return;
   previewMix.pause();
+  previewMeter.pause();
   syncPlayer();
  };
  audio.ontimeupdate=()=>{

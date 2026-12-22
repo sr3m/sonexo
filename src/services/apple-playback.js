@@ -288,6 +288,7 @@ const applePlayback=(()=>{
      else callbacks.pause();
     };
     listen(run);
+    callbacks.level?.(song.id);
     await music.play();
     if(current!==run)return;
     if(music.isPlaying!==false)run.signal(true);

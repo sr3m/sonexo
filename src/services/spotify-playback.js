@@ -449,6 +449,7 @@ const spotifyPlayback = (() => {
    if (current !== t) return;
    if(!local.id)throw Error(unavailable());
    t.uri = uri;
+   callbacks.level?.(uri);
    t.sent = true;
    t.deadline = setTimeout(() => { if (current === t) failTrack(tr('Spotify tardó demasiado en iniciar el audio.','Spotify took too long to start playback.')); }, 15000);
    const start=()=>api('/me/player/play?device_id=' + encodeURIComponent(local.id),{
