@@ -92,6 +92,8 @@ npm start
 
 Open [127.0.0.1:3000](http://127.0.0.1:3000/). The bundled map, comparisons and affinity calculations work without provider accounts. External catalogs and audio need a connection. Test accounts in memory last until the server restarts.
 
+Already have a clone? [Sync it after deployment](docs/README.md#sync-local-copies) and compare its commit with the [live build](https://www.sonexo.app/version.json). The wiki has a separate Git history.
+
 | Command | Purpose |
 |---|---|
 | `npm start` | Run the local server. Press Ctrl+C to stop it. Override the port with `PORT`. |
@@ -514,9 +516,9 @@ Use **More → Saved** for your library and **More → Playback** for music serv
 
 ### Normalize volume
 
-Open **More → Playback → Normalize volume**. **Normal** is the default. Choose **Quiet**, **Loud** or **Off** to change it. The panel identifies live measurement, estimated levels and sources that require their own volume controls.
+Open **Playback → Normalize volume**. On mobile, open **More options** first. **Normal** is the default. Choose **Quiet**, **Loud** or **Off** to change it. The panel identifies live measurement, estimated levels and sources that require their own volume controls. For a walkthrough, open **How Sonexo works** and find **Normalize volume**.
 
-While listening, use **−** or **+** beside **This track** to correct a recording. Sonexo remembers the change on this device. After three distinct corrections on a service, it estimates a starting level for other tracks there. **Clear learned levels** resets these adjustments. See [how it works](docs/README.md#volume-normalization) and the [playback guide](https://github.com/sr3m/sonexo/wiki/Playback#normalize-volume).
+While listening, use **−** or **+** beside **This track** to correct a recording. Sonexo remembers the change on this device. After you adjust three different tracks on one service, it estimates a starting level for other tracks there. **Clear learned levels** resets these adjustments. See [how it works](docs/README.md#volume-normalization) and the [playback guide](https://github.com/sr3m/sonexo/wiki/Playback#normalize-volume).
 
 ### Sonexo Native
 

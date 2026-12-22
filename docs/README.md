@@ -11,9 +11,10 @@ Why can a 90% match miss the star? What survives a shared link? What happens whe
 | Explain a match | [Affinity](#affinity) · [Harmony and lyrics](#harmony-and-lyrics) |
 | Investigate rendering | [Map and camera](#map-and-camera) · [Performance measurements](#performance-measurements) |
 | Debug track changes | [Shuffle and Loop](#shuffle-and-loop) · [Playback](#playback) · [Second screen](#second-screen) |
+| Balance loud and quiet songs | [Volume normalization](#volume-normalization) · [Listening guide](https://github.com/sr3m/sonexo/wiki/Playback#normalize-volume) |
 | Understand persistence | [Library and profiles](#library-and-profiles) |
 | Build the iPhone and iPad app | [iOS and iPadOS](#ios-and-ipados) |
-| Test a release | [Server and tests](#server-and-tests) · [Versioning](#versioning) · [Live build](https://www.sonexo.app/version.json) |
+| Test a release | [Server and tests](#server-and-tests) · [Versioning](#versioning) · [Sync local copies](#sync-local-copies) · [Live build](https://www.sonexo.app/version.json) |
 
 ## Walkthrough
 
@@ -487,7 +488,9 @@ A saved YouTube choice wins. Keyed searches use API candidates. Public links and
 
 ### Volume normalization
 
-Open **More → Playback → Normalize volume**. The [volume controller](../src/features/player/volume.js) keeps the listener's master volume separate from per-track corrections and Affinity Loop fades. **Normal** is the default. **Off** restores the listening level and preserves saved corrections for later.
+Open **Playback → Normalize volume**. On mobile, start in **More options**. The [volume controller](../src/features/player/volume.js) keeps the listener's master volume separate from per-track corrections and Affinity Loop fades. **Normal** is the default. **Off** restores the listening level and preserves saved corrections for later.
+
+**Try it while listening.** Set a comfortable volume on a familiar recording. If the next track sounds too loud, press **−** twice beside **This track** to lower its adjustment by 2 dB. Play the first track again to check that its level stayed the same. Return to the second track on the same service to check that Sonexo remembered the correction. The [in-app guide](../src/features/settings/guide.js) covers these controls in English and Spanish under **How Sonexo works → Normalize volume**.
 
 | Mode | Target for measured previews | Initial adjustment on a volume-only player |
 |---|---|---|
@@ -708,10 +711,28 @@ Each command is an independent example. Count a change once across all files, co
 2. Update the [main README](../README.md), this guide and affected [wiki pages](https://github.com/sr3m/sonexo/wiki). Run `npm test`, `npm run build` and the [browser performance check](#speed-insights). [Versioning tests](../tests/versioning.test.mjs) exercise all three increments in temporary files.
 3. Publish reviewed changes to `main`. Check `version` and `commit` in [version.json](https://www.sonexo.app/version.json). For a new version, tag that deployed commit `vX.Y.Z` and publish English notes in [GitHub Releases](https://github.com/sr3m/sonexo/releases). Preserve old tags.
 4. The wiki has independent history. Link the release from Home and verify the guides and source links.
+5. [Sync local copies](#sync-local-copies) of the application and wiki. Verify both commits and report any checkout you could not update.
 
 The [build](../build.mjs) emits static `version.json`. `pending.minor` and `pending.important` report the counters. `commit` is the Vercel Git SHA or `null` without a valid revision. `assets.js` and `assets.css` hold the first twelve hexadecimal digits of each final file's SHA-256, matching the `v` query parameters.
 
 An open tab may run an older build. Inspect `meta[name="application-version"]` in the app or TV page and compare asset fingerprints. Visible tabs check the HTML fingerprint at `/version.txt` every two minutes. **Later** postpones the same notice for 30 minutes. Updates never interrupt playback automatically. On phones, the inline video shares the artwork slot so the controls stay in place.
+
+### Sync local copies
+
+After each deployment, run `git status --short --branch` and `git remote get-url origin` in the application checkout. Continue only on a clean `main` branch of `sr3m/sonexo`. If you have local changes, keep them intact and review them before updating.
+
+~~~sh
+git fetch --no-tags origin main &&
+git merge-base --is-ancestor HEAD origin/main &&
+git merge --ff-only origin/main &&
+git rev-parse HEAD origin/main
+~~~
+
+Both lines from `git rev-parse` should match the commit in [version.json](https://www.sonexo.app/version.json) once deployment finishes. If the history check fails or production points elsewhere, check for local commits, a shallow clone or another deployment before continuing. Keep local work and release tags intact.
+
+Use Node.js 26. Run `npm ci` on first setup or after the lockfile changes, then `npm test` and `npm run build`. Restart the local server. The iPhone and iPad app loads the live web player, so web-only volume changes appear after reloading. Rebuild in [Xcode](#ios-and-ipados) for changes to the native app.
+
+For an existing wiki clone, check that the working tree is clean, the branch is `master` and the remote is `sr3m/sonexo.wiki.git`. Run the same commands there with `master` in place of `main`. Compare the two wiki hashes with each other. The application and wiki have separate commits.
 
 ## Code index
 
