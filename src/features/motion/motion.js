@@ -72,7 +72,8 @@ const motion=(()=>{
  const device=window.navigator||{};
  const compactView=window.matchMedia?.('(max-width: 680px), (pointer: coarse), (update: slow)');
  const reducedData=window.matchMedia?.('(prefers-reduced-data: reduce)');
- const saving=()=>!!(device.connection?.saveData||reducedData?.matches);
+ let nativeCovered=false,lowPower=false;
+ const saving=()=>!!(lowPower||device.connection?.saveData||reducedData?.matches);
  const limited=device.deviceMemory<=2||device.hardwareConcurrency<=2;
  const compact=()=>saving()||compactView?.matches||limited;
  const background=document.createElement('div');
@@ -344,7 +345,7 @@ const motion=(()=>{
   else scheduleLights();
  }
  function pageVisibility(){
-  const hidden=away||frozen||!!document.hidden;
+  const hidden=away||frozen||nativeCovered||!!document.hidden;
   if(hidden===backgrounded)return;
   backgrounded=hidden;
   app.classList.toggle('backgrounded',hidden);
@@ -365,6 +366,16 @@ const motion=(()=>{
  document.addEventListener('resume',()=>{frozen=false;pageVisibility()});
  // Reenlazar el destello al trayecto móvil del loop si cambió su presupuesto.
  function preferences(){loopMotion.release();paint();loopMotion.project()}
+ // Una hoja de UIKit puede tapar WebKit sin ocultar la página. Mantener
+ // independientes la escena, la visibilidad real y la reproducción en PiP.
+ document.addEventListener('sonexo:ios:display',({detail})=>{
+  if(typeof detail?.covered!=='boolean'||typeof detail.saving!=='boolean')return;
+  const before=saving();
+  nativeCovered=detail.covered;
+  lowPower=detail.saving;
+  pageVisibility();
+  if(before!==saving())preferences();
+ });
  for(const source of [reduced,compactView,reducedData]){
   source?.addEventListener?.('change',preferences);
  }

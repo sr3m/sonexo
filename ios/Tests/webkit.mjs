@@ -5,7 +5,8 @@ import {webkit} from 'playwright';
 import {compile} from '../../build.mjs';
 
 const files = compile({minify:true});
-files['index.html'] = files['index.html'].replace(/<link rel="preconnect"[^>]*>/g, '');
+files['index.html'] = files['index.html'].replace(/<link rel="preconnect"[^>]*>/g, '')
+  .replace('</body>', '<img hidden src="/delayed-art.png"></body>');
 const types = {html:'text/html', js:'text/javascript', css:'text/css', svg:'image/svg+xml',
   png:'image/png', webp:'image/webp', json:'application/json'};
 // Match the native bridge's exact origin. Every request is intercepted below.
@@ -44,6 +45,17 @@ async function checkYouTube(page, locale) {
   });
   await page.locator('#youtubeDock:not([hidden]) #youtubeFrame iframe').waitFor();
   await page.locator('#playYouTube[aria-pressed="true"]').waitFor({state:'attached'});
+  // UIKit sheets and Low Power Mode only change drawing. Playback keeps
+  // the same clock, iframe and visibility state.
+  assert.deepEqual(await page.evaluate(() => {
+    const frame = document.querySelector('#youtubeFrame iframe');
+    const show = (covered, saving) => {
+      document.dispatchEvent(new CustomEvent('sonexo:ios:display', {detail:{covered,saving}}));
+      return document.querySelector('main').classList.contains('backgrounded');
+    };
+    return [show(true,false), show(true,true), show(false,true), show(false,false),
+      document.hidden, frame === document.querySelector('#youtubeFrame iframe'), window.video.pauses];
+  }), [true,true,false,false,false,true,0]);
   assert.equal(await link.getAttribute('href'), watch + '&t=17s');
   await link.evaluate(el => { el.href = 'https://www.youtube.com/results?search_query=test' });
   await more.click();
@@ -168,6 +180,7 @@ async function checkSignIn(page, locale) {
   const language = locale === 'es-DO' ? 'es' : 'en';
   const code = 'a'.repeat(64) + '.' + 'b'.repeat(64), verifier = 'x'.repeat(43);
   const attempts = [], reads = [];
+  const profile = Promise.withResolvers();
   await page.route(origin + '/api/profile', async route => {
     const request = route.request(), body = request.postDataJSON();
     if (body.action === 'providers') return route.fulfill({json:{providers:['google','github']}});
@@ -178,6 +191,7 @@ async function checkSignIn(page, locale) {
         json:{ok:true}});
     }
     if (body.action === 'read') {
+      await profile.promise;
       // WebKit exposes cookies through the context, not intercepted request headers.
       const cookies = await page.context().cookies(request.url());
       reads.push(cookies.some(c => c.name === '__Host-sonexo' && c.value === 'mock' && c.httpOnly && c.secure));
@@ -212,6 +226,10 @@ async function checkSignIn(page, locale) {
   const loaded = page.waitForEvent('domcontentloaded');
   assert.equal(await redeem(), true);
   await loaded;
+  // DOMContentLoaded is insufficient while the account is still restoring.
+  assert.equal(await page.evaluate(() => window.mapReady), undefined);
+  profile.resolve();
+  await page.waitForFunction(() => window.mapReady === true);
   await page.waitForFunction(() => localStorage.getItem('sonexo.session') === '1');
   assert.equal(attempts.length, 2);
   for (const attempt of attempts) assert.deepEqual(attempt,
@@ -233,13 +251,29 @@ async function check(device, width, height, locale) {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('popup', () => errors.push('Unexpected popup'));
-  await page.context().route('**/*', route => {
+  // Like didCommit, start checking before the document has been parsed.
+  await page.addInitScript({content:`
+    if (top === window) {
+      window.mapAction = async (action, term) => { ${actions} };
+      window.mapAction('ready').then(ok => { window.mapReady = ok });
+    }
+  `});
+  const artwork = Promise.withResolvers();
+  await page.context().route('**/*', async route => {
     const url = new URL(route.request().url());
     const key = url.pathname.slice(1) || 'index.html';
+    if (key === 'delayed-art.png') {
+      await artwork.promise;
+      return route.fulfill({body:files['assets/sonexo-512.png'], contentType:'image/png'});
+    }
     if (url.origin !== origin || !Object.hasOwn(files, key)) return route.abort();
     return route.fulfill({body:files[key], contentType:types[key.split('.').pop()] || 'application/octet-stream'});
   });
   await page.goto(origin + '/#ejemplo=blinding-lights', {waitUntil:'domcontentloaded'});
+  await page.waitForFunction(() => window.mapReady === true);
+  assert.equal(await page.evaluate(() => document.readyState), 'interactive', 'Map should not wait for artwork');
+  artwork.resolve();
+  await page.waitForLoadState('load');
   // Playwright has no WKContentWorld. Scope the menu separately and mock only its receiver.
   await page.addScriptTag({content:`
     window.messages = [];
@@ -251,13 +285,11 @@ async function check(device, width, height, locale) {
       accountHelp:{postMessage: value => window.messages.push('help-' + value)}
     }};
     (() => { ${menu} })();
-    window.mapAction = async (action, term) => { ${actions} };
   `});
   async function run(action, term = '') {
     assert.equal(await page.evaluate(args => window.mapAction(...args), [action, term]), true, action);
   }
 
-  await run('ready');
   await checkYouTube(page, locale);
   await checkNativePiP(page);
   const term = 'Blinding Lights The Weeknd';

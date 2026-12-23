@@ -114,6 +114,8 @@ Open [ios/Sonexo.xcodeproj](ios/Sonexo.xcodeproj) in Xcode, select **Sonexo**, c
 
 When the app opens, a spiral galaxy turns around the Sonexo squircle above **Loading your music map**. The galaxy disappears when you open **Offline catalog** and does not replay on retries or subsequent map loads. The map fades in as soon as it is ready. Turn on **Reduce Motion** for a still image and an immediate transition.
 
+In build 9, you can use the map while album artwork is still loading. Opening **Offline catalog** or **Share Sonexo web** directly from the Home Screen delays map startup until you close the sheet. Catalog searches run in the background as you type. With the matching web update, the map pauses its animations behind those sheets and uses fewer effects in **Low Power Mode**.
+
 Touch and hold the app icon to search, open **My Orbit** or browse the **Offline catalog**. You can also open the catalog from **More options**. Search by song, artist or album and expand a record to see its tracks. Tap a track to search the online map. The catalog contains metadata. The map, account sync and streaming require internet access.
 
 While a YouTube video is loaded, tap **⋯ → Background play** in the player and select **YouTube** or **YouTube Music** before switching apps or locking the screen. Sonexo pauses the embedded video and passes the current track and second to the selected app. The queue stays in Sonexo. Background music requires [Premium and background playback enabled](https://support.google.com/youtube/answer/6308116?co=GENIE.Platform%3DiOS&hl=en) in the destination app.

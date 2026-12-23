@@ -9,7 +9,7 @@ function fixture({mobile=false,depth=0,saveData=false,memory=8,clock={}}={}){
   return {
    style:{setProperty(k,v){this[k]=v}},dataset:{},
    classList:{toggle(k,on){if(on)classes.add(k);else classes.delete(k)},contains:k=>classes.has(k)},
-   addEventListener(k,fn){handlers[k]=fn},emit(k='change'){handlers[k]()},
+   addEventListener(k,fn){handlers[k]=fn},emit(k='change',event){handlers[k](event)},
    setAttribute(){},prepend(child){this.first=child},append(){},firstElementChild:{style:{}}
   };
  };
@@ -58,6 +58,28 @@ test('Ocultar, congelar y restaurar la página suspenden el mapa una sola vez ha
  motion.cover(true);
  document.emit('freeze');document.emit('resume');
  assert(motion.suspended&&!motion.backgrounded);
+});
+
+test('Cerrar una hoja de iOS solo reactiva el dibujo si la página ya está visible',()=>{
+ const {motion,app,changes,document,connection,lights}=fixture({mobile:true});
+ const display=(covered,saving)=>document.emit('sonexo:ios:display',{detail:{covered,saving}});
+ display(true,false);
+ display(true,false);
+ assert(motion.backgrounded&&app.classList.contains('sleeping'));
+ document.hidden=true;document.emit('visibilitychange');
+ display(false,true);
+ assert(motion.backgrounded&&motion.saving);
+ assert.equal(changes.length,4);
+ document.hidden=false;document.emit('visibilitychange');
+ assert(!motion.suspended);
+ assert.equal(lights.size,0);
+ assert.deepEqual(changes,[true,false].flatMap(value=>['map','orbit','loop','lyrics'].map(k=>[k,value])));
+ connection.saveData=true;connection.emit();
+ display(false,false);
+ assert(motion.saving);
+ connection.saveData=false;connection.emit();
+ assert(!motion.saving);
+ assert.equal(lights.size,4);
 });
 
 test('El mapa conserva el pulso dorado con menos capas, luces y polvo en móvil',()=>{

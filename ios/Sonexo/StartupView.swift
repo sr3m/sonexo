@@ -68,9 +68,7 @@ struct StartupView: View {
         let markSize = scale * (opening ? 0.18 : 0.229)
         return ZStack {
             if showsGalaxy {
-                TimelineView(.animation(minimumInterval: 1.0 / 30, paused: still)) { clock in
-                    SpiralGalaxy(scale: scale, time: (pausedAt ?? clock.date).timeIntervalSince(start))
-                }
+                SpiralGalaxy(scale: scale, start: start, pausedAt: pausedAt, still: still)
             }
             Image("LaunchMark")
                 .resizable().interpolation(.high)
@@ -149,11 +147,16 @@ private struct StarField: View {
     var body: some View {
         Canvas { context, size in
             let count = min(Self.stars.count, Int(size.width * size.height / 1500))
+            // Batch stars with the same opacity into a single fill.
+            var groups = Array(repeating: Path(), count: 9)
             for (i, star) in Self.stars.prefix(count).enumerated() {
                 let center = CGPoint(x: star.x * size.width, y: star.y * size.height)
                 let r = i.isMultiple(of: 21) ? 1.0 : 0.35 + Double(i % 5) * 0.095
                 let rect = CGRect(x: center.x - r, y: center.y - r, width: 2*r, height: 2*r)
-                context.fill(Path(ellipseIn: rect), with: .color(.white.opacity(0.12 + Double(i % 9) * 0.055)))
+                groups[i % groups.count].addEllipse(in: rect)
+            }
+            for (i, path) in groups.enumerated() where !path.isEmpty {
+                context.fill(path, with: .color(.white.opacity(0.12 + Double(i) * 0.055)))
             }
         }
         .background {
@@ -173,14 +176,15 @@ private struct StarField: View {
 // bundled locally. Foreground stars move independently at different depths.
 private struct SpiralGalaxy: View {
     let scale: CGFloat
-    let time: TimeInterval
-
-    private static let disk: Image? = Bundle.main.url(forResource: "flight-disk", withExtension: "webp")
-        .flatMap { UIImage(contentsOfFile: $0.path) }
-        .map { Image(uiImage: $0) }
+    let start: Date
+    let pausedAt: Date?
+    let still: Bool
+    @State private var disk: Image?
 
     private struct Star {
-        let distance, angle, height, size, phase: Double
+        let distance, angle, height, size, speed, phaseSin, phaseCos: Double
+        let group: Int
+        let halo: Color?
     }
 
     private static let stars: [Star] = {
@@ -194,13 +198,33 @@ private struct SpiralGalaxy: View {
             let r = 0.13 + 0.80 * pow(random(), 1.18)
             let arm = Double(index % 2) * .pi - 3.8 * log(r + 0.17) + 0.1 * sin(23 * r)
             let offset = index.isMultiple(of: 6) ? 1.1 : 0.0
-            return Star(distance: r, angle: arm + offset + spread() * 0.33,
-                        height: spread() * 0.07, size: 0.24 + pow(random(), 5) * 0.91,
-                        phase: random() * 2 * .pi)
+            let angle = arm + offset + spread() * 0.33
+            let height = spread() * 0.07
+            let size = 0.24 + pow(random(), 5) * 0.91
+            let phase = random() * 2 * .pi
+            let color: Color = index.isMultiple(of: 3) ? .pink : .cyan
+            return Star(distance: r, angle: angle, height: height, size: size,
+                        speed: 1.18 - r * 0.3, phaseSin: sin(phase), phaseCos: cos(phase),
+                        group: index.isMultiple(of: 9) ? 0 : (size > 0.7 ? 1 : 2),
+                        halo: size > 1.04 ? color.opacity(0.38) : nil)
         }
     }()
 
     var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: still)) { [disk] clock in
+            galaxy(time: (pausedAt ?? clock.date).timeIntervalSince(start), disk: disk)
+        }
+        .task {
+            // Keep the decoded image only while the opening animation is on screen.
+            guard disk == nil,
+                  let url = Bundle.main.url(forResource: "flight-disk", withExtension: "webp"),
+                  let source = UIImage(contentsOfFile: url.path) else { return }
+            let prepared = await source.byPreparingForDisplay() ?? source
+            if !Task.isCancelled { disk = Image(uiImage: prepared) }
+        }
+    }
+
+    private func galaxy(time: TimeInterval, disk: Image?) -> some View {
         Canvas { context, size in
             context.translateBy(x: size.width * 0.5, y: size.height * 0.5)
             context.scaleBy(x: scale / 400, y: scale / 400)
@@ -208,7 +232,7 @@ private struct SpiralGalaxy: View {
             let spin = 0.24 * time
             let radius = 219.0
             let aspect = 0.67
-            if let disk = Self.disk {
+            if let disk {
                 var plane = context
                 plane.scaleBy(x: 1, y: aspect)
                 plane.rotate(by: .radians(spin))
@@ -224,18 +248,18 @@ private struct SpiralGalaxy: View {
             // Project the tilted disk with a small vertical scatter. Inner
             // stars advance a little faster than the outer dust lanes.
             var groups = [Path(), Path(), Path()]
-            for (index, star) in Self.stars.enumerated() {
-                let angle = star.angle + spin * (1.18 - star.distance * 0.3)
+            // Expand sin(phase + 2.4 * time) so all stars share one pair per frame.
+            let pulseSin = sin(2.4 * time), pulseCos = cos(2.4 * time)
+            for star in Self.stars {
+                let angle = star.angle + spin * star.speed
                 let x = star.distance * cos(angle)
                 let y = star.distance * sin(angle)
                 let point = CGPoint(x: x * radius, y: (y * aspect + star.height) * radius)
-                let pulse = 0.78 + 0.22 * sin(star.phase + 2.4 * time)
+                let pulse = 0.78 + 0.22 * (star.phaseSin * pulseCos + star.phaseCos * pulseSin)
                 let r = star.size * pulse * (1 + 0.16 * y)
-                let group = index % 9 == 0 ? 0 : (star.size > 0.7 ? 1 : 2)
-                groups[group].addEllipse(in: CGRect(x: point.x - r, y: point.y - r, width: 2*r, height: 2*r))
-                if star.size > 1.04 {
-                    let color: Color = index.isMultiple(of: 3) ? .pink : .cyan
-                    glow(&context, at: point, radius: 8 * r, color: color.opacity(0.38))
+                groups[star.group].addEllipse(in: CGRect(x: point.x - r, y: point.y - r, width: 2*r, height: 2*r))
+                if let halo = star.halo {
+                    glow(&context, at: point, radius: 8 * r, color: halo)
                 }
             }
             context.fill(groups[0], with: .color(.pink.opacity(0.9)))

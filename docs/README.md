@@ -30,7 +30,9 @@ Now Playing requests previous and next track actions for the Sonexo queue. Rebui
 
 [Sonexo.xcodeproj](../ios/Sonexo.xcodeproj) has one Swift app target for both device families. Use Xcode 16 or newer with the iOS platform installed. Select the Sonexo scheme and an iPhone or iPad simulator, then press **⌘R**. To run on a device, sign in to Xcode, select your team in **Signing & Capabilities** and choose a unique bundle ID if `app.sonexo.mobile` is unavailable. [Apple's device setup guide](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices) describes pairing and Developer Mode. This repository contains no team ID or signing credentials.
 
-The [map controller](../ios/Sonexo/MapController.swift) opens the live HTTPS map at [www.sonexo.app](https://www.sonexo.app/). WebKit keeps its own persistent store for sessions and settings. A website deployment changes the map the app sees. Rebuild the app for changes to Swift, bundled scripts, the icon or the catalog. The [SwiftUI catalog](../ios/Sonexo/CatalogView.swift) reads [catalog.json](../src/data/catalog.json) directly from the app bundle. Launching its Home Screen shortcut defers network loading until the catalog closes.
+The [map controller](../ios/Sonexo/MapController.swift) opens the live HTTPS map at [www.sonexo.app](https://www.sonexo.app/). WebKit keeps its own persistent store for sessions and settings. A website deployment changes the map the app sees. Rebuild the app for changes to Swift, bundled scripts, the icon or the catalog.
+
+In build 9, a cold launch into **Offline catalog** or **Share Sonexo web** defers WebKit creation and audio session setup until the sheet closes. The [catalog actor](../ios/Sonexo/OfflineCatalog.swift) reads and sorts the bundled [catalog.json](../src/data/catalog.json) off the main thread. It builds a reusable index on the first search. Terms can match the artist or album together with a single track. The [SwiftUI list](../ios/Sonexo/CatalogView.swift) discards results from canceled searches.
 
 The map handles safe areas and playback. WebKit allows inline video, full screen, AirPlay and picture in picture where a provider supports them. [Navigation](../ios/Sonexo/Navigation.swift) keeps the map and short links in the app. User-selected external links open in the system browser. [Exports](../ios/Sonexo/Exports.swift) sends supported playlist and media files to the system share sheet and removes temporary copies after dismissal.
 
@@ -40,13 +42,15 @@ The native player’s **⋯ → Background play** action appears when the visibl
 
 [Menu.js](../ios/Sonexo/Menu.js) runs in an isolated content world. It can request the catalog, the public share sheet or sign-in from the main Sonexo frame. **Share Sonexo web** in More options and the Home Screen shortcut both share the fixed `Navigation.home` URL. The message carries only `open`, keeping session details, profile links and map selections private. The recipient can use Safari or add the website to the Home Screen. For native testing use Xcode with the tester’s signing team or [TestFlight](https://developer.apple.com/testflight/) with an eligible developer membership.
 
-[MapActions.js](../ios/Sonexo/MapActions.js) waits for the account and toolbar to initialize before invoking search or My Orbit.
+[MapActions.js](../ios/Sonexo/MapActions.js) starts at navigation commit. After parsing, it checks the history, search and My Orbit controls. If account restoration is still in progress, it watches the first render in `#nodes` for up to 15 seconds and disconnects once the controls respond. Artwork and embedded players may continue loading after the map appears.
+
+Build 9 sends the scene and sheet visibility and Low Power Mode flags to the [map animation controller](../src/features/motion/motion.js) through `sonexo:ios:display`. Deploy the matching web update for this feature. An inactive scene, the offline catalog and the public share sheet pause map drawing independently of WebKit page visibility. Dismissing the sheet in the background keeps drawing paused. The player and PiP continue to handle their own system events.
 
 Run `node scripts/ios-icon.mjs` to regenerate the iOS icon and launch mark from the [brand SVG](../src/assets/sonexo-squircle.svg). The [script](../scripts/ios-icon.mjs) uses the same white wave for both. The opaque 1024 × 1024 app icon fills the square so iOS can apply its own mask. The 88-point launch mark keeps the SVG squircle and transparent corners at 2× and 3×. The script checks the 180 × 180 app icon rendering against the Apple touch icon.
 
 The static iOS launch screen uses the background color alone so the system transition never shows the logo twice. [StartupView](../ios/Sonexo/StartupView.swift) uses the [bundled spiral disk](../src/assets/flight-disk.webp) from the My Orbit flight and projects stars at different depths. The galaxy appears only on the initial map load. Opening the offline catalog hides it. A failure, a successful load or launching directly into the catalog or share sheet ends the opening phase. Retries and later navigations skip the galaxy. Reduce Motion and an inactive scene pause the animation.
 
-The map controller checks the current navigation and the JavaScript readiness result before fading out the cover. There is no minimum display time. A 30-second deadline covers navigation and map initialization. The offline catalog stays available during loading and after failure.
+The opening view prepares the spiral disk asynchronously, groups background stars by brightness and shares the pulse calculation across animated stars. It releases its image when the galaxy disappears. The map controller checks the current navigation and the JavaScript readiness result before fading out the cover. There is no minimum display time. A 30-second deadline covers navigation and map initialization. The offline catalog stays available during loading and after failure.
 
 ### Sign in on iPhone and iPad
 
@@ -65,11 +69,15 @@ xcodebuild -project ios/Sonexo.xcodeproj -scheme Sonexo -configuration Debug -de
 xcodebuild -project ios/Sonexo.xcodeproj -scheme Sonexo -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
 swiftc ios/Sonexo/Navigation.swift ios/Tests/main.swift -o "$TMPDIR/sonexo-navigation"
 "$TMPDIR/sonexo-navigation"
+swiftc -O ios/Sonexo/OfflineCatalog.swift ios/Tests/catalog.swift -o "$TMPDIR/sonexo-catalog"
+"$TMPDIR/sonexo-catalog" --benchmark
 node scripts/ios-icon.mjs --check
 node ios/Tests/picture-in-picture.mjs
 node ios/Tests/webkit.mjs
-node --test tests/mobile-signin.test.mjs
+node --test tests/mobile-signin.test.mjs tests/motion-budget.test.mjs
 ~~~
+
+The catalog check compares track positions and ordering with the original filter. The optional benchmark measures median filtering time for 20 queries across 21 warm runs on the host Mac. Measure device launch and scrolling separately.
 
 1. Check portrait and landscape on both devices. Resize the iPad window and verify keyboard search and the bottom player. The keyboard shortcuts are **⌘F** for search, **⌘O** for My Orbit and **⌘L** for the catalog.
 2. In a Debug scheme, add `-SonexoShortcut catalog` to the launch arguments to test a cold start without the network. Try `share` and check that the sheet opens with the public URL on both device families. Dismiss it to open the map. Try `orbit` and `search` with connectivity. Remove the argument for ordinary launches.

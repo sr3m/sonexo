@@ -14,6 +14,9 @@
 - **Important** Continue a song at the current timestamp in YouTube or YouTube Music from the native iPhone and iPad player.
 - **Important** Sign in to the same Sonexo account on iPhone and iPad using the system browser and a one-time return to the app.
 - **Important** Normalize compatible previews on-device and remember track volume adjustments across supported music services.
+- **Minor** Show the iOS map when its controls respond, reduce launch animation work and defer WebKit for native shortcuts.
+- **Minor** Index the offline iPhone and iPad catalog and filter songs off the main thread.
+- **Minor** Pause map drawing under the iOS catalog and public share sheet, and adapt animations to Low Power Mode.
 
 ## 1.1.8 · 2026-12-21
 

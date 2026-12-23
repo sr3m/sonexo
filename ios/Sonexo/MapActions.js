@@ -1,10 +1,27 @@
 // Runs in the map's top frame via callAsyncJavaScript, with action and term
-// passed as data. The web app can take a few seconds to restore an account.
+// passed as data. A committed navigation may still be parsing the document.
 const get = id => document.getElementById(id);
-for (let attempt = 0; attempt < 150 && !get('history')?.onclick; attempt++) {
-    await new Promise(resolve => setTimeout(resolve, 100));
+const ready = () => !!(get('history')?.onclick && get('mobileSearch')?.onclick && get('saved')?.onclick);
+if (document.readyState === 'loading') {
+    await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, {once:true}));
 }
-if (!get('history')?.onclick || !get('mobileSearch')?.onclick || !get('saved')?.onclick) return false;
+if (!ready()) {
+    // A saved account can finish restoring after DOMContentLoaded. The first
+    // map render populates #nodes after the toolbar handlers are installed.
+    const nodes = get('nodes');
+    if (!nodes) return false;
+    await new Promise(resolve => {
+        function finish() {
+            observer.disconnect();
+            clearTimeout(timeout);
+            resolve();
+        }
+        const observer = new MutationObserver(() => { if (ready()) finish(); });
+        const timeout = setTimeout(finish, 15000);
+        observer.observe(nodes, {childList:true});
+    });
+}
+if (!ready()) return false;
 if (action === 'ready') return true;
 get('cross')?.click();
 if (action === 'orbit') {

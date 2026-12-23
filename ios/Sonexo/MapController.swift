@@ -1,4 +1,5 @@
 import AuthenticationServices
+import AVFoundation
 import SwiftUI
 import WebKit
 
@@ -29,7 +30,8 @@ private final class MenuHandler: NSObject, WKScriptMessageHandler {
 }
 
 final class MapController: UIViewController, WKNavigationDelegate, WKUIDelegate, ASWebAuthenticationPresentationContextProviding {
-    private var web: WKWebView!
+    private lazy var web = makeWebView()
+    private static let mapActions = script("MapActions")
     private var cover: UIHostingController<StartupView>?
     private var pending: (Shortcut, String)?
     private var loading: Task<Void, Never>?
@@ -41,6 +43,15 @@ final class MapController: UIViewController, WKNavigationDelegate, WKUIDelegate,
     private var failed = false
     private var deferredMap = false
     private let exports = Exports()
+    var sceneActive = true {
+        didSet { updateMapDisplay() }
+    }
+    private var sheetOpen = false {
+        didSet {
+            cover?.rootView.behindSheet = sheetOpen
+            updateMapDisplay()
+        }
+    }
 
     private static func script(_ name: String) -> String? {
         guard let url = Bundle.main.url(forResource: name, withExtension: "js") else { return nil }
@@ -52,6 +63,21 @@ final class MapController: UIViewController, WKNavigationDelegate, WKUIDelegate,
         view.backgroundColor = UIColor(named: "Background") ?? .black
         view.tintColor = UIColor(red: 1, green: 0.35, blue: 0.44, alpha: 1)
         exports.owner = self
+        // A cold catalog or share shortcut needs neither WebKit nor an audio session.
+        deferredMap = pending?.0 == .catalog || pending?.0 == .share
+        opening = !deferredMap
+        if !deferredMap { loadMap() }
+    }
+
+    private func makeWebView() -> WKWebView {
+        NotificationCenter.default.addObserver(self, selector: #selector(powerStateChanged),
+                                               name: .NSProcessInfoPowerStateDidChange, object: nil)
+        // WebKit activates the session only when media starts.
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+        } catch {
+            NSLog("Unable to configure PiP playback: %@", error.localizedDescription)
+        }
 
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .default()
@@ -76,7 +102,7 @@ final class MapController: UIViewController, WKNavigationDelegate, WKUIDelegate,
             content.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentEnd,
                                               forMainFrameOnly: true, in: .defaultClient))
         }
-        web = WKWebView(frame: view.bounds, configuration: configuration)
+        let web = WKWebView(frame: view.bounds, configuration: configuration)
         web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         web.navigationDelegate = self
         web.uiDelegate = self
@@ -85,11 +111,8 @@ final class MapController: UIViewController, WKNavigationDelegate, WKUIDelegate,
         web.scrollView.contentInsetAdjustmentBehavior = .never
         web.scrollView.bounces = false
         web.allowsBackForwardNavigationGestures = false
-        view.addSubview(web)
-        // Keep the player idle when opening a native shortcut directly.
-        deferredMap = pending?.0 == .catalog || pending?.0 == .share
-        opening = !deferredMap
-        if !deferredMap { loadMap() }
+        view.insertSubview(web, at: 0)
+        return web
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -123,17 +146,17 @@ final class MapController: UIViewController, WKNavigationDelegate, WKUIDelegate,
               presentedViewController == nil else { return }
         if action == .catalog {
             pending = nil
-            cover?.rootView.behindSheet = true
+            sheetOpen = true
             let catalog = CatalogView { [weak self] query in
                 self?.dismiss(animated: true) { self?.perform(.search, term: query) }
             }
             let modal = UIHostingController(rootView: catalog.onDisappear { [weak self] in
-                self?.cover?.rootView.behindSheet = false
                 self?.resumeMap()
             })
             present(modal, animated: !deferredMap)
         } else if action == .share {
             pending = nil
+            sheetOpen = true
             // Share only the public homepage, even when a private map is open.
             shareURL(Navigation.home) { [weak self] in self?.resumeMap() }
         } else if ready {
@@ -143,9 +166,24 @@ final class MapController: UIViewController, WKNavigationDelegate, WKUIDelegate,
     }
 
     private func resumeMap() {
-        guard deferredMap else { return }
+        sheetOpen = false
+        guard deferredMap else { runPending(); return }
         deferredMap = false
         loadMap()
+    }
+
+    @objc private nonisolated func powerStateChanged(_ notification: Notification) {
+        Task { @MainActor [weak self] in self?.updateMapDisplay() }
+    }
+
+    // Pause only drawing. A sheet or an inactive scene must not simulate a
+    // page navigation, interrupt the media session or change PiP state.
+    private func updateMapDisplay() {
+        guard ready, web.url.map(Navigation.isMap) == true else { return }
+        web.callAsyncJavaScript(
+            "document.dispatchEvent(new CustomEvent('sonexo:ios:display', {detail:{covered, saving}}))",
+            arguments: ["covered": sheetOpen || !sceneActive, "saving": ProcessInfo.processInfo.isLowPowerModeEnabled],
+            in: nil, in: .page, completionHandler: nil)
     }
 
     private func loadMap() {
@@ -163,7 +201,7 @@ final class MapController: UIViewController, WKNavigationDelegate, WKUIDelegate,
         if cover?.rootView.failed == failure { return }
         let state = StartupView(failed: failure, retry: { [weak self] in self?.loadMap() },
                                 catalog: { [weak self] in self?.catalog() },
-                                behindSheet: presentedViewController != nil, opening: opening)
+                                behindSheet: sheetOpen, opening: opening)
         if let cover {
             cover.rootView = state
         } else {
@@ -181,7 +219,10 @@ final class MapController: UIViewController, WKNavigationDelegate, WKUIDelegate,
     private func revealMap() {
         deadline?.cancel()
         opening = false
-        ready = true
+        if !ready {
+            ready = true
+            updateMapDisplay()
+        }
         web.accessibilityElementsHidden = false
         if let outgoing = cover {
             // Detach this particular cover even if another navigation begins during the fade.
@@ -201,7 +242,7 @@ final class MapController: UIViewController, WKNavigationDelegate, WKUIDelegate,
     }
 
     private func runAction(_ action: String, term: String = "") {
-        guard let url = web.url, Navigation.isMap(url), let code = Self.script("MapActions") else {
+        guard let url = web.url, Navigation.isMap(url), let code = Self.mapActions else {
             showCover(failure: true)
             return
         }
@@ -225,7 +266,9 @@ final class MapController: UIViewController, WKNavigationDelegate, WKUIDelegate,
         }
     }
 
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        // Wait for the map controls in the new document, independently of
+        // artwork, analytics and embedded players that may hold up didFinish.
         if navigation === activeNavigation && !failed { runAction("ready") }
     }
 

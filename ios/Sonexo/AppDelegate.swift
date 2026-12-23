@@ -1,4 +1,3 @@
-import AVFoundation
 import UIKit
 
 func localized(_ spanish: String, _ english: String) -> String {
@@ -25,13 +24,6 @@ enum Shortcut: String, CaseIterable {
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
-        // WebKit activates playback when media starts. Opening the catalog
-        // alone should never interrupt audio from another app.
-        do {
-            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
-        } catch {
-            NSLog("Unable to configure PiP playback: %@", error.localizedDescription)
-        }
         application.shortcutItems = Shortcut.allCases.map(\.item)
         return true
     }
@@ -64,5 +56,13 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
               let shortcut = Shortcut(rawValue: item.type) else { completionHandler(false); return }
         controller.perform(shortcut)
         completionHandler(true)
+    }
+
+    func sceneWillResignActive(_ scene: UIScene) {
+        (window?.rootViewController as? MapController)?.sceneActive = false
+    }
+
+    func sceneDidBecomeActive(_ scene: UIScene) {
+        (window?.rootViewController as? MapController)?.sceneActive = true
     }
 }

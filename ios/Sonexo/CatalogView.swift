@@ -1,33 +1,11 @@
 import SwiftUI
 
-private struct CatalogAlbum: Decodable, Identifiable {
-    let title, artist, url: String
-    let year: Int
-    let tracks: [String]
-    let durations: [String]?
-    let tempos: [Int]?
-    var id: String { url }
-
-    static let all: [Self] = {
-        guard let url = Bundle.main.url(forResource: "catalog", withExtension: "json"),
-              let data = try? Data(contentsOf: url),
-              let albums = try? JSONDecoder().decode([Self].self, from: data) else { return [] }
-        return albums.sorted { $0.artist.localizedStandardCompare($1.artist) == .orderedAscending }
-    }()
-
-    func metadata(at index: Int) -> String {
-        var fields: [String] = []
-        if let durations, durations.indices.contains(index) { fields.append(durations[index]) }
-        if let tempos, tempos.indices.contains(index), tempos[index] > 0 { fields.append("\(tempos[index]) BPM") }
-        return fields.joined(separator: "  ·  ")
-    }
-}
-
 struct CatalogView: View {
     let onSearch: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @State private var query = ""
+    @State private var page: OfflineCatalog.Page?
     private let coral = Color(red: 1, green: 0.40, blue: 0.47)
 
     private func text(_ es: String, _ en: String) -> String {
@@ -35,35 +13,28 @@ struct CatalogView: View {
     }
 
     var body: some View {
-        let albums = CatalogAlbum.all
-        let terms = query.split(whereSeparator: \.isWhitespace)
         NavigationStack {
             List {
-                if albums.isEmpty {
+                switch page {
+                case nil:
+                    ProgressView()
+                case .unavailable:
                     ContentUnavailableView(text("Catálogo no disponible", "Catalog unavailable"),
                                            systemImage: "opticaldisc")
-                } else if terms.isEmpty {
+                case let .albums(albums, count):
                     Section {
                         ForEach(albums) { album in
                             DisclosureGroup {
-                                tracks(album, indices: Array(album.tracks.indices))
+                                tracks(album, indices: album.tracks.indices)
                             } label: {
                                 albumLabel(album)
                             }
                         }
                     } header: {
-                        let count = albums.reduce(0) { $0 + $1.tracks.count }
                         Text(text("\(albums.count) álbumes · \(count) canciones",
                                   "\(albums.count) albums · \(count) songs"))
                     }
-                } else {
-                    let matches = albums.compactMap { album -> (CatalogAlbum, [Int])? in
-                        let indices = album.tracks.indices.filter { index in
-                            let entry = "\(album.artist) \(album.title) \(album.tracks[index])"
-                            return terms.allSatisfy { entry.localizedStandardContains(String($0)) }
-                        }
-                        return indices.isEmpty ? nil : (album, indices)
-                    }
+                case let .matches(matches):
                     if matches.isEmpty {
                         ContentUnavailableView.search(text: query)
                     }
@@ -75,6 +46,11 @@ struct CatalogView: View {
                         }
                     }
                 }
+            }
+            .task(id: query) {
+                let result = await OfflineCatalog.shared.page(for: query)
+                guard !Task.isCancelled else { return }
+                page = result
             }
             .navigationTitle(text("Catálogo sin conexión", "Offline catalog"))
             .navigationBarTitleDisplayMode(.inline)
@@ -102,7 +78,7 @@ struct CatalogView: View {
         .padding(.vertical, 5)
     }
 
-    private func tracks(_ album: CatalogAlbum, indices: [Int]) -> some View {
+    private func tracks(_ album: CatalogAlbum, indices: some RandomAccessCollection<Int>) -> some View {
         ForEach(indices, id: \.self) { index in
             let title = album.tracks[index]
             let metadata = album.metadata(at: index)
