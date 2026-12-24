@@ -189,52 +189,58 @@ test('Un clic, toque o movimiento mínimo del título deja quieta la letra, incl
 
 test('Sin video, la letra conserva el arrastre entre canciones y vuelve al centro al reabrir',()=>{
  const bar={left:205,width:650,top:748};
- const {api,dock,nodes,paint,point}=setup(true,{getBoundingClientRect:()=>bar},true);
+ const {api,dock,nodes,paint,point}=setup(true,{get offsetWidth(){return bar.width},getBoundingClientRect:()=>bar},true);
  const {lyricDock:reader,lyricDrag:grip,corner}=nodes;
+ Object.defineProperty(reader,'offsetWidth',{get(){return parseFloat(this.style.width)}});
  const where=()=>reader.getBoundingClientRect();
  dock.hidden=true;
  api.bindLyrics(grip);paint();
  assert.equal(grip.disabled,false);
- assert.deepEqual(where(),{left:350,top:326});
- bar.top=650;bar.left=245;api.resize();paint();
- assert.deepEqual(where(),{left:390,top:228});
- grip.onpointerdown(point(400,238));grip.onpointerup(point(100,120));
+ assert.equal(reader.offsetWidth,650);
+ assert.deepEqual(where(),{left:205,top:326});
+ bar.top=650;bar.left=245;bar.width=670;api.resize();paint();
+ assert.equal(reader.offsetWidth,670);
+ assert.deepEqual(where(),{left:245,top:228});
+ grip.onpointerdown(point(255,238));grip.onpointerup(point(100,120));
  api.bindLyrics(grip);paint();
  assert.deepEqual(where(),{left:90,top:110});
  corner.onkeydown({key:'ArrowLeft',preventDefault(){},stopPropagation(){}});
- assert.equal(reader.style.width,'372px');
+ bar.width=650;api.resize();paint();
+ assert.equal(reader.offsetWidth,682);
  reader.hidden=true;api.closeLyrics();paint();
  bar.top=750;
  reader.hidden=false;api.bindLyrics(grip);paint();
- assert.equal(reader.style.width,undefined);
- assert.deepEqual(where(),{left:390,top:328});
+ assert.equal(reader.offsetWidth,650);
+ assert.deepEqual(where(),{left:245,top:328});
  grip.onkeydown({key:'ArrowLeft',preventDefault(){},stopPropagation(){}});
- assert.deepEqual(where(),{left:378,top:328});
+ assert.deepEqual(where(),{left:233,top:328});
  corner.ondblclick();paint();
- assert.deepEqual(where(),{left:390,top:328});
+ assert.deepEqual(where(),{left:245,top:328});
 });
 
 test('Con video acoplado la letra se centra sobre el visor y los controles, incluso al reabrir tras un arrastre',()=>{
  const {api,nodes,point,paint,captured}=setup(true,{getBoundingClientRect:()=>({width:0})},true);
  const {lyricDock:reader,lyricDrag:grip,transportDock:bar}=nodes;
  const rect={left:184,top:668,width:784};
- Object.assign(bar,{getBoundingClientRect:()=>rect,clientLeft:1,clientTop:1});
+ Object.assign(bar,{getBoundingClientRect:()=>rect,clientLeft:1,clientTop:1,offsetWidth:rect.width});
+ Object.defineProperty(reader,'offsetWidth',{get(){return parseFloat(this.style.width)}});
  reader.style.position='absolute';
  reader.getBoundingClientRect=()=>{
   const [,x,y]=reader.style.transform.match(/translate3d\((-?\d+)px,(-?\d+)px/);
   return {left:rect.left+bar.clientLeft+Number(x),top:rect.top+bar.clientTop+Number(y)};
  };
  api.bindLyrics(grip);paint();
- assert.deepEqual(reader.getBoundingClientRect(),{left:396,top:246});
- grip.onpointerdown(point(424,262));
+ assert.equal(reader.offsetWidth,784);
+ assert.deepEqual(reader.getBoundingClientRect(),{left:184,top:246});
+ grip.onpointerdown(point(212,262));
  grip.onpointermove(point(450,120));paint();
- assert.deepEqual(reader.getBoundingClientRect(),{left:422,top:104});
+ assert.deepEqual(reader.getBoundingClientRect(),{left:364,top:104});
  grip.onpointermove(point(210,170));
  reader.hidden=true;api.closeLyrics();
  assert(!api.interacting&&!captured.size);
  rect.top=628;
  reader.hidden=false;api.bindLyrics(grip);paint();
- assert.deepEqual(reader.getBoundingClientRect(),{left:396,top:206});
+ assert.deepEqual(reader.getBoundingClientRect(),{left:184,top:206});
 });
 
 test('Al reabrir bajo el video flotante se recupera la posición elegida para el video solo',()=>{

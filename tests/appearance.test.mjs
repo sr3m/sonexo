@@ -74,6 +74,13 @@ test('La letra sincronizada usa el acento de la app y amplía sin cambiar los sa
  assert.match(styles,/prefers-reduced-motion: no-preference[\s\S]*forced-colors: none[\s\S]*linear-gradient\([^;]*var\(--lyric-fill\)[^;]*;\s*background-clip: text/);
 });
 
+test('El lector compacto reserva tres filas o cinco con video y mantiene el control del centrado',()=>{
+ const dock=file('features/player/transport-dock.css');
+ assert.match(dock,/min-height:560px\)\s*\{\s*--lyric-rows:\s*5/);
+ assert.match(dock,/height: calc\([^;]*var\(--lyric-rows,3\) \* var\(--lyric-row\)\)/);
+ assert.match(file('features/player/lyric-reader.css'),/\.lyricReader:has\(#lyricLines\.synced\)\s*\{[^}]*overflow-anchor: none/);
+});
+
 test('El desenfoque progresivo solo acompaña al verso activo durante el seguimiento',()=>{
  const styles=file('features/player/lyric-reader.css');
  const focus=styles.match(/@media \(forced-colors: none\) and \(prefers-contrast: no-preference\) \{([\s\S]*?)\n\}/)?.[1];
