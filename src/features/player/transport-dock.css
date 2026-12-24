@@ -77,7 +77,7 @@
       &:has(:is(#prevAudio,#nextAudio):not([hidden])) #seek { width: calc(100% - 80px) }
     }
     @container transport (max-width:355px) {
-      & #playerRows #playerTools .icon { height: 32px; max-width: 34px }
+      & #playerRows #playerTools { --action-size: 32px }
     }
   }
 }

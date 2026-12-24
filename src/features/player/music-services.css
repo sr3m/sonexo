@@ -483,7 +483,21 @@ body:has(#player.matchesCenter:not([hidden])) main.idlePlayback .center .focus-a
 
 #playerTools :is(#playerMore,#playerShare)[aria-expanded=true] { background: #ffffff18; color: var(--accent) }
 @media (max-width:680px), (max-height:500px) {
-  #player.withSong #playerTools .icon { width: 100%; max-width: 42px; height: 42px }
+  #playerTools #playerLyrics[aria-pressed=true] { background: #ffffff18; color: var(--accent) }
+  #player.withSong #playerTools {
+    --action-size: 42px;
+    min-height: var(--action-size);
+    /* Cuando aparece la cola, mantener el círculo dentro de la columna
+       y conservar toda la altura de la fila para el toque. */
+    & .icon { position: relative; max-width: var(--action-size); height: auto }
+    & .icon::before {
+      content: '';
+      position: absolute;
+      inset: 50% 0 auto;
+      translate: 0 -50%;
+      height: var(--action-size);
+    }
+  }
 }
 #playerOptions { width: min(230px,100vw - 16px) }
 :is(#playerOptions,#shareBubble) > div { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin }

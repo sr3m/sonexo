@@ -423,7 +423,7 @@ Open **Lyrics** while listening on YouTube, Apple Music or SoundCloud. The words
 
 When [LRCLIB](https://lrclib.net/) provides timestamps, the current line stays bright and centered. Surrounding lines soften with distance. The highlight follows word timings when available. With line timings alone, the color moves across the text at an estimated pace based on the time until the next line. Pause to hold your place or seek to jump to another verse. Scroll to bring all lines into focus, then select **Follow** to return to the current line.
 
-On a phone, tap **More (⋯) → Lyrics** in the player. On a wide iPad, tap the lyrics icon directly. The iPhone and iPad app and mobile browsers use the same reader. In portrait it fits three or five short lines above the compact player. If a verse takes more space than the reader has, it scrolls to keep the highlighted words visible. Swipe to read ahead and tap **Follow** to resume.
+On phones and tablets, tap the **Lyrics** icon next to Affinity Loop to open or close the reader. The iPhone and iPad app and mobile browsers use the same reader. In portrait it fits three or five short lines above the compact player. If a verse takes more space than the reader has, it scrolls to keep the highlighted words visible. Swipe to read ahead and tap **Follow** to resume.
 
 On desktop, lyrics open just above the player and match its width. The reader shows three lines by default, or five when a docked video has enough room. The current line stays in the middle. If you pop out the video, the lyrics appear below it. Clicks leave the reader in place. Drag the title bar to move it or a lower corner to resize it. You can also focus a handle and use the arrow keys. Closing and reopening the reader restores its default size and position. Double-click either lower corner to reset it while it stays open.
 
@@ -534,7 +534,7 @@ Beams reuse up to six elements on desktop, four on phones and three on constrain
 
 ## Playback and accounts
 
-On phones, Explore and Like appear immediately to the left of Play when available. The mobile bar hides Volume and Close. The embedded YouTube video keeps its sound control. On desktop, Like, Volume and Close stay together on the right. The YouTube tile has equal top, bottom and left margins. On phones and desktops, **Share** stays beside **Save**. **Up next** appears beside Affinity Loop only while the loop is active. **More (⋯)** groups album details and casting. On phones it also includes lyrics and available video and service links. Tap outside the menu or press Escape to dismiss it.
+On phones, Explore and Like appear immediately to the left of Play when available. The mobile bar hides Volume and Close. The embedded YouTube video keeps its sound control. On desktop, Like, Volume and Close stay together on the right. The YouTube tile has equal top, bottom and left margins. On phones and desktops, **Lyrics** sits beside Affinity Loop and **Share** stays beside **Save**. **Up next** appears beside Affinity Loop only while the loop is active. **More (⋯)** groups album details and casting. On phones it also includes available video and service links. Tap outside the menu or press Escape to dismiss it.
 
 Open **More → Playback → Change video**. The **Back** arrow at the top left returns to Playback. Select it again to return to the same spot in More. **×** or **Escape** closes the entire menu.
 

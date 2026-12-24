@@ -88,10 +88,7 @@ const playerTools=(()=>{
   syncShareMode();
   for(const [action,slot] of slots.splice(0))slot.replaceWith(action);
   const secondary=['playerAlbum','playerCast'];
-  if(mobile.matches){
-   secondary.unshift('playerLyrics');
-   secondary.push('listenMore','storeLink');
-  }
+  if(mobile.matches)secondary.push('listenMore','storeLink');
   for(const id of secondary){
    const action=$(id),slot=document.createComment(id);
    action.before(slot);

@@ -26,6 +26,7 @@
 - **Minor** Keep the highlighted part of long verses visible in the compact lyrics reader on iPhone, iPad and the mobile web.
 - **Minor** Resume lyric tracking after an interrupted seek, rotation or native sheet and pace animation updates in Low Power Mode.
 - **Minor** Keep Expand and Picture in Picture reachable together on small phones and in landscape.
+- **Minor** Show the Lyrics button beside Affinity Loop on mobile and keep the controls round when the queue appears.
 
 ## 1.1.9 · 2026-12-24
 
