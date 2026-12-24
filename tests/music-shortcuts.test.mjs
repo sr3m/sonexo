@@ -259,16 +259,14 @@ test('Explorar canciones abre la galaxia de la pista activa solo si no está cen
  assert.equal(explore.hidden,true);
 });
 
-test('Ver siguiente permanece junto a Affinity Loop fuera del menú móvil y de escritorio',()=>{
+test('Letra y Ver siguiente permanecen junto a Affinity Loop fuera del menú móvil y de escritorio',()=>{
  const {media,actions,$,events,browse,opened}=setupPlayerTools();
  browse(track,null);
  assert.deepEqual([...actions].map(el=>el.id),['playerAlbum','playerCast']);
  const album=$('playerAlbum');
  media.matches=true;
  events.change();
- assert.deepEqual([...actions].map(el=>el.id),[
-  'playerLyrics','playerAlbum','playerCast','listenMore','storeLink'
- ]);
+ assert.deepEqual([...actions].map(el=>el.id),['playerAlbum','playerCast','listenMore','storeLink']);
  assert(actions.has(album));
  album.onclick();
  assert.deepEqual(opened,[track]);

@@ -25,9 +25,11 @@ async function checkLyrics(page) {
     instrumental:false, source:'https://lrclib.net/api/get/1'
   }}));
   await page.emulateMedia({reducedMotion:'no-preference'});
-  const lyrics = page.locator('#playerLyrics');
-  if (!await lyrics.isVisible()) await page.locator('#playerMore').tap();
+  const lyrics = page.locator('#songActions #playerLyrics');
+  assert.equal(await lyrics.isVisible(), true);
+  assert.equal(await page.locator('#playerOptions #playerLyrics').count(), 0);
   await lyrics.tap();
+  assert.equal(await lyrics.getAttribute('aria-pressed'), 'true');
   const line = page.locator('#lyricLines > [aria-current]');
   await line.waitFor();
   assert.equal(await line.textContent(), cues[4].text);
@@ -89,6 +91,11 @@ async function checkLyrics(page) {
   if (width <= 500) await page.locator('#youtubeSize').tap();
   await page.setViewportSize({width,height});
   await centered();
+  await lyrics.tap();
+  assert.equal(await page.locator('#lyricDock').isHidden(), true);
+  assert.equal(await lyrics.getAttribute('aria-pressed'), 'false');
+  await lyrics.tap();
+  await line.waitFor();
   await page.locator('#closeLyrics').tap();
   assert.equal(await lyrics.getAttribute('aria-pressed'), 'false');
   await page.evaluate(() => {
@@ -221,9 +228,18 @@ async function checkNativePiP(page) {
     document.getElementById('playYouTube').click();
   });
   await page.locator('#youtubePip:not([hidden])').waitFor({state:'attached'});
+  await page.locator('#playerLoop').tap();
+  await page.locator('#peekNext').waitFor();
+  // Showing Up next must leave Lyrics reachable and the active Loop round.
+  const [lyrics,loop,queue] = await page.locator('#songActions :is(#playerLyrics,#playerLoop,#peekNext)')
+    .evaluateAll(buttons => buttons.map(button => {
+      const {left,right,width,height} = button.getBoundingClientRect();
+      return {left,right,width,height};
+    }));
+  assert.ok(lyrics.width > 0 && lyrics.right <= loop.left && loop.right <= queue.left);
+  assert.ok(Math.abs(loop.width - loop.height) < 1);
   const next = await page.evaluate(() => {
     const get = id => document.getElementById(id);
-    get('playerLoop').click();
     get('peekNext').click();
     const title = get('nextSongTitle').textContent;
     get('youtubePip').click();
