@@ -60,6 +60,41 @@ After provider verification, the [server](../server/profiles.js) resolves the or
 
 This flow only signs in. Use the browser to manage [linked sign-in methods](#linked-sign-in-methods), confirm deletion through a provider or authorize Spotify. [Desktop imports](#sonexo-native) use separate permissions.
 
+### CarPlay audio
+
+The **Sonexo CarPlay** scheme builds the same iOS target and bundle ID using **CarPlayDebug** and **CarPlayRelease**. The **Sonexo** scheme uses the regular signing configuration. Shared settings live in [Sonexo.xcconfig](../ios/Sonexo.xcconfig). Both schemes install over the same app on a device. The iPad keeps its original single-window scene.
+
+1. [Request CarPlay Audio](https://developer.apple.com/contact/carplay/) for the iPhone app. After approval, enable **CarPlay Audio App for the CarPlay framework** on the explicit App ID and enable the [MusicKit App Service](https://developer.apple.com/documentation/musickit/using-automatic-token-generation-for-apple-music-api) for storefront access. The repository uses `app.sonexo.mobile`.
+2. Generate a development or distribution profile containing `com.apple.developer.carplay-audio`. In the CarPlay configurations, select the correct team and profile for the intended device or distribution method. The [entitlements file](../ios/CarPlay.entitlements) declares only audio. Follow [Apple's manual signing instructions](https://developer.apple.com/documentation/carplay/preparing-your-ios-app-for-carplay-development). Keep credentials out of the repository.
+3. Run the signed scheme once on the iPhone. While parked, choose **More options → CarPlay** to allow Music access for Sonexo playback. YouTube Music uses its own app and account. Launch Sonexo in [CarPlay Simulator](https://developer.apple.com/documentation/carplay/testing-your-app-in-carplay-simulator) or a compatible vehicle. Verify a cold launch with the phone locked, navigation through all tabs, permission denial, connection loss, track selection, steering-wheel controls, interruptions and reconnection. Check that browsing alone never starts music.
+
+The [scene delegate](../ios/Sonexo/CarPlaySceneDelegate.swift) installs a tab bar immediately. Each tab uses a list. The deepest path is tabs → collection → songs → Now Playing → queue. [Apple's audio templates](https://developer.apple.com/documentation/carplay/building-your-apps-initial-carplay-interface) allow static images in lists. The highlighted point marks a song in a schematic thumbnail. Supported builds on iOS 26.4 and later can show larger headers. Keep the full moving map, video and account management on the phone.
+
+**Offline browsing.** Run `node scripts/ios-carplay.mjs` after catalog, video reference or affinity changes. It regenerates [12 maps](../ios/Sonexo/AffinityMaps.json) using eight neighbors per seed and the [public song lookup](../ios/Sonexo/CarMusicLinks.json) using the local YouTube ranking. The other categories use the bundled catalog. No audio files ship with the app.
+
+**Personal content.** Deploy the matching [web bridge](../src/features/map/carplay.js) to www.sonexo.app. The iPhone requests a snapshot when the map opens or resigns activity, when CarPlay connects and when switching tabs. Each of the three arrays contains up to 40 songs with title, artist, optional album and optional decimal song ID. No cookies, tokens, play counts, video IDs or playback URLs cross the bridge. The ranking comes from the owner's saved and liked songs and frequent plays. Visiting another orbit cannot replace it. New navigations and account changes invalidate the copy. **Remember on this iPhone** opts into a protected, purgeable cache. Disable it to remove that file. Without the web update the bundled maps remain available.
+
+**Player selection.** The default **Ask on CarPlay** presents a CarPlay action sheet for a song from Maps, My Orbit or From iPhone. **Player → Open with** and **More options → CarPlay** on the phone share a local preference. This affects new selections. The Sonexo queue continues to use MusicKit.
+
+**Open in YouTube Music.** [CarMusicLinks](../ios/Sonexo/CarMusicLinks.swift) matches the original artist and title against bundled public references. An exact match sends only a validated video ID. A missing match always requires an explicit **Search YouTube Music** action before sending the artist and title. Following [Apple’s CarPlay guide](https://developer.apple.com/download/files/CarPlay-Developer-Guide.pdf#page=30), the scene opens a universal link restricted to the installed app. It never falls back to a web player, extracts audio or creates a Sonexo Now Playing session. A rejected request offers native playback or cancellation. Acceptance establishes only that iOS accepted the link. Google controls the destination, availability and playback.
+
+On a provisioned iPhone, test with [YouTube Music](https://support.google.com/youtubemusic/answer/9231765?co=GENIE.Platform%3DiOS&hl=en) installed and signed in, then with no handler. Test a known song and an unknown title, with Music access denied. Verify the request opens on the car display, correctly identifies the track, and leaves playback controls with the receiving app. Check cancellation and refusal leave the current queue unchanged. Confirm the one-tap preference survives reconnection and switching back to **Ask on CarPlay** restores the menu.
+
+**Play in Sonexo.** [CarMusic](../ios/Sonexo/CarMusic.swift) checks access after selection, tries downloaded library matches, then uses MusicKit for eligible Apple Music subscribers. It checks credits and title, distinguishes album IDs from track IDs, queues up to 20 items from the selection and skips unavailable follow-ups. The first song must match. The app pauses web media after native playback starts. CarPlay uses its own MusicKit queue and Now Playing controls. It does not transfer a web provider login, player position or YouTube video. MusicKit availability and playback need separate device verification.
+
+**Local checks.** From the repository root, run the following checks with an installed iOS simulator runtime.
+
+~~~sh
+swiftc ios/Sonexo/Navigation.swift ios/Sonexo/OfflineCatalog.swift ios/Sonexo/CarLibrary.swift ios/Sonexo/CarMusicLinks.swift ios/Tests/carplay.swift -o "$TMPDIR/sonexo-carplay"
+"$TMPDIR/sonexo-carplay"
+node --test tests/carplay*.test.mjs
+node ios/Tests/webkit.mjs
+xcodebuild -project ios/Sonexo.xcodeproj -scheme 'Sonexo CarPlay' -configuration CarPlayDebug -destination 'generic/platform=iOS Simulator' build
+xcodebuild -project ios/Sonexo.xcodeproj -scheme 'Sonexo CarPlay' -configuration CarPlayRelease -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+~~~
+
+For a simulator-only inspection, use the **Sonexo CarPlay** scheme with `-SonexoCarPlayPreview maps` as launch arguments. Other values are `songs`, `orbit`, `player` and `setup`. The inspector renders CarPlay list data with SwiftUI and sample metadata. It checks cold and populated tabs and disables song playback. Remove the arguments for ordinary launches. Neither the preview nor an unsigned build verifies the car display, signing or audio.
+
 ### Mobile checks
 
 From the repository root, run the following commands on a Mac. The WebKit check needs the project's Node dependencies and Playwright WebKit. It intercepts requests locally and simulates native menu callbacks, YouTube and PiP state.
@@ -278,6 +313,10 @@ Weak maps cache pairwise results. For albums, compare each track to its best ava
 
 Text profiles need at least three vocabulary entries on each side. Cosine similarity compares vector direction. Missing components drop out and remaining weights are normalized. See [lyric features and caching](../README.md#lyrics) and [the transposition example](../README.md#chords-and-structure).
 
+**Synchronized lyrics.** The [lyrics endpoint](../api/lyrics.js) prefers timed lyrics when editions rank equally. It converts LRC timestamps to an optional `cues` array. Each entry has `time` in seconds from the start of the recording and `text`. Empty text clears the highlight. Enhanced LRC can add `words` with the same fields and absolute times. The [client](../src/services/lyrics.js) validates the timings before caching them in memory. Affinity and language detection still use the plain text.
+
+The [reader](../src/features/player/lyric-reader.js) uses the [playback clock](../src/features/player/loop-motion.js) even with Affinity Loop off. It locates the current line and word by binary search on open, seek and playback updates. It waits for the next timestamp between updates and cancels the timer on pause, when hidden or on close. Manual scrolling suspends centering until **Follow** is pressed. Apple previews lack a reliable position in the full track. Test with `node --test tests/lyric*.test.mjs`.
+
 **Source references**
 
 [harmony.js L8–41](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/harmony.js#L8-L41) · [harmony.js L42–54](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/harmony.js#L42-L54) · [harmony.js L64–94](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/harmony.js#L64-L94) · [lyric-profile.js L90–115](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/lyric-profile.js#L90-L115) · [lyric-profile.js L144–157](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/lyric-profile.js#L144-L157) · [harmony.js L26–31](https://github.com/sr3m/sonexo/blob/98f81b7fa21a75f7f28b3fcda87704464f782b32/src/core/harmony.js#L26-L31)
@@ -425,6 +464,8 @@ These tests cover outputs, cleanup and continuity. The historical timings vary a
 
 ### Playback in My Orbit
 
+In an open song system, each visible moon has a **Play** button between its cover and heart in the tab order. Hovering over a moon or focusing its controls pauses the orbital animations while the Sun keeps moving. The controls open toward the outside of the orbit when space permits. **Play** sends that moon’s recording to the same player as the central song. Clicking the cover opens the song details.
+
 The queue generator draws the opening song from the collection, avoiding the previous queue opener in that tab when alternatives exist. The excluded opener can still appear later.
 
 **By affinity** gives every remaining song an exponential draw with rate equal to its personal score. Sorting the draws gives each remaining track a probability proportional to its score. **Affinity path** recalculates the best three positive links from the previous song. Without links, it uses the three highest remaining personal scores. A draw with scores 3, 2 and 1 yields probabilities 9/14, 4/14 and 1/14.
@@ -478,6 +519,8 @@ On phones, **Adjust affinity** appears just below **Saved** under **More options
 The [panel controller](../src/shared/panel.js) keeps a stack of callbacks for menus that can be reopened. **Back** rebuilds the previous panel with current settings and restores its scroll position and triggering button when available. Reopening a panel after a service refresh adds no extra step. **×**, **Escape** and a click on the backdrop clear the stack. To check this, open **More → Playback → Change video**, go back twice and confirm that Playback has focus in More.
 
 On phones, Explore and Like appear immediately to the left of Play when available. The mobile bar hides Volume and Close. The embedded YouTube video keeps its sound control. On desktop, Like, Volume and Close stay together on the right. The YouTube tile has equal top, bottom and left margins. On phones and desktops, **Share** stays beside **Save**. **Up next** appears beside Affinity Loop only while the loop is active. **More (⋯)** groups album details and casting. On phones it also includes lyrics and available video and service links. Tap outside the menu or press Escape to dismiss it.
+
+The [web player](../src/features/player/player-tools.js) anchors **Share** above its button when the viewport exceeds 680 px in width and 500 px in height. The menu uses the same [galaxy draft and actions](../src/features/library/galaxies.js) as the panel. Opening it leaves the map interactive and creates no public link. **Back** from the social editor restores the draft name. Compact layouts, the iOS app and the map’s own Share button keep the panel.
 
 The transport groups controls and tools in `#playerRows`. Without embedded video, the cover spans their height outside official Spotify and SoundCloud widgets. With YouTube, `display: contents` preserves the grid and the same iframe.
 

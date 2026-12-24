@@ -28,12 +28,97 @@ function identity(artist, title) {
   return {key:credit+'|'+clean(base), base};
 }
 
+const markers = /\[\d{1,3}:\d\d(?:[.:]\d{1,3})?\]|<\d{1,3}:\d\d(?:[.:]\d{1,3})?>/g;
 function plain(text) {
   if (typeof text !== 'string' || text.length > 64000) return '';
   return text.replace(/\r\n?/g,'\n')
-    .replace(/^\s*\[(?:ar|ti|al|by|length|offset|re|ve):[^\]\n]*\][ \t]*$/gim,'')
-    .replace(/\[\d{1,3}:\d\d(?:[.:]\d{1,3})?\]|<\d{1,3}:\d\d(?:[.:]\d{1,3})?>/g,'')
+    .replace(/^[^\S\n]*\[(?:ar|ti|al|by|length|offset|re|ve):[^\]\n]*\][ \t]*$/gim,'')
+    .replace(markers,'')
     .replace(/^[ \t]+|[ \t]+$/gm,'').replace(/\n{3,}/g,'\n\n').trim();
+}
+
+// Trabajar en milisegundos hasta aplicar el desfase y las repeticiones.
+function millis([,minutes,seconds,fraction='']) {
+  return minutes*60000 + seconds*1000 + Number(fraction.padEnd(3,'0'));
+}
+
+// El LRC mejorado puede marcar palabras o sílabas. Los espacios pertenecen
+// al texto, incluso en idiomas que no separan cada palabra con un espacio.
+function fragments(line, start) {
+  const words = [];
+  let time = start, index = 0;
+  function append(text) {
+    if (!words.length) text = text.trimStart();
+    if (!text) return;
+    if (!text.trim() || words.at(-1)?.time === time) words.at(-1).text += text;
+    else words.push({time,text});
+  }
+  for (const tag of line.matchAll(/<(\d{1,3}):([0-5]\d)(?:[.:](\d{1,3}))?>/g)) {
+    append(line.slice(index,tag.index));
+    time = millis(tag);
+    index = tag.index + tag[0].length;
+  }
+  append(line.slice(index));
+  if (words.length) words.at(-1).text = words.at(-1).text.trimEnd();
+  const end = index === line.length && time > words.at(-1)?.time ? time : null;
+  return {words,end};
+}
+
+function synced(text) {
+  if (typeof text !== 'string' || text.length > 64000) return;
+  // Un offset positivo adelanta la letra respecto a la grabación.
+  const offset = Number(/^[^\S\r\n]*\[offset:\s*([+-]?\d{1,6})\s*\]/im.exec(text)?.[1] || 0);
+  const stamp = /\[(\d{1,3}):([0-5]\d)(?:[.:](\d{1,3}))?\][ \t]*/y;
+  const cues = [];
+  let length = 0, count = 0;
+  for (const raw of text.split(/\r\n?|\n/)) {
+    const line = raw.trim(), starts = [];
+    let tag, index = 0;
+    while ((tag = stamp.exec(line))) {
+      starts.push(millis(tag));
+      index = stamp.lastIndex;
+    }
+    if (!starts.length) {
+      // Evitar que el lector oculte versos sin marcar en una letra parcial.
+      if (line && !/^\[[^\]]+\]$/.test(line)) return;
+      continue;
+    }
+    const {words,end} = fragments(line.slice(index),starts[0]);
+    const content = words.map(w=>w.text).join('');
+    if (content.search(markers) !== -1) return;
+    const timed = words.length > 1 && words.every((w,i)=>i ? w.time > words[i-1].time : w.time >= starts[0]);
+    // Acotar también el resultado expandido de [mm:ss][mm:ss]Texto.
+    length += starts.length * (content.length+1);
+    count += starts.length * words.length;
+    if (cues.length + starts.length > 2048 || length > 64000 || count > 8192) return;
+    for (const start of starts) {
+      const seconds = ms=>Math.max(0,start-offset+ms-starts[0])/1000;
+      const cue = {time:seconds(starts[0]),text:content};
+      if (timed) cue.words = words.map(w=>({time:seconds(w.time),text:w.text}));
+      if (end) cue.end = seconds(end);
+      cues.push(cue);
+    }
+  }
+  if (!cues.some(c=>c.text)) return;
+  // Mantener las pausas explícitas y agrupar las voces simultáneas.
+  const result = [];
+  for (const cue of cues.sort((a,b)=>a.time-b.time)) {
+    const last = result.at(-1);
+    if (last?.time !== cue.time) result.push(cue);
+    else if (!last.text) result[result.length-1] = cue;
+    else if (cue.text && last.text !== cue.text) {
+      last.text += '\n'+cue.text;
+      delete last.words;
+      delete last.end;
+    }
+  }
+  // Una marca final <mm:ss> puede cerrar la frase antes de la siguiente.
+  const lines = result.flatMap(({end,...cue},i)=>{
+    const next = result[i+1]?.time ?? Infinity;
+    if (cue.words?.at(-1).time >= next) delete cue.words;
+    return end > cue.time && end < next ? [cue,{time:end,text:''}] : cue;
+  });
+  if (lines.length <= 2048) return lines;
 }
 
 export function selectLyrics(rows, song) {
@@ -50,10 +135,13 @@ export function selectLyrics(rows, song) {
     const instrumental = row.instrumental === true;
     const lyrics = instrumental ? '' : plain(row.plainLyrics) || plain(row.syncedLyrics);
     if (!instrumental && !lyrics) continue;
-    const rank = (exact ? 2 : 0) + (lyrics ? 1 : 0);
+    const cues = instrumental ? undefined : synced(row.syncedLyrics);
+    const rank = (exact ? 3 : 0) + (cues ? 2 : lyrics ? 1 : 0);
     if (rank > score) {
       best = {lyrics, instrumental, source:endpoint+'get/'+row.id};
+      if (cues) best.cues = cues;
       score = rank;
+      if (cues && (exact || !album)) break;
     }
   }
   return best;

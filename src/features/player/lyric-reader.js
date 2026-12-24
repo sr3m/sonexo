@@ -1,11 +1,118 @@
 // La letra y el video comparten ventana solo al sacar el visor en escritorio.
-let lyricReaderRevision=0,lyricTrack=null;
+let lyricReaderRevision=0,lyricTrack=null,stopLyricSync;
+const sameLyricTrack=v=>!!lyricTrack&&(v===lyricTrack||!!v?.id&&v.id===lyricTrack.id);
 function syncLyricButtons(){
  for(const [button,v] of [['playerLyrics',currentSample||(typeof cur==='undefined'?null:cur)],['showLyrics',typeof cur==='undefined'?null:cur]]){
-  $(button)?.setAttribute('aria-pressed',String(!!lyricTrack&&(v===lyricTrack||!!v?.id&&v.id===lyricTrack.id)));
+  $(button)?.setAttribute('aria-pressed',String(sameLyricTrack(v)));
  }
 }
+// La última marca alcanzada puede ser una pausa. La búsqueda binaria
+// también sirve al retroceder o abrir a mitad de la canción.
+function lyricIndex(cues,time){
+ let lo=0,hi=cues.length;
+ while(lo<hi){
+  const mid=(lo+hi)>>1;
+  if(cues[mid].time<=time)lo=mid+1;
+  else hi=mid;
+ }
+ return lo-1;
+}
+function followLyrics(lines,cues){
+ const reader=lines.parentElement,follow=$('followLyrics'),plain=lines.textContent;
+ let rows,index=-1,word,timer,tallLine;
+ function render(cue){
+  const row=document.createElement('div');
+  row.dir='auto';
+  if(cue.words){
+   for(const part of cue.words){
+    const span=document.createElement('span');
+    span.textContent=part.text;
+    row.append(span);
+   }
+  }else row.textContent=cue.text;
+  return row;
+ }
+ function center(smooth=false){
+  if(!rows||!follow.hidden||motion.backgrounded)return;
+  // Desplazar solo el artículo, sin mover el mapa ni el video.
+  const row=rows[index],height=reader.clientHeight;
+  tallLine=row?.offsetHeight>height;
+  let top=row?row.offsetTop+Math.min(row.offsetHeight-height,0)/2:0;
+  // En un lector muy bajo el verso puede ocupar más de una pantalla.
+  if(tallLine&&word)top+=word.offsetTop+(word.offsetHeight-height)/2;
+  reader.scrollTo({top,behavior:smooth&&!reduced.matches?'smooth':'instant'});
+ }
+ function browse(){
+  if(rows&&reader.scrollHeight>reader.clientHeight)follow.hidden=false;
+ }
+ reader.addEventListener('wheel',browse,{passive:true});
+ reader.addEventListener('touchmove',browse,{passive:true});
+ reader.onpointerdown=e=>{if(e.pointerType==='mouse'&&e.target===reader)browse()};
+ reader.onkeydown=e=>{
+  if(e.target===reader&&['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(e.key))browse();
+ };
+ follow.onclick=()=>{
+  follow.hidden=true;
+  reader.focus({preventScroll:true});
+  center(true);
+ };
+ const resize=new ResizeObserver(()=>center());
+ resize.observe(reader);
+ function update(){
+  clearTimeout(timer);
+  if(motion.backgrounded)return;
+  // Los fragmentos de la tienda no indican dónde empiezan en la grabación.
+  if(!streaming||streaming.service==='spotify'||!sameLyricTrack(currentSample)||!loopMotion.duration){
+   if(rows){
+    lines.textContent=plain;
+    lines.classList.remove('synced');
+    rows=word=null;index=-1;follow.hidden=true;
+   }
+   return;
+  }
+  if(!rows){
+   rows=cues.map(render);
+   lines.replaceChildren(...rows);
+   lines.classList.add('synced');
+  }
+  // Al buscar en pausa, convertir la fracción a la misma precisión que el LRC.
+  const elapsed=loopMotion.elapsed(performance.now()),time=Math.round(elapsed*1000)/1000;
+  const next=lyricIndex(cues,time);
+  const cue=cues[next],row=rows[next],words=cue?.words;
+  const part=words?lyricIndex(words,time):-1;
+  const active=part>=0?row.children[part]:null;
+  if(active!==word){
+   word?.classList.remove('sung');
+   active?.classList.add('sung');
+   word=active;
+   if(tallLine&&index===next)center();
+  }
+  if(index!==next){
+   const smooth=index>=0&&next===index+1;
+   rows[index]?.removeAttribute('aria-current');
+   index=next;
+   if(cue?.text)row.setAttribute('aria-current','true');
+   center(smooth);
+  }
+  // Entre dos avisos del proveedor, despertar solo al cambiar de línea
+  // o palabra. Si se detiene el reloj, esperar al siguiente aviso.
+  const change=Math.min(cues[index+1]?.time??Infinity,words?.[part+1]?.time??Infinity);
+  if(isRunning()&&Number.isFinite(change)){
+   timer=setTimeout(()=>{
+    if(loopMotion.elapsed(performance.now())>elapsed)update();
+   },Math.max(16,(change-time)*1000));
+  }
+ }
+ loopMotion.onTime=update;
+ update();
+ return ()=>{
+  loopMotion.onTime=null;
+  clearTimeout(timer);
+  resize.disconnect();
+ };
+}
 function closeLyricReader(){
+ stopLyricSync?.();stopLyricSync=null;
  ++lyricReaderRevision;lyricTrack=null;
  const dock=$('lyricDock');
  dock.hidden=true;dock.replaceChildren();syncLyricButtons();
@@ -14,13 +121,15 @@ function closeLyricReader(){
 async function openLyricReader(v,refresh=false){
  if(!v?.t)return;
  if(streaming?.service==='spotify')return notify(tr('Cierra el reproductor de Spotify para consultar la letra.','Close the Spotify player to view lyrics.'));
- if(!refresh&&(lyricTrack===v||v.id&&lyricTrack?.id===v.id))return closeLyricReader();
+ if(!refresh&&sameLyricTrack(v))return closeLyricReader();
+ stopLyricSync?.();stopLyricSync=null;
  closeSearch(false);
  const title=tr('Letra','Lyrics'),view=++lyricReaderRevision,dock=$('lyricDock');
  lyricTrack=v;
  dock.setAttribute('aria-label',title);
  dock.innerHTML='<div class="lyricHead"><button type="button" id="lyricDrag" disabled>'+ic('lyrics')+
   '<b>'+title+' · '+esc(v.title)+'</b></button>'+
+  '<button type="button" id="followLyrics" hidden aria-label="'+tr('Seguir la letra','Follow lyrics')+'">'+tr('Seguir','Follow')+'</button>'+
   '<button type="button" class="icon" id="closeLyrics" aria-label="'+tr('Cerrar letra','Close lyrics')+'">'+ic('x')+'</button></div>'+
   '<article class="lyricReader" tabindex="0">'+
   '<div class="lyricSong">'+picture(v.a)+'<span class="desc"><b dir="auto">'+esc(v.title)+
@@ -47,6 +156,7 @@ async function openLyricReader(v,refresh=false){
    // Conservar estrofas y saltos de línea sin interpretar marcado externo.
    lines.textContent=data.lyrics.trim();
    lines.hidden=false;
+   if(data.cues?.length)stopLyricSync=followLyrics(lines,data.cues);
   }else status.textContent=tr('No encontramos una letra para esta versión en LRCLIB.',
    'No lyrics found for this version on LRCLIB.');
   if(/^https:\/\/lrclib\.net\/api\/get\/\d+$/.test(data?.source)){

@@ -113,11 +113,29 @@ async function check(browser,width,height,touch,count=songs.length){
  await advancing('#orbitSystem .moonSlot');
  await page.setViewportSize({width,height});
  await advancing('#orbitSystem .moonSlot');
+ if(!touch){
+  // Aim at a moving moon, then cross the gap to Play without losing the target.
+  const moon=page.locator('#orbitSystem .moonSlot').first();
+  const play=moon.locator('.moonPlay');
+  await page.waitForFunction(()=>!document.querySelector('#orbitSystem').getAnimations().length);
+  const box=await moon.boundingBox();
+  await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+  await page.waitForFunction(()=>document.querySelector('#orbitSystem .moonSlot').getAnimations()[0].playState==='paused');
+  await advancing(); // The Sun keeps moving.
+  const target=await play.boundingBox();
+  await page.mouse.move(target.x+target.width/2,target.y+target.height/2,{steps:12});
+  assert.ok(await play.evaluate(el=>el.matches(':hover')&&el.getAttribute('aria-label').includes(el.previousElementSibling.title)));
+  assert.equal(await moon.evaluate(el=>el.getAnimations()[0].playState),'paused');
+  assert.ok(await page.locator('#backdrop').isHidden());
+  await page.mouse.move(1,1);
+  await advancing('#orbitSystem .moonSlot');
+ }
  await page.evaluate(()=>{
   for(let i=0;i<10;i++)document.querySelector('#out').click();
  });
  await page.waitForFunction(()=>document.querySelectorAll('#orbitSystem .moonSlot').length>6);
  const moons=await page.locator('#orbitSystem .moonSlot').elementHandles();
+ assert.equal(await page.locator('#orbitSystem .moonPlay').count(),moons.length);
  await page.setViewportSize({width,height:height-1});
  await advancing('#orbitSystem .moonSlot');
  assert.ok(await page.evaluate(moons=>moons.every(el=>el.isConnected),moons),'Resize replaced moons');
@@ -125,7 +143,9 @@ async function check(browser,width,height,touch,count=songs.length){
  const before=(await sample()).clocks;
  await press('#songs');
  const after=(await sample()).clocks;
- assert.ok(after.every(([,time],i)=>time>=before[i][1]),'Refreshing the song list rewound the Sun');
+ // Firefox can round a restored currentTime down by one 0.02 ms clock tick.
+ const tolerance=browser.browserType().name()==='firefox' ? .021 : 0;
+ assert.ok(after.every(([,time],i)=>time+tolerance>=before[i][1]),'Refreshing the song list rewound the Sun');
  await advancing();
  await page.emulateMedia({reducedMotion:'reduce'});
  await page.waitForFunction(()=>!document.querySelector('main.flowing'));

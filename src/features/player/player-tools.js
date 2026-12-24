@@ -18,9 +18,55 @@ const playerTools=(()=>{
   explore.setAttribute('aria-label',explore.title);
  }
  $('playerAlbum').onclick=()=>openRecord(track());
- $('playerShare').onclick=()=>galaxies.panelView(track());
+ const share=$('playerShare'),shareBubble=$('shareBubble');
  const picker=$('sourcePicker'),sources=$('musicServices');
  const mobile=matchMedia('(max-width:680px), (max-height:500px)');
+ let nativePlayer=false;
+ function syncShareMode(){
+  hideShare();
+  const compact=mobile.matches||nativePlayer;
+  share.setAttribute('aria-controls',compact?'panel':'shareBubble');
+  if(compact)share.removeAttribute('aria-expanded');
+  else share.setAttribute('aria-expanded','false');
+ }
+ // The iOS wrapper announces itself when it reveals the web map, even on a wide iPad.
+ document.addEventListener('sonexo:ios:display',()=>{
+  nativePlayer=true;syncShareMode();
+ },{once:true});
+ function placeMenu(menu,trigger,hide){
+  const rect=trigger.getBoundingClientRect();
+  if(!rect.width)return hide();
+  menu.firstElementChild.style.maxHeight=Math.max(44,rect.top-32)+'px';
+  anchorBubble(menu,rect);
+ }
+ function placeShare(){placeMenu(shareBubble,share,hideShare)}
+ function hideShare(focus=false){
+  if(shareBubble.hidden)return;
+  shareBubble.hidden=true;
+  shareBubble.replaceChildren();
+  share.setAttribute('aria-expanded','false');
+  window.removeEventListener('resize',placeShare);
+  if(focus)share.focus({preventScroll:true});
+ }
+ function showShare(body){
+  if(!overlay.hidden)dismiss();
+  shareBubble.innerHTML=body;
+  shareBubble.hidden=false;
+  share.setAttribute('aria-expanded','true');
+  window.addEventListener('resize',placeShare);
+  placeShare();
+  shareBubble.querySelector('button')?.focus({preventScroll:true});
+  return shareBubble;
+ }
+ function shareSong(v=track(),map){
+  if(!v?.t)return;
+  const callout=mobile.matches||nativePlayer||v.id!==track()?.id?null:{show:showShare,hide:hideShare,restore:shareSong};
+  galaxies.panelView(v,null,{map,callout});
+ }
+ share.onclick=()=>{
+  if(!shareBubble.hidden)return hideShare(true);
+  shareSong();
+ };
  function closeSources(focus=false){
   picker.setAttribute('aria-expanded','false');
   if(focus)picker.focus({preventScroll:true});
@@ -39,6 +85,7 @@ const playerTools=(()=>{
  function arrangeActions(){
   closeSources();
   hideOptions();
+  syncShareMode();
   for(const [action,slot] of slots.splice(0))slot.replaceWith(action);
   const secondary=['playerAlbum','playerCast'];
   if(mobile.matches){
@@ -59,12 +106,7 @@ const playerTools=(()=>{
   window.removeEventListener('resize',placeOptions);
   if(focus)more.focus({preventScroll:true});
  }
- function placeOptions(){
-  const rect=more.getBoundingClientRect();
-  if(!rect.width)return hideOptions();
-  options.firstElementChild.style.maxHeight=Math.max(44,rect.top-32)+'px';
-  anchorBubble(options,rect);
- }
+ function placeOptions(){placeMenu(options,more,hideOptions)}
  more.onclick=()=>{
   if(!options.hidden)return hideOptions(true);
   hideBubble();closeSources();close();nextSongPeek.close();
@@ -85,7 +127,7 @@ const playerTools=(()=>{
   if(sourcesOpen()&&sources.contains(e.target))closeSources(true);
  },true);
  function syncPicker(v){
-  if(player.hidden||picker.dataset.track!==v?.id){closeSources();hideOptions()}
+  if(player.hidden||picker.dataset.track!==v?.id){closeSources();hideOptions();hideShare()}
   if(!v)return;
   picker.dataset.track=v.id;
   const current=sources.querySelector('[aria-current=true]');
@@ -237,6 +279,7 @@ const playerTools=(()=>{
   if(!changing)readLevel(true);
  };
  function outside(e){
+  if(!shareBubble.hidden&&!shareBubble.contains(e.target)&&!share.contains(e.target))hideShare();
   if(!options.hidden&&!options.contains(e.target)&&!more.contains(e.target))hideOptions();
   if(!$('nextSongInfo').hidden&&!$('peekNext').contains(e.target))nextSongPeek.close();
   if(sourcesOpen()&&!sources.contains(e.target)&&!picker.contains(e.target))closeSources();
@@ -246,6 +289,9 @@ const playerTools=(()=>{
  document.addEventListener('pointerdown',outside,true);
  document.addEventListener('focusin',outside,true);
  document.addEventListener('keydown',e=>{
+  if(!shareBubble.hidden&&e.key==='Escape'){
+   e.preventDefault();e.stopPropagation();hideShare(true);return;
+  }
   if(!options.hidden&&e.key==='Escape'){
    e.preventDefault();e.stopPropagation();hideOptions(true);return;
   }
@@ -283,6 +329,7 @@ const playerTools=(()=>{
    $('playerAlbum').hidden=v.a.origin==='kworb';
    syncSave();
   }
+  if(!shareBubble.hidden)placeShare();
   const next=currentSample&&!loadingSample&&!awaitingVideo&&!fullProblem&&!previewRetry?(streaming||loopMotion):null;
   button.disabled=!next;
   if(next!==output||request!==sampleRequest){

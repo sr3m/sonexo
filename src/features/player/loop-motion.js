@@ -143,6 +143,7 @@ const loopMotion=(()=>{
    deferred=false;
    sync();
   }else project();
+  loopMotion.onTime?.();
  }
  let duration=0,reportedAt=0,running=false,arriving=false;
  let gain=1,baseVolume,lastVolume,locked=false;
@@ -187,6 +188,7 @@ const loopMotion=(()=>{
   baseVolume=lastVolume=undefined;
   locked=running=false;
   arriving=loopOn&&held;
+  loopMotion.onTime?.();
  }
  // Un haz puede cambiar de rama al terminar el recorrido. Consultar solo
  // la asociación actual, sin volver a buscar elementos en el DOM.
@@ -373,6 +375,7 @@ const loopMotion=(()=>{
   progress=Math.min(1,Math.max(0,fraction));
   if(Number.isFinite(seconds)&&seconds>0)duration=seconds;
   reportedAt=performance.now();
+  loopMotion.onTime?.();
   if(loopOn&&!held)project(reportedAt);
  }
  function finish(){
@@ -390,6 +393,7 @@ const loopMotion=(()=>{
   if(running!==isRunning()){
    progress=readPosition(now);
    reportedAt=now;running=isRunning();
+   loopMotion.onTime?.();
   }
   if(!loopOn||streaming?.service==='spotify'){
    held=arriving=false;applyGain(1);
@@ -435,6 +439,8 @@ const loopMotion=(()=>{
   project(now);
  }
  return {sync,seek,finish,begin,resetTrack,project,release,reproject,getVolume,setVolume,visibility,
+  // El lector comparte el reloj incluso sin Loop y solo escucha mientras está abierto.
+  onTime:null,
   get duration(){return duration},
   elapsed:now=>duration*readPosition(now)};
 })();

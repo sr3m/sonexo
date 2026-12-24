@@ -130,6 +130,7 @@ const scripts = [
   'features/map/tv-map.js',
   'features/map/tv-tab.js',
   'features/map/tv-session.js',
+  'features/map/carplay.js',
   'main.js',
   'shared/update-notice.js',
 ];

@@ -18,6 +18,11 @@
 - **Minor** Index the offline iPhone and iPad catalog and filter songs off the main thread.
 - **Minor** Pause map drawing under the iOS catalog and public share sheet, and adapt animations to Low Power Mode.
 - **Minor** Keep the Sun and orbit rotations steady across zoom, window rotation and interrupted gestures on iPad, iPhone and the web.
+- **Important** Add an iPhone CarPlay audio scene with Sonexo affinity maps, My Orbit, a MusicKit queue and Now Playing.
+- **Important** Offer a YouTube Music link or search from the Sonexo CarPlay song list and let listeners choose a default player.
+- **Minor** Show song sharing options above the web player’s Share button on large screens.
+- **Minor** Show Play and Pause beside a moon on hover or keyboard focus in an open My Orbit planet.
+- **Important** Highlight the current lyric line and timed words during playback, with automatic scrolling and a Follow button after manual scrolling.
 
 ## 1.1.8 · 2026-12-21
 

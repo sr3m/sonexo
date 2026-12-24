@@ -34,6 +34,15 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
         guard let scene = scene as? UIWindowScene else { return }
+        #if DEBUG && targetEnvironment(simulator) && SONEXO_CARPLAY
+        if let preview = CarPreview.controller() {
+            let window = UIWindow(windowScene: scene)
+            self.window = window
+            window.rootViewController = preview
+            window.makeKeyAndVisible()
+            return
+        }
+        #endif
         let controller = MapController()
         var launchAction = options.shortcutItem.flatMap { Shortcut(rawValue: $0.type) }
         #if DEBUG

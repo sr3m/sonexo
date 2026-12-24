@@ -857,4 +857,4 @@ const catalogVideos=(()=>{
   };
 })();
 
-export {videoIdentity,videoText,catalogVideos,catalogVideoInfo,orderVideoCandidates};
+export {videoIdentity,videoText,catalogVideos,catalogVideoInfo,orderVideoCandidates,youtubePicks};

@@ -254,6 +254,17 @@ async function check(device, width, height, locale) {
   // Like didCommit, start checking before the document has been parsed.
   await page.addInitScript({content:`
     if (top === window) {
+      window.carMessages = [];
+      window.carHandlers = ${device === 'iPhone'} ? {
+        carPlaySetup:{postMessage: value => window.carMessages.push(value)},
+        carPlayData:{postMessage: value => window.carMessages.push(value)}
+      } : {};
+      window.webkit = {messageHandlers:window.carHandlers};
+      window.carSnapshot = () => {
+        const detail = {};
+        document.dispatchEvent(new CustomEvent('sonexo:ios:carplay', {detail}));
+        return detail.snapshot;
+      };
       window.mapAction = async (action, term) => { ${actions} };
       window.mapAction('ready').then(ok => { window.mapReady = ok });
     }
@@ -278,6 +289,7 @@ async function check(device, width, height, locale) {
   await page.addScriptTag({content:`
     window.messages = [];
     window.webkit = {messageHandlers:{
+      ...window.carHandlers,
       catalog:{postMessage: value => window.messages.push(value)},
       youtube:{postMessage: value => window.video.requests.push(value)},
       share:{postMessage: value => window.messages.push('share-' + value)},
@@ -288,6 +300,29 @@ async function check(device, width, height, locale) {
   `});
   async function run(action, term = '') {
     assert.equal(await page.evaluate(args => window.mapAction(...args), [action, term]), true, action);
+  }
+
+  const state = await page.evaluate(() => window.carSnapshot());
+  if (device === 'iPhone') {
+    assert.equal(state.map[0].title, 'Blinding Lights');
+    assert.equal(state.map[0].artist, 'The Weeknd');
+    assert.ok(state.map.length > 1);
+    assert.deepEqual(state.orbit, []);
+    assert.doesNotMatch(JSON.stringify(state), /https:|cookie|profile|token/i);
+  } else {
+    assert.equal(state, undefined);
+  }
+  await page.evaluate(() => document.getElementById('mobileMore').click());
+  const car = page.locator('#panel [data-action="iosCarPlay"]');
+  if (device === 'iPhone') {
+    assert.equal(await car.locator('span').textContent(), 'CarPlay');
+    await car.evaluate(el => el.click());
+    assert.deepEqual(await page.evaluate(() => window.carMessages), []);
+    await car.click();
+    assert.deepEqual(await page.evaluate(() => window.carMessages), ['open']);
+  } else {
+    assert.equal(await car.count(), 0);
+    await page.evaluate(() => document.getElementById('cross').click());
   }
 
   await checkYouTube(page, locale);
@@ -318,6 +353,9 @@ async function check(device, width, height, locale) {
   assert.equal(await page.locator('#saved').getAttribute('aria-expanded'), 'true');
   assert.equal(await page.locator('#orbit').isVisible(), true);
   await checkSignIn(page, locale);
+  if (device === 'iPhone') {
+    assert.deepEqual(await page.evaluate(() => window.carMessages), ['clear']);
+  }
   assert.deepEqual(errors, []);
   await page.close();
   console.log(`${device} WebKit (${locale}): account handoff, YouTube, simulated PiP queue, search, catalog, sharing, rotation and My Orbit passed`);

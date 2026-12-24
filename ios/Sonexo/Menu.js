@@ -28,7 +28,8 @@ if (panel) {
             const button = source.cloneNode(true);
             button.dataset.action = action;
             button.querySelector('span').textContent = title;
-            button.addEventListener('click', () => {
+            button.addEventListener('click', event => {
+                if (action === 'iosCarPlay' && !event.isTrusted) return;
                 document.getElementById('cross')?.click();
                 handler.postMessage('open');
             });
@@ -40,6 +41,12 @@ if (panel) {
         const icon = share.querySelector('svg');
         if (icon) icon.innerHTML = '<path d="M12 15V3m0 0L7 8m5-5 5 5M7 11H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-2"/>';
         source.after(catalog, share);
+        if (handlers.carPlaySetup && location.origin === 'https://www.sonexo.app') {
+            const car = menuButton('iosCarPlay', 'CarPlay', handlers.carPlaySetup);
+            const symbol = car.querySelector('svg');
+            if (symbol) symbol.innerHTML = '<rect x="3" y="4" width="18" height="16" rx="5"/><path d="M10 8.5v7l5-3.5z"/>';
+            catalog.after(car);
+        }
     };
     new MutationObserver(updateMenu).observe(panel, { childList: true });
     updateMenu();

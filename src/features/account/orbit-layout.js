@@ -116,7 +116,9 @@ function orbitSystemLayout(w,height){
  const ry=Math.min(rx*(stacked?1.05:.77),available*.37);
  const size=Math.min(204,rx*.73,ry*.94);
  const x=stacked?0:compact?w*.065:rx*.16,y=(head-foot)/2;
- const sx=stacked?-Math.min(85,w*.21):compact?Math.max(154+sun/2-w/2,x-210):x-1.76*rx;
+ // Dejar la luna del extremo izquierdo al alcance del puntero en ventanas bajas.
+ const separation=Math.max(210,rx*1.06+size/4+sun/2+8);
+ const sx=stacked?-Math.min(85,w*.21):compact?Math.max(154+sun/2-w/2,x-separation):x-1.76*rx;
  const sy=stacked?(head-h)/2:y;
  // El lazo comparte los dos centros y se curva hacia el hueco entre lunas.
  const dx=sx-x,dy=sy-y;

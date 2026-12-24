@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readFileSync} from 'node:fs';
 import {engineFiles} from '../build.mjs';
+import {selectLyrics} from '../api/lyrics.js';
 import {spanishModule} from './localized-module.mjs';
 
 const read=file=>readFileSync(new URL('../src/'+file,import.meta.url),'utf8');
@@ -46,6 +47,33 @@ test('El lector y el mapa comparten una petición sin anular al consumidor vigen
  await getLyrics({...song,a:{title:'Edición distinta'}});
  assert.equal(calls.length,2);
  assert.ok(calls[1].at-calls[0].at>=320);
+});
+
+test('Las marcas se comparten en memoria sin incorporarlas al perfil ni guardar palabras',async()=>{
+ const result=selectLyrics([{id:234,artistName:song.artist,trackName:song.t,plainLyrics:text,
+  syncedLyrics:'[00:00]\n[00:01]Otro <00:01.23>texto<00:02>'}],{artist:song.artist,title:song.t});
+ const cues=[{time:0,text:''},{time:1,text:'Otro texto',words:[
+  {time:1,text:'Otro '},{time:1.23,text:'texto'}
+ ]},{time:2,text:''}];
+ const {getLyrics,calls,writes,pack,compareLyrics}=setup(n=>Response.json(n===1?result:row));
+ const track=structuredClone(song),copy=structuredClone(other);
+ assert.deepEqual(await getLyrics(track),{...row,cues});
+ assert.deepEqual((await getLyrics(track)).cues,cues);
+ assert.equal(calls.length,1);
+ await getLyrics(copy);
+ assert.ok(compareLyrics(track,copy)>.99);
+ assert.deepEqual(writes,[]);
+ assert.ok(!JSON.stringify([track,pack(track)]).includes('Otro texto'));
+});
+
+test('Tiempos dañados o excesivos no impiden leer el texto plano',async()=>{
+ const cue={time:1,text:'Prueba'};
+ const invalid=[null,{},[null],[{time:0,text:''}],[{...cue,time:-1}],[{...cue,time:'1'}],
+  [cue,{...cue,time:0}], [cue,cue], [{...cue,text:null}], [{...cue,words:[{...cue,time:0}]}],
+  [{...cue,words:[{...cue,text:'Otro'}]}],[{...cue,text:'x'.repeat(64001)}],
+  Array.from({length:2049},(_,time)=>({...cue,time}))];
+ const {getLyrics}=setup(n=>Response.json({...row,cues:invalid[n-1]}));
+ for(const [i] of invalid.entries())assert.deepEqual(await getLyrics({...song,t:'Caso '+i}),row);
 });
 
 test('Una tarea obsoleta en cola no pide datos y una respuesta tardía no cambia el perfil',async()=>{

@@ -22,6 +22,7 @@ function setup(storage=new Map(),type='reload',user=''){
   item,byId:new Map([[a.id,a]]),match:(_,v)=>({v}),defaultWeights:{genre:1},related:()=>[],
   graph:{records:[sea,sun].map((v,i)=>({v,depth:0,score:12-i,criteria:['genre'],starEligible:i===0}))},
   navigator:{},ic:()=>'',picture:()=>'',isSaved:()=>false,notify(){},dismiss(){},
+  storyData:{galaxy:v=>v},storyShare:{open:(v,back)=>{events.back=back}},
   toggleSave:v=>saves.push(v),save:(key,data)=>{saves.push([key,data]);return true},
   showPanel:(title,icon,body)=>visits.push({title,icon,body}),
   galaxyCards:{capture:()=>({lead:1}),bindImages(){},records:()=>[],preview:()=>'<preview>',suggestion:()=>'Orion'},
@@ -53,6 +54,36 @@ test('El marcador separa la canción del reproductor de la galaxia visible y per
  assert.deepEqual(map.data[0],['a','Luz']);
  assert.deepEqual(map.data[1].map(x=>x[0][1]),['Mar','Sol']);
  assert.equal(map.layout.lead,1);
+});
+test('Compartir desde la barra conserva el borrador al volver del editor y el mapa mantiene su panel',()=>{
+ const {api,$,visits,saves,events,navigator}=setup();
+ let body,closed=false,restored=false;
+ const callout={
+  show(content){body=content},
+  hide(focus){closed=focus},
+  restore(v,map){
+   assert.equal(v,sun);
+   assert.deepEqual(map.data[0],['a','Sol']);
+   api.galaxies.panelView(v,null,{map,callout});
+  }
+ };
+ api.galaxies.panelView(sun,null,{callout});
+ assert.match(body,/Sol.*copyGalaxy.*galaxyStory.*shareYouTubeQueue.*<summary>Guardar galaxia.*myGalaxies/);
+ assert.doesNotMatch(body,/nativeShare/);
+ $('galaxyName').value='Luna';
+ $('galaxyStory').focus=()=>{restored=true};
+ $('galaxyStory').onclick();
+ assert(closed);
+ $('galaxyName').value='';
+ events.back();
+ assert(restored);
+ assert.equal($('galaxyName').value,'Luna');
+ assert.equal(visits.length,0);
+ assert.equal(saves.length,0);
+ navigator.share=async()=>{};
+ api.galaxies.panelView();
+ assert.match(visits[0].body,/Luz.*galaxyStory.*nativeShare.*copyGalaxy/);
+ assert.doesNotMatch(visits[0].body,/<summary>/);
 });
 test('Recargar recupera una sola vez el centro, el orden de las órbitas y la pista que sonaba',async()=>{
  const storage=new Map(),first=setup(storage);

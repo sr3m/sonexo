@@ -84,7 +84,7 @@ test('Al alejarse cada luna conserva su elipse relativa al centro de su sistema'
 
 test('Al abrir un planeta el lazo une los dos centros y deja espacio al botón de regreso y a las lunas',()=>{
  const layout=new Function(source+'\nreturn orbitSystemLayout')();
- for(const [w,height] of [[1440,720],[1024,460],[600,300],[667,148],[568,97],[844,215],[390,540],[320,280]]){
+ for(const [w,height] of [[1440,720],[1024,460],[1024,290],[600,300],[667,148],[568,97],[844,215],[390,540],[320,280]]){
   const {stacked,compact,h,sun,rx,ry,size,x,y,sx,sy,path}=layout(w,height);
   if(w===568)assert.ok(compact&&Math.abs(y)+size/2<height/2);
   const [dx,dy,cx,cy,ex,ey]=path.slice(1).split(/[Q ]/).map(Number);
@@ -97,6 +97,7 @@ test('Al abrir un planeta el lazo une los dos centros y deja espacio al botón d
   const buttonX=sx+(stacked?sun/2+17+65:compact?-sun/2-12-65:0);
   assert.ok(Math.abs(buttonX)+(stacked||compact?65:78)<w/2);
   assert.ok(Math.abs(sy)+sun/2<h/2);
+  if(compact&&w>=844)assert.ok(sx+sun/2<x-rx*1.06-size/4,'El Sol no debe ocultar la luna');
  }
 });
 
@@ -270,6 +271,29 @@ test('El indicador identifica la canción, cambia dentro del álbum y se retira 
  play(b);play({key:'other'});
  assert.equal(tags.size,0);
  assert.ok(!classes.has('sounding'));
+});
+
+test('El botón de una luna reproduce su canción sin abrir la ficha ni cambiar Me gusta',()=>{
+ const code=readFileSync(new URL('../src/features/account/orbit.js',import.meta.url),'utf8');
+ const listeners={},calls=[],row={v:{id:'moon'},name:'Luna'};
+ const play={dataset:{},setAttribute(k,v){this[k]=v},hasAttribute:()=>false,classList:{contains:k=>k==='moonPlay'}};
+ const moon={title:'Luna · Grupo',after:el=>assert.equal(el,play)};
+ const env={
+  root:{addEventListener:(type,fn)=>listeners[type]=fn},document:{createElement:()=>play},
+  moonSlot:()=>({moon}),tr:es=>es,ic:icon=>icon,cancelClick(){},playSample:v=>calls.push(v)
+ };
+ const {systemMoon,syncPlayButton}=Function(...Object.keys(env),
+  code.slice(code.indexOf(' function syncPlayButton('),code.indexOf(' function leaveSystem('))+
+  code.slice(code.indexOf(" root.addEventListener('click',e=>"),code.indexOf(' function projectSystem('))+
+  'return {systemMoon,syncPlayButton}')(...Object.values(env));
+ systemMoon(row,0);
+ assert.equal(play['aria-label'],'Reproducir · Luna · Grupo');
+ assert.deepEqual(calls,[]);
+ listeners.click({target:{closest:()=>play},stopPropagation(){}});
+ assert.deepEqual(calls,[row.v]);
+ syncPlayButton(play,true,moon.title);
+ assert.equal(play.innerHTML,'pause');
+ assert.equal(play['aria-label'],'Pausar · Luna · Grupo');
 });
 
 test('Actualizar el reproductor solo destaca la canción activa y sus grupos',()=>{

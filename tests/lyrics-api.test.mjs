@@ -40,13 +40,57 @@ test('El resultado conserva intérprete, título y edición y prefiere el disco 
 });
 
 test('LRC sin letra plana devuelve texto sin metadatos ni marcas de tiempo',()=>{
-  const syncedLyrics = '[ar:Prueba]\r\n[00:01.234][00:03.45] Texto A\r\n[01:10] <01:10.34>Texto B\n[01:12.01]';
+  const syncedLyrics = '\uFEFF[ar:Prueba]\r\n[00:01.234][00:03.45] Texto A\r\n[01:10] <01:10.34>Texto B\n[01:12.01]';
   const row = {...match,plainLyrics:null,syncedLyrics};
   const result = selectLyrics([row],{artist:song.artist,title:song.title});
   assert.equal(result.lyrics,'Texto A\nTexto B');
+  assert.deepEqual(result.cues,[
+    {time:1.234,text:'Texto A'},{time:3.45,text:'Texto A'},{time:70,text:'Texto B'},{time:72.01,text:''}
+  ]);
   assert.equal(selectLyrics([{...row,syncedLyrics:'[00:01.12]'}],song),undefined);
-  assert.deepEqual(selectLyrics([{...match,instrumental:true,plainLyrics:null}],song),
+  assert.deepEqual(selectLyrics([{...row,instrumental:true}],song),
     {lyrics:'',instrumental:true,source:'https://lrclib.net/api/get/57'});
+});
+
+test('El LRC desempata entre ediciones equivalentes y mantiene el texto del perfil',async t=>{
+  const timed = {...match,id:58,syncedLyrics:'[00:01]Prueba'};
+  t.mock.method(globalThis,'fetch',async ()=>Response.json([match,timed]));
+  assert.deepEqual((await request(song)).data,{
+    lyrics:match.plainLyrics,instrumental:false,source:'https://lrclib.net/api/get/58',cues:[{time:1,text:'Prueba'}]
+  });
+  const alternate = {...timed,albumName:'Otro disco'};
+  assert.deepEqual(selectLyrics([alternate,match],song),selectLyrics([match],song));
+  assert.equal(selectLyrics([{...timed,artistName:'Otro'}],song),undefined);
+});
+
+test('Ordena marcas, agrupa voces y respeta el offset en líneas y palabras repetidas',()=>{
+  const syncedLyrics = [
+    '[00:11.0] Texto C', '[00:11.00] Texto D', '[00:00.10]',
+    '[00:02] [00:07] <00:02.10>Uno <00:02:45>dos<00:03>', '[offset:+250]'
+  ].join('\n');
+  assert.deepEqual(selectLyrics([{...match,syncedLyrics}],song).cues,[
+    {time:0,text:''},
+    {time:1.75,text:'Uno dos',words:[{time:1.85,text:'Uno '},{time:2.2,text:'dos'}]},
+    {time:2.75,text:''},
+    {time:6.75,text:'Uno dos',words:[{time:6.85,text:'Uno '},{time:7.2,text:'dos'}]},
+    {time:7.75,text:''},
+    {time:10.75,text:'Texto C\nTexto D'}
+  ]);
+  const delayed = '[offset:-120]\r[00:01.2]Por<00:01.30>ciones\r[00:02]Fin';
+  assert.deepEqual(selectLyrics([{...match,syncedLyrics:delayed}],song).cues,[
+    {time:1.32,text:'Porciones',words:[{time:1.32,text:'Por'},{time:1.42,text:'ciones'}]},
+    {time:2.12,text:'Fin'}
+  ]);
+});
+
+test('Marcas inválidas, vacías o excesivas dejan el texto disponible sin karaoke',()=>{
+  for (const syncedLyrics of [null,'[ti:Título]\n[00:00]\n[01:20]', '[01:70]A', '[00:01]'+ 'x'.repeat(64000),
+    '[00:01]A\nB\n[00:04]C','[00:01]A <00:82>B',
+    '[00:01]'.repeat(2049)+'A','[00:02]'.repeat(1000)+'x'.repeat(70)]) {
+    assert.deepEqual(selectLyrics([{...match,syncedLyrics}],song),selectLyrics([match],song));
+  }
+  const syncedLyrics='[00:03]Uno <00:02>dos';
+  assert.deepEqual(selectLyrics([{...match,syncedLyrics}],song).cues,[{time:3,text:'Uno dos'}]);
 });
 
 test('Conserva al invitado cuando el servicio lo incluye en el crédito de artista',()=>{

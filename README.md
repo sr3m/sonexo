@@ -124,6 +124,16 @@ To invite someone to try the web version, choose **Share Sonexo web** under **Mo
 
 In build 8 or later, open **My profile → Continue with Google or GitHub**. Choose the provider and account you use on the web. After you sign in, the system browser closes and Sonexo opens the same library and My Orbit. You can also enter your existing Sonexo username and password directly in the app. [Sign-in help](https://github.com/sr3m/sonexo/wiki/Accounts#sign-in-on-iphone-and-ipad)
 
+### CarPlay
+
+Build 11 includes the **Sonexo CarPlay** Xcode scheme for iPhone. Using it in a vehicle requires [Apple's CarPlay Audio approval and a matching provisioning profile](https://developer.apple.com/documentation/carplay/preparing-your-ios-app-for-carplay-development). The regular **Sonexo** scheme keeps automatic signing for iPhone and iPad.
+
+In an authorized build, open **Sonexo** on the car display. **Maps** offers 12 song maps plus albums, artists and genres. **My Orbit** shows your ranked songs. **Player** opens the native queue and Now Playing. CarPlay uses static thumbnails and lists. The animated 2D and 3D views stay on iPhone.
+
+Select a song and choose **Open in YouTube Music** or **Play in Sonexo**. Set the default in **Player → Open with** on the car display or **More options → CarPlay** on iPhone. The [YouTube Music app](https://support.google.com/youtubemusic/answer/9231765?co=GENIE.Platform%3DiOS&hl=en) handles the link and playback. Install it and sign in with Premium before driving. Opening a link does not guarantee a specific recording will start. Songs without an exact reference offer an optional search. For native playback, allow Music access on iPhone while parked.
+
+The current iPhone map, personal ranking and upcoming tracks require the matching web update. **Remember on this iPhone** is off by default. Enable it to keep a local copy for launches without the phone screen open. MusicKit looks for playable downloads in Music first. Streaming requires Apple Music access and a connection. Choosing a song starts it from the beginning. See [CarPlay setup and tests](docs/README.md#carplay-audio).
+
 ## Add Sonexo to the home screen
 
 In Safari on iPhone or iPad, open [Sonexo](https://www.sonexo.app/), choose **Share → Add to Home Screen** and leave web app mode enabled if offered. On Android use **Add to Home screen** or **Install app** in Chrome. Shortcuts can cache old icons. Check the new one before removing the old one. Sonexo needs connectivity.
@@ -144,9 +154,11 @@ The header and browser tab use the same orbital wave. Neon shifts the background
 
 **My library → Saved songs** includes both liked and bookmarked songs. A song with both marks appears once and stays until you remove both. Frequent plays alone only qualify a song for My Orbit.
 
-Choose **Share** beside the song bookmark. Accept the suggested title or enter your own. **More → Saved** shows saved songs and galaxy thumbnails. Open a saved map or use the pencil to rename it.
+Choose **Share** beside the song bookmark. On larger web screens, the options open above the button and the map stays visible. Click outside the menu or press Escape to close it.
 
-**Share link** and **Copy link** use the same short URL. In apps that display link previews, a song like *For Now* by Thornhill appears as **For Now's Galaxy**. The picture shows the center, up to eight connections and the highlighted match from the Share panel. Editing the name in your library keeps that name private.
+Choose **Save galaxy** to accept the suggested title or enter your own. **More → Saved** shows saved songs and galaxy thumbnails. Open a saved map or use the pencil to rename it.
+
+**Share link** and **Copy link** use the same short URL. In apps that display link previews, a song like *For Now* by Thornhill appears as **For Now's Galaxy**. The picture shows the center, up to eight connections and the highlighted match from the galaxy preview. Editing the name in your library keeps that name private.
 
 **Anyone with a shared link can open the map.** The [server](server/galaxy-links.js) validates the selection and [preview layout](src/features/library/galaxy-layout.js) before saving them in Vercel Blob. Reusing the same selection and layout returns the same code. Earlier short links use a default orbit. Older `#g=` links still open in the app. Local codes expire when Node restarts.
 
@@ -208,7 +220,9 @@ On large displays and devices that struggle to draw the map, the nebula and dist
 
 The [personal score](src/core/orbit.js) is **base + 2 × log₂(1 + plays) + log₂(1 + search selections)**. A like gives 6 base points, a save alone 3 and other tracks 0. Likes and saves do not stack. Removing the heart can leave a saved or frequently played song in orbit. Clear activity under **My profile** to remove counts while retaining likes.
 
-Songs have elliptical moon orbits. When enough candidates exist, each planet starts with five moons and gains one each at 5 plays, 21 plays and a best match of at least 80%. Personal songs and repeated versions are excluded. With connectivity and data saver off, related artists can supply additional tracks. Select a moon to inspect its parent, play it, like it or explore its map.
+Songs have elliptical moon orbits. When enough candidates exist, each planet starts with five moons and gains one each at 5 plays, 21 plays and a best match of at least 80%. Personal songs and repeated versions are excluded. With connectivity and data saver off, related artists can supply additional tracks.
+
+Open a song planet and hover over a moon or focus it with the keyboard. The moons hold still so you can choose **Play** or **Like**. Choose **Pause** to pause the song, or select the cover to see its details and explore its map.
 
 Zoom out or choose **Discover** for outer branches. Spiral clouds and stardust follow the map as you zoom. Phones reuse one compact image for the entire spiral and simplify the halos as the first branches appear. Small moons appear as points of light. Tap a point to inspect the song, or zoom in to see more covers. The current song, next track and best matches keep their individual controls. The renderer prioritizes up to 24 groups at once. Pan to visit other regions. Albums, Genres and Artists keep their own views. Saving an album preserves it as a unit. Switching tabs keeps the queue.
 
@@ -405,7 +419,9 @@ Each field accepts 2–48 elements or an empty value. Clear both and save to res
 
 ### Lyrics
 
-Open **Lyrics** to view text and source. The [server](api/lyrics.js) checks title, artist and album against [LRCLIB](https://lrclib.net/), preferring exact matches and rejecting incompatible editions. The reader distinguishes instrumental recordings, missing text and service errors. Resize from a lower corner, use arrow keys with the handle focused or double-click to reset.
+Open **Lyrics** while listening on YouTube, Apple Music or SoundCloud. When [LRCLIB](https://lrclib.net/) provides timestamps, the reader highlights the current line and scrolls with the song. Word timings also highlight the word being sung. Scroll to read ahead and select **Follow** to return to the current line. Pausing holds the highlight and seeking moves it.
+
+The [server](api/lyrics.js) checks title, artist and album, preferring exact matches and rejecting incompatible editions. Lyrics without timestamps and Apple previews with an unknown starting point stay readable as plain text. The reader distinguishes instrumental recordings, missing text and service errors. Resize from a lower corner, use arrow keys with the handle focused or double-click to reset.
 
 The map renders immediately. With lyrics enabled and center text available, it checks up to three direct recommendations or eight at weight 80 or above. Language filters may also request center lyrics. Data saver suppresses automatic map lookups. Compare requests both songs. The tab caches up to twelve results for ten minutes and 128 profiles in memory. Full lyrics stay out of local storage.
 
@@ -655,7 +671,7 @@ Node listens on `127.0.0.1` and serves compiled resources and the same handlers 
 | Handler | Request | Result |
 |---|---|---|
 | [Search](api/search.js) | GET with one of `term`, `artist`, `id`, `artistId` or `genre` | Catalog or genre results with partial-response support |
-| [Lyrics](api/lyrics.js) | GET/HEAD with artist, title and optional album | Text, instrumental flag and source. A miss returns 404. |
+| [Lyrics](api/lyrics.js) | GET/HEAD with artist, title and optional album | Text, instrumental flag, source and optional line and word timings in `cues`. A miss returns 404. |
 | [Streams](api/streams.js) | GET/HEAD with optional artist | Cumulative plays, source and date for supported reports |
 | [Chart](api/chart.js) | GET/HEAD | Dated Top 50 with rank, title and artist plus legacy first-place fields |
 | [Artists](api/artists.js) | GET/HEAD, optional `portrait` and `appleId` | Ranked top three with snapshot marker or portrait source, URL and nullable image |

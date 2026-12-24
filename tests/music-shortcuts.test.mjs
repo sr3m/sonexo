@@ -137,12 +137,19 @@ function setupPlayerTools(){
  const nodes={},events={},opened=[];
  let selected,focus;
  const $=id=>nodes[id]??={id,hidden:true,dataset:{},before(){},addEventListener(){},getBoundingClientRect:()=>({width:0}),classList:{toggle(k,v){this[k]=v}},
-  setAttribute(k,v){this[k]=v},getAttribute(k){return this[k]},focus(){focus=id},
+  setAttribute(k,v){this[k]=v},getAttribute(k){return this[k]},removeAttribute(k){delete this[k]},focus(){focus=id},
   contains(el){return this===el||id==='musicServices'&&el===selected},querySelector(){return selected}};
  const media={matches:false,addEventListener:(k,fn)=>events[k]=fn};
  const actions=new Set();
  $('playerOptions').firstElementChild={style:{},append:el=>actions.add(el)};
- const env={$,read:(_,fallback)=>fallback,keyOf:v=>v.t,galaxies:{panelView:v=>opened.push(v)},document:{addEventListener:(k,fn)=>events[k]=fn,
+ $('playerShare').getBoundingClientRect=()=>({left:850,top:700,width:40});
+ Object.assign($('shareBubble'),{firstElementChild:{style:{}},offsetWidth:320,style:{setProperty(k,v){this[k]=v}},
+  querySelector:()=>$('copyGalaxy'),replaceChildren(){this.innerHTML=''}});
+ const env={$,read:(_,fallback)=>fallback,keyOf:v=>v.t,overlay:{hidden:true},
+  innerWidth:1024,innerHeight:768,limit:(x,a,b)=>Math.max(a,Math.min(b,x)),
+  window:{addEventListener:(k,fn)=>events[k]=fn,removeEventListener:k=>delete events[k]},
+  galaxies:{panelView(v,song,{callout}){opened.push(v);callout?.show('<div>Compartir</div>')}},
+  document:{addEventListener:(k,fn)=>events[k]=fn,
   createComment:()=>({replaceWith:el=>actions.delete(el)})},
   matchMedia:()=>media,graph:{},cur:track,
   currentSample:null,loadingSample:false,sampleRequest:0,idleSource:()=>'youtube',
@@ -281,5 +288,40 @@ test('Compartir sigue junto a Guardar y usa la pista activa en ambos tamaños',(
   assert(!actions.has($('playerShare')));
   $('playerShare').onclick();
   assert.equal(opened.at(-1),song);
+  assert.equal($('shareBubble').hidden,mobile);
+  assert.equal($('playerShare')['aria-controls'],mobile?'panel':'shareBubble');
  }
+});
+
+test('Compartir se ancla al botón, devuelve el foco y descarta las opciones de otra canción',()=>{
+ const app=setupPlayerTools(),{$,events,browse}=app;
+ const button=$('playerShare'),menu=$('shareBubble');
+ browse(track,null);
+ button.onclick();
+ assert.equal(app.focus,'copyGalaxy');
+ assert.equal(button['aria-expanded'],'true');
+ assert.equal(menu.style.bottom,'77px');
+ assert.equal(parseFloat(menu.style.left)+parseFloat(menu.style['--tip']),870);
+ $('playerShare').getBoundingClientRect=()=>({left:975,top:400,width:40});
+ events.resize();
+ assert.equal(menu.style.left,'696px');
+ assert.equal(menu.firstElementChild.style.maxHeight,'368px');
+ events.pointerdown({target:menu});
+ assert.equal(menu.hidden,false);
+ events.keydown({key:'Escape',preventDefault(){},stopPropagation(){}});
+ assert.equal(app.focus,'playerShare');
+ assert.equal(button['aria-expanded'],'false');
+ assert.equal(menu.innerHTML,'');
+ assert(!events.resize);
+ for(const close of [()=>button.onclick(),()=>events.pointerdown({target:$('player')}),
+  ()=>events.focusin({target:$('playerSave')}),()=>browse(track,{...track,id:'next'})]){
+  button.onclick();
+  assert.equal(menu.hidden,false);
+  close();
+  assert.equal(menu.hidden,true);
+ }
+ events['sonexo:ios:display']();
+ button.onclick();
+ assert.equal(button['aria-controls'],'panel');
+ assert.equal(menu.hidden,true);
 });

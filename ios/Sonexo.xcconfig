@@ -1,0 +1,12 @@
+// Both schemes build the same universal app and share its installed data.
+ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon
+CODE_SIGN_STYLE = Automatic
+CURRENT_PROJECT_VERSION = 11
+INFOPLIST_FILE = Info.plist
+MARKETING_VERSION = 1.0.0
+PRODUCT_BUNDLE_IDENTIFIER = app.sonexo.mobile
+PRODUCT_NAME = $(TARGET_NAME)
+SUPPORTED_PLATFORMS = iphoneos iphonesimulator
+SUPPORTS_MACCATALYST = NO
+SWIFT_VERSION = 5.0
+TARGETED_DEVICE_FAMILY = 1,2

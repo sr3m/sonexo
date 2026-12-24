@@ -33,6 +33,9 @@ const profileSession=(()=>{
   }
  }
  function mark(on){
+  // Invalidate the phone's optional CarPlay copy before changing accounts,
+  // including sign-out, account deletion and an expired session.
+  globalThis.webkit?.messageHandlers?.carPlayData?.postMessage?.('clear');
   try{if(on)localStorage.setItem(marker,'1');else localStorage.removeItem(marker)}catch{}
   try{sessionStorage.removeItem(outbox)}catch{}
  }

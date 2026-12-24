@@ -113,8 +113,8 @@ const galaxyCards=(()=>{
    await profileSession.flush();
   };
  }
- function bindImages(){
-  for(const image of panel.querySelectorAll('.miniCover img'))image.onerror=()=>image.remove();
+ function bindImages(root=panel){
+  for(const image of root.querySelectorAll('.miniCover img'))image.onerror=()=>image.remove();
  }
  function bind(back){
   bindImages();

@@ -1,7 +1,7 @@
 #showLyrics { padding-inline: 11px; gap: 6px; font-size: 13px }
 #playerLyrics .ic, #showLyrics .ic { display: block; width: 18px; height: 18px }
 #player .playing { grid-template-columns: minmax(0,1fr) }
-.lyricReader { padding: 0 9px 14px }
+.lyricReader { position: relative; padding: 0 9px 14px }
 .lyricSong {
   display: flex;
   align-items: center;
@@ -24,6 +24,48 @@
   font-weight: 520;
   line-height: 1.65;
   letter-spacing: -.012em;
+}
+#followLyrics {
+  flex: none;
+  min-height: 30px;
+  padding-inline: 12px;
+  border-radius: 16px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+#lyricDock:has(#lyricLines.synced) { background: #15151dfc }
+.lyricReader:has(#lyricLines.synced) {
+  mask-image: linear-gradient(transparent, black 12px, black calc(100% - 14px), transparent);
+}
+#lyricLines.synced {
+  --highlight: color-mix(in srgb, var(--accent) 74%, white);
+  color: #b5b5c3;
+  font-weight: 600;
+}
+#lyricLines.synced > div {
+  padding: .14em .1em .14em .65em;
+  position: relative;
+  transition: color .16s;
+}
+#lyricLines.synced > div:empty { height: .65em }
+#lyricLines.synced > div[aria-current] { color: var(--highlight) }
+#lyricLines.synced > div[aria-current]::before {
+  content: '';
+  position: absolute;
+  inset-block: .35em;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+#lyricLines.synced > div[aria-current] span { color: #fff }
+#lyricLines.synced > div[aria-current] .sung {
+  color: var(--highlight);
+  text-decoration: underline;
+  text-decoration-thickness: .1em;
+  text-underline-offset: .17em;
 }
 #lyricSource a { min-height: 40px; color: var(--accent); font-size: .85rem }
 @media (max-width: 680px) {

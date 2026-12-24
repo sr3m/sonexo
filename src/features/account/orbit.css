@@ -232,17 +232,24 @@ main:is(.sleeping,.backgrounded,.orbitGesture) #orbitWorld .signalLight { animat
 }
 #orbitPlanets .moonSlot:is(:hover,:has(:focus-visible)) .orbitLabel small { display: block }
 #orbitPlanets .labelAbove:is(:hover,:has(:focus-visible)) .orbitLabel { top: auto; bottom: max(100% + 7px,50% + 20px) }
-#orbitPlanets .moonHeart {
-  left: calc(100% + 5px); top: 50%; transform: translateY(-50%); width: 30px;
+#orbitPlanets :is(.moonHeart,.moonPlay) {
+  left: calc(100% + var(--moon-offset,5px)); top: 50%; transform: translateY(-50%); width: 30px;
   color: #ff8297; background: #211520; box-shadow: 0 0 0 1px #ff829788,0 2px 9px #0009;
   opacity: 0; pointer-events: none;
 }
-/* El espacio entre portada y corazón también mantiene la órbita en pausa. */
-.moonHeart::before { content: ""; position: absolute; inset: 0 0 0 -6px }
-#orbitPlanets .heartLeft .moonHeart { left: auto; right: calc(100% + 5px) }
-.heartLeft .moonHeart::before { inset: 0 -6px 0 0 }
+#orbitSystem .moonPlay {
+  width: 32px; color: var(--on-neon,white); background: var(--fill);
+  box-shadow: 0 0 0 1px #ffffff75,0 3px 10px #0009;
+}
+#orbitSystem .moonPlay .ic { width: 17px; height: 17px }
+#orbitSystem .moonPlay:is(:hover,:focus-visible) { filter: brightness(1.18) }
+#orbitSystem .moonHeart { --moon-offset: 43px }
+/* El puntero puede cruzar los huecos sin perder los controles de la luna. */
+:is(.moonHeart,.moonPlay)::before { content: ""; position: absolute; inset: 0 0 0 -7px }
+#orbitPlanets .heartLeft :is(.moonHeart,.moonPlay) { left: auto; right: calc(100% + var(--moon-offset,5px)) }
+.heartLeft :is(.moonHeart,.moonPlay)::before { inset: 0 -7px 0 0 }
 .moonSlot:is(:hover,:has(:focus-visible)) { z-index: 81 !important; opacity: 1 !important }
-#orbitPlanets .moonSlot:is(:hover,:has(:focus-visible)) .moonHeart { opacity: 1; pointer-events: auto }
+#orbitPlanets .moonSlot:is(:hover,:has(:focus-visible)) :is(.moonHeart,.moonPlay) { opacity: 1; pointer-events: auto }
 #orbitPlanets .moonHeart:is(:hover,:focus-visible) {
   color: #fff; background: #e7355d; box-shadow: 0 0 0 1px #ff9aaa,0 0 14px #ff557a77;
 }
@@ -323,6 +330,10 @@ main:is(.sleeping,.backgrounded,.orbitGesture) #orbitWorld .signalLight { animat
 #orbitSystem #systemPlay {
   left: var(--offset);
   background: var(--accent); box-shadow: 0 0 0 1px #ffabbc,0 4px 12px #0006;
+}
+/* Al alejar mucho el sistema, liberar el arco inferior de la primera órbita. */
+#orbit:not(.visiting) .compact #orbitSystem :is(#systemExplore,#systemPlay) {
+  top: clamp(0px,var(--planet) - 26px,var(--offset));
 }
 #orbitSystem :is(.systemCover,#systemExplore,#systemPlay):is(:hover,:focus-visible) { filter: brightness(1.18) }
 .systemInfo {
@@ -466,6 +477,7 @@ main:is(.sleeping,.backgrounded,.orbitGesture) #orbitWorld .signalLight { animat
   box-shadow: 0 0 0 1px var(--accent), 0 0 0 3.5px var(--red), 0 0 18px 3px var(--red);
 }
 #orbitPlanets .moonSlot:has([aria-current]) { z-index: 82 !important }
+#orbitSystem .moonSlot:is(:hover,:has(:focus-visible)) { z-index: 84 !important }
 #orbit #orbitPlanets button[aria-current] > .art { box-shadow: none }
 #orbit #orbitPlanets button[aria-current] > .orbitLabel { display: none }
 #orbitPlanets button[aria-current]::before { inset: -90% }

@@ -171,6 +171,7 @@ const myOrbit=(()=>{
   node.classList.toggle('orbitNext',orbitSounding(node.orbitItem,loopTo));
   // La selección se conserva en pausa. Solo la pista que suena emite luz.
   const track=selected&&camera.playing?currentSample:null;
+  if(node.playButton)syncPlayButton(node.playButton,!!track,node.title);
   if((node.nowPlaying?.track??null)===track)return;
   if(!track){
    node.nowPlaying.remove();
@@ -570,8 +571,12 @@ const myOrbit=(()=>{
    save.setAttribute('aria-pressed',String(isSaved(v)));
    save.onclick=()=>toggleSave(v);
   }
-  const slots=moons.map((moon,i)=>moonSlot({row:moon,local:true},i));
+  const slots=moons.map(systemMoon);
   view.append(...slots);
+  // El zoom puede sacar la luna de debajo del puntero sin otro pointermove.
+  view.onpointerout=e=>{
+   if(hovered&&!(e.relatedTarget instanceof Node&&hovered.contains(e.relatedTarget)))holdPoint(null);
+  };
   $('orbitPlanets').append(view);
   loadArt(view);
   system={key:row.key,index,view,slots,angle,animations:[],rings:[],scale:Number.isFinite(scale)?scale:1};
@@ -591,15 +596,26 @@ const myOrbit=(()=>{
   activity();
   return true;
  }
- function syncSystemPlay(){
-  const play=$('systemPlay'),row=groups[system.index];
-  const pause=loopFrom===row.key&&camera.playing;
+ function syncPlayButton(play,pause,name){
   const icon=pause?'pause':'play';
   if(play.dataset.icon===icon)return;
-  system.view.querySelector('.systemCover').toggleAttribute('data-playing',pause);
   play.dataset.icon=icon;
   play.innerHTML=ic(icon);
-  play.setAttribute('aria-label',(pause?tr('Pausar','Pause'):tr('Reproducir','Play'))+' · '+row.name);
+  play.setAttribute('aria-label',(pause?tr('Pausar','Pause'):tr('Reproducir','Play'))+' · '+name);
+  return true;
+ }
+ function syncSystemPlay(){
+  const row=groups[system.index],pause=loopFrom===row.key&&camera.playing;
+  if(syncPlayButton($('systemPlay'),pause,row.name))system.view.querySelector('.systemCover').toggleAttribute('data-playing',pause);
+ }
+ function systemMoon(row,i){
+  const slot=moonSlot({row,local:true},i),moon=slot.moon;
+  const play=moon.playButton=document.createElement('button');
+  play.className='moonPlay';
+  play.orbitItem=row;
+  syncPlayButton(play,!!moon.nowPlaying,moon.title);
+  moon.after(play);
+  return slot;
  }
  function leaveSystem(){
   const {index,view}=system,sun=$('orbitSun');
@@ -686,7 +702,7 @@ const myOrbit=(()=>{
    if(!ring.isConnected){
     ring.end=end;
     ring.innerHTML='<div class="orbitEllipse"></div>';
-    for(let j=start;j<end;j++)ring.append(moonSlot({row:system.outer[j],local:true},slots.length+j));
+    for(let j=start;j<end;j++)ring.append(systemMoon(system.outer[j],slots.length+j));
     view.append(ring);
    }
    ring.style.opacity=opacity;
@@ -860,27 +876,36 @@ const myOrbit=(()=>{
  }
  // Un juego de controles por vista, incluso al añadir o retirar lunas.
  // Mantener los botones en el orden de tabulación y medir solo al entrar.
- function placeHeart(slot){
+ function placeMoonActions(slot){
   const box=slot.getBoundingClientRect(),sky=$('orbitSky').getBoundingClientRect();
   const half=Math.min(94,innerWidth*.25);
+  // Abrir hacia fuera de la elipse si queda sitio entre la luna y el Sol.
+  const space=slot.moon.playButton?78:40;
+  let left=box.right+space>innerWidth;
+  if(!left&&slot.moon.playButton&&box.left+box.width/2<system.view.getBoundingClientRect().left){
+   const sun=$('orbitSun');
+   left=box.left-space>Math.max(0,sun.getBoundingClientRect().right,sun.lastElementChild.getBoundingClientRect().right);
+  }
   const like=slot.lastElementChild;
   if(!like.firstChild)like.innerHTML=ic('heart');
   orbitMoonLabel(slot.moon);
   if(slot.orbitItem.layer)revealCover(slot.moon);
-  slot.classList.toggle('heartLeft',box.right+40>innerWidth);
+  slot.classList.toggle('heartLeft',left);
   slot.classList.toggle('labelAbove',box.bottom+60>Math.min(innerHeight,sky.bottom));
   slot.style.setProperty('--label-shift',limit(0,half-box.x,innerWidth-half-box.right)+'px');
  }
  root.addEventListener('pointerover',e=>{
   const slot=e.target.closest('.moonSlot');
-  if(slot&&!(e.relatedTarget instanceof Node&&slot.contains(e.relatedTarget)))placeHeart(slot);
+  if(slot&&!(e.relatedTarget instanceof Node&&slot.contains(e.relatedTarget)))placeMoonActions(slot);
  });
  root.addEventListener('click',e=>{
-  const point=e.target.closest('button[data-point],button.moonHeart');
+  const point=e.target.closest('button[data-point],button.moonHeart,button.moonPlay');
   if(!point)return;
-  if(!point.classList.contains('moonHeart'))return explore(point.orbitItem);
+  if(point.hasAttribute('data-point'))return explore(point.orbitItem);
   const {v}=point.orbitItem;
-  e.stopPropagation();cancelClick();toggle(v);
+  e.stopPropagation();cancelClick();
+  if(point.classList.contains('moonPlay'))return playSample(v);
+  toggle(v);
   if(!e.detail&&!point.isConnected){
    const key=entry(v)?.key,index=groups.findIndex(g=>g.key===key);
    (root.querySelector('[data-point="'+index+'"]')||$('orbitDiscover'))?.focus({preventScroll:true});
@@ -1405,7 +1430,7 @@ const myOrbit=(()=>{
   get count(){return groups.length+visibleSongs},
   get playing(){return !!currentSample&&isRunning()},
   get canMove(){
-   return groups.length&&!pointers.size&&!(drift&&app.classList.contains('orbitGesture'))&&
+   return groups.length&&!pointers.size&&!(system&&hovered?.isConnected)&&!(drift&&app.classList.contains('orbitGesture'))&&
     !document.activeElement?.matches('#orbitPlanets button:focus-visible');
   },
   advance(seconds,playing,dt,amount,duration){
@@ -1450,11 +1475,13 @@ const myOrbit=(()=>{
  }
  function holdPoint(point){
   if(hovered===point)return;
-  hovered=point;inspect(point);
+  hovered=point;
+  if(system)idleOrbit.sync();
+  else inspect(point);
  }
  root.addEventListener('focusin',e=>{
   const slot=e.target.closest('.moonSlot');
-  if(slot)placeHeart(slot);
+  if(slot)placeMoonActions(slot);
   if(e.target.matches(':focus-visible'))inspect(e.target);
   activity();
  });
@@ -1548,7 +1575,7 @@ const myOrbit=(()=>{
   sky.onpointermove=e=>{
    const p=pointers.get(e.pointerId);
    if(!p){
-    if(e.pointerType!=='touch')holdPoint(e.target.closest('.moonSlot,[data-point]'));
+    if(e.pointerType!=='touch')holdPoint(e.target.closest(system?'.moonSlot':'.moonSlot,[data-point]'));
     return;
    }
    if(system&&pointers.size<2)return;

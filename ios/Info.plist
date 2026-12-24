@@ -17,7 +17,7 @@
     <array>
         <string>audio</string>
     </array>
-    <key>UIApplicationSceneManifest</key>
+    <key>UIApplicationSceneManifest~ipad</key>
     <dict>
         <key>UIApplicationSupportsMultipleScenes</key><false/>
         <key>UISceneConfigurations</key>
@@ -31,6 +31,30 @@
             </array>
         </dict>
     </dict>
+    <key>UIApplicationSceneManifest</key>
+    <dict>
+        <key>UIApplicationSupportsMultipleScenes</key><true/>
+        <key>UISceneConfigurations</key>
+        <dict>
+            <key>CPTemplateApplicationSceneSessionRoleApplication</key>
+            <array>
+                <dict>
+                    <key>UISceneClassName</key><string>CPTemplateApplicationScene</string>
+                    <key>UISceneConfigurationName</key><string>Sonexo CarPlay</string>
+                    <key>UISceneDelegateClassName</key><string>$(PRODUCT_MODULE_NAME).CarPlaySceneDelegate</string>
+                </dict>
+            </array>
+            <key>UIWindowSceneSessionRoleApplication</key>
+            <array>
+                <dict>
+                    <key>UISceneConfigurationName</key><string>Sonexo</string>
+                    <key>UISceneDelegateClassName</key><string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>
+                </dict>
+            </array>
+        </dict>
+    </dict>
+    <key>NSAppleMusicUsageDescription</key>
+    <string>Use your music library and Apple Music to play songs you choose in Sonexo on CarPlay.</string>
     <key>UILaunchScreen</key>
     <dict>
         <key>UIColorName</key><string>Background</string>

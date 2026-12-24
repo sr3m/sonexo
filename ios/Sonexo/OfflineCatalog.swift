@@ -6,6 +6,7 @@ struct CatalogAlbum: Decodable, Identifiable, Sendable {
     let tracks: [String]
     let durations: [String]?
     let tempos: [Int]?
+    let tags: [String]?
     var id: String { url }
 
     func metadata(at index: Int) -> String {

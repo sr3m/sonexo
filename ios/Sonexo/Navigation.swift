@@ -56,8 +56,17 @@ enum Navigation {
             guard link.hasPrefix(prefix) else { return nil }
             let time = link.dropFirst(prefix.count)
             guard time.isEmpty || time.wholeMatch(of: #/&t=[0-9]{1,8}s/#) != nil else { return nil }
+            return watchURL(videoID: videoID, time: String(time))
+        }
+
+        func watchURL(videoID: String) -> URL? {
+            guard Self.validID(videoID) else { return nil }
+            return watchURL(videoID: videoID, time: "")
+        }
+
+        private func watchURL(videoID: String, time: String) -> URL? {
             let host = self == .music ? "music.youtube.com" : "www.youtube.com"
-            return URL(string: "https://\(host)\(path)\(time)")
+            return URL(string: "https://\(host)/watch?v=\(videoID)\(time)")
         }
     }
 

@@ -10,6 +10,12 @@ private final class MenuHandler: NSObject, WKScriptMessageHandler {
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame, let url = message.frameInfo.request.url,
               Navigation.isMap(url), let value = message.body as? String else { return }
+        if message.name == "carPlayData" {
+            // The page can invalidate a stale profile, never supply a song,
+            // ask for access to Music or issue a playback command.
+            if value == "clear", Navigation.SignIn.allowed(url) { owner?.resetCarSession() }
+            return
+        }
         if message.name == "signIn" {
             guard Navigation.SignIn.allowed(url), value == "es" || value == "en" else { return }
             owner?.signIn(english: value == "en")
@@ -21,6 +27,7 @@ private final class MenuHandler: NSObject, WKScriptMessageHandler {
         }
         guard value == "open" else { return }
         switch message.name {
+        case "carPlaySetup": owner?.showCarSetup()
         case "catalog": owner?.perform(.catalog)
         case "share": owner?.perform(.share)
         case "accountHelp": owner?.showSignInHelp(spotify: false)
@@ -29,7 +36,7 @@ private final class MenuHandler: NSObject, WKScriptMessageHandler {
     }
 }
 
-final class MapController: UIViewController, WKNavigationDelegate, WKUIDelegate, ASWebAuthenticationPresentationContextProviding {
+final class MapController: UIViewController, WKNavigationDelegate, WKUIDelegate, ASWebAuthenticationPresentationContextProviding, CarPhone {
     private lazy var web = makeWebView()
     private static let mapActions = script("MapActions")
     private var cover: UIHostingController<StartupView>?
@@ -43,8 +50,13 @@ final class MapController: UIViewController, WKNavigationDelegate, WKUIDelegate,
     private var failed = false
     private var deferredMap = false
     private let exports = Exports()
+    private var carSession = false
+    private var carRequest = 0
     var sceneActive = true {
-        didSet { updateMapDisplay() }
+        didSet {
+            updateMapDisplay()
+            if !sceneActive { requestCarSnapshot() }
+        }
     }
     private var sheetOpen = false {
         didSet {
@@ -99,6 +111,13 @@ final class MapController: UIViewController, WKNavigationDelegate, WKUIDelegate,
             content.add(handler, contentWorld: .defaultClient, name: "signIn")
             content.add(handler, contentWorld: .defaultClient, name: "accountHelp")
             content.add(handler, contentWorld: .defaultClient, name: "youtube")
+            #if SONEXO_CARPLAY
+            if UIDevice.current.userInterfaceIdiom == .phone {
+                CarLibrary.shared.phone = self
+                content.add(handler, contentWorld: .defaultClient, name: "carPlaySetup")
+                content.add(handler, contentWorld: .page, name: "carPlayData")
+            }
+            #endif
             content.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentEnd,
                                               forMainFrameOnly: true, in: .defaultClient))
         }
@@ -172,6 +191,45 @@ final class MapController: UIViewController, WKNavigationDelegate, WKUIDelegate,
         loadMap()
     }
 
+    fileprivate func showCarSetup() {
+        guard ready, carSession, presentedViewController == nil else { return }
+        sheetOpen = true
+        let setup = CarMusicSetup().onDisappear { [weak self] in
+            CarLibrary.shared.syncPreference()
+            self?.resumeMap()
+            self?.requestCarSnapshot()
+        }
+        present(UIHostingController(rootView: setup), animated: true)
+    }
+
+    fileprivate func resetCarSession() {
+        carSession = false
+        carRequest += 1
+        CarLibrary.shared.update(CarSnapshot())
+    }
+
+    func requestCarSnapshot() {
+        guard ready, carSession, web.url.map(Navigation.SignIn.allowed) == true else { return }
+        carRequest += 1
+        let ticket = carRequest
+        web.callAsyncJavaScript("""
+            const detail = {};
+            document.dispatchEvent(new CustomEvent('sonexo:ios:carplay', {detail}));
+            return JSON.stringify(detail.snapshot ?? null);
+            """, arguments: [:], in: nil, in: .page) { [weak self] result in
+            guard let self, self.ready, self.carSession, ticket == self.carRequest,
+                  case let .success(value) = result, let json = value as? String,
+                  let snapshot = CarSnapshot.decode(Data(json.utf8)) else { return }
+            CarLibrary.shared.update(snapshot)
+        }
+    }
+
+    func pauseWebPlayback() {
+        guard ready, carSession, web.url.map(Navigation.SignIn.allowed) == true else { return }
+        web.evaluateJavaScript("document.dispatchEvent(new Event('sonexo:ios:carplay:playing'))")
+        web.pauseAllMediaPlayback()
+    }
+
     @objc private nonisolated func powerStateChanged(_ notification: Notification) {
         Task { @MainActor [weak self] in self?.updateMapDisplay() }
     }
@@ -222,6 +280,13 @@ final class MapController: UIViewController, WKNavigationDelegate, WKUIDelegate,
         if !ready {
             ready = true
             updateMapDisplay()
+            #if SONEXO_CARPLAY
+            if CarLibrary.shared.phone === self, web.url.map(Navigation.SignIn.allowed) == true {
+                carSession = true
+                if CarMusic.isPlaying { pauseWebPlayback() }
+                requestCarSnapshot()
+            }
+            #endif
         }
         web.accessibilityElementsHidden = false
         if let outgoing = cover {
@@ -257,6 +322,8 @@ final class MapController: UIViewController, WKNavigationDelegate, WKUIDelegate,
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        carRequest += 1
+        carSession = false
         activeNavigation = navigation
         showCover(failure: false)
         // Bound the entire startup, including the map's JavaScript readiness check.
@@ -267,6 +334,9 @@ final class MapController: UIViewController, WKNavigationDelegate, WKUIDelegate,
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        #if SONEXO_CARPLAY
+        if navigation === activeNavigation, CarLibrary.shared.phone === self { resetCarSession() }
+        #endif
         // Wait for the map controls in the new document, independently of
         // artwork, analytics and embedded players that may hold up didFinish.
         if navigation === activeNavigation && !failed { runAction("ready") }

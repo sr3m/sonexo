@@ -43,7 +43,7 @@ const displayMode=(()=>{
   const horizontal=key==='ArrowLeft'||key==='ArrowRight';
   if(!horizontal&&key!=='ArrowUp'&&key!=='ArrowDown')return;
   if(target.isContentEditable||target.matches('textarea,#query')||horizontal&&target.matches('input,select'))return;
-  const scope=document.querySelector('dialog[open],#saveBubble:not([hidden]),#backdrop:not([hidden]) #panel')||document;
+  const scope=document.querySelector('dialog[open],:is(#saveBubble,#shareBubble):not([hidden]),#backdrop:not([hidden]) #panel')||document;
   const origin=target.getBoundingClientRect();
   const direction=key==='ArrowLeft'||key==='ArrowUp'?-1:1;
   let next,distance=Infinity;
