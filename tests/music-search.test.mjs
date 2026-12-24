@@ -48,7 +48,7 @@ function setup(reply=()=>({results:[]}),device={userAgent:'iPhone'},store=new Ma
   }
  };
  const api=spanishModule(...Object.keys(env),source+
-  '\nreturn {searchApple,apple,get options(){return options}}')(...Object.values(env));
+  '\nreturn {searchApple,apple,addAlbum,get options(){return options}}')(...Object.values(env));
  const find=term=>{$('query').value=term;$('query').input()};
  const enter=()=>$('query').onkeydown({key:'Enter',preventDefault:noop});
  function run(){
@@ -75,6 +75,51 @@ test('Las flechas solo actualizan las dos opciones afectadas y permiten volver a
  key('ArrowDown');
  assert.deepEqual([...marked],[0]);
  assert.deepEqual(changes,[[19,'aria-selected','true'],[19,'aria-selected','false'],[0,'aria-selected','true']]);
+});
+
+test('Al afinar la consulta se reutilizan filas idénticas sin conservar la selección del teclado',()=>{
+ const {$,find}=setup();
+ find('Arka');
+ const list=$('matches'),first=$('opt0');
+ const changes=[];
+ first.classList={add:()=>{},remove:()=>{}};
+ first.setAttribute=(key,value)=>changes.push([key,value]);
+ list.firstElementChild={};
+ let writes=0,scroll=0;
+ Object.defineProperty(list,'innerHTML',{set(){writes++}});
+ Object.defineProperty(list,'scrollTop',{get:()=>scroll,set(value){writes++;scroll=value}});
+ $('query').onkeydown({key:'ArrowDown',preventDefault(){}});
+ find('Arkan');
+ assert.deepEqual(changes,[['aria-selected','true'],['aria-selected','false']]);
+ assert.equal(writes,0);
+ scroll=85;
+ find('Arkang');
+ assert.equal(scroll,0);
+ assert.equal(writes,1);
+});
+
+test('Una búsqueda amplia solo calcula las fichas de cada página visible y comprueba nuevos créditos',()=>{
+ const {$,api,find}=setup();
+ let builds=0;
+ const tracks=Array.from({length:45},(_,i)=>'Nebulario '+i);
+ const album=api.addAlbum({id:'fixture',artist:'Siroco',title:'Brisa',tracks,tags:[],
+  get tempos(){builds++;return null}});
+ find('Nebulario');
+ assert.equal(builds,20);
+ assert.ok(api.options.every(v=>v.id&&v.profile&&v.bpm===0));
+ $('moreResults').onclick();
+ assert.equal(builds,40);
+ $('moreResults').onclick();
+ assert.equal(builds,45);
+ assert.deepEqual(api.options.map(v=>v.title),tracks);
+ album.artists={'nebulario 1':'Viento Azul'};
+ tracks[0]='Lluvia de abril';
+ find('Viento Azul Nebulario 1');
+ assert.equal(api.options[0].artist,'Viento Azul');
+ find('Lluvia de abril');
+ assert.equal(api.options[0].title,tracks[0]);
+ find('Nebulario');
+ assert.equal(api.options[0].title,tracks[1]);
 });
 
 test('La búsqueda reutiliza los puestos hasta recibir otra edición del Top global',()=>{

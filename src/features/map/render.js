@@ -494,7 +494,7 @@ function draw(animate=true,depth=-1,stored=null){
  if(motion.backgrounded)animate=false;
  // Reserve the song bar before projecting the first orbit, including on reload.
  let measured;
- if(!graph&&cur.t&&!trail[at]?.atlas&&phoneTabs?.matches){
+ if(!graph&&cur.t&&!trail[at]?.atlas&&location.pathname!=='/tv'){
   syncPlayer();
   measured=measureMapStage();
  }

@@ -163,6 +163,39 @@ test('El paneo 2D reutiliza las curvas hasta que la órbita avanza o se reconstr
  }
 });
 
+test('La órbita 2D y 3D comparte con el haz los mismos puntos que dibujaría en SVG',()=>{
+ const curves=new Map();
+ let beam;
+ const surface={active:true,paint:noop,clear:noop,
+  defer(path,d){curves.set(path,d);return true},
+  track(el,d){assert.equal(el,light);beam=d;return true}};
+ try{
+  travel(2);
+  ctx.motion.lights=[light];
+  for(const space of [false,true]){
+   if(view.enabled!==space)toggle.onclick();
+   graph.planetTime=3.2;
+   view.render();
+   const expected=edges.map(({path})=>path.attrs.d.match(/[-.\d]+/g).map(Number));
+   graph.planetTime=3.3;
+   view.render();
+   ctx.motion.surface=surface;
+   graph.planetTime=3.2;
+   view.render(true);
+   assert.deepEqual(edges.map(({path})=>curves.get(path)),expected);
+   assert.equal(beam,curves.get(edges[2].path));
+   delete ctx.motion.surface;
+   curves.clear();
+  }
+ }finally{
+  delete ctx.motion.surface;
+  delete ctx.motion.lights;
+  delete graph.planetTime;
+  if(view.enabled)toggle.onclick();
+  view.clearFlat();pan(0,0);
+ }
+});
+
 const orbitLayer=Function(code.split('const explorer3d=')[0]+';return orbitLayer')();
 const layout=readFileSync(new URL('../src/features/map/layout.js',import.meta.url),'utf8');
 const geometry=Function('limit','innerHeight',layout+';return geometry')(limit,792);

@@ -23,7 +23,11 @@ test('Miniaturas de ramas con respaldo, sin contaminar la portada completa de Me
   assert.equal(cover.fetchPriority,'high');
   assert.notEqual(cover.loading,'lazy');
  }
- assert.equal(image(undefined,'matches').loading,'lazy');
+ const result=image(undefined,'matches');
+ assert.equal(result.loading,'lazy');
+ assert.match(result.src,/160x160bb.jpg$/);result.onload();
+ assert.equal(result.dataset.fullCover,full);
+ assert.equal(readyArt.size,0);
  assert.equal(image('0').fetchPriority,'low');
  assert.match(branchCover(full.replace('400x400','512x512'),'0'),/256x256bb.jpg$/);
  const first=image('0');assert.match(first.src,/256x256bb.jpg$/);first.onload();
@@ -248,30 +252,74 @@ test('Mi Órbita comparte las texturas, libera el worker y evita pintar una vist
  assert.ok(previous.every((layer,i)=>layer===host.layers[i]));
 });
 
-test('El fondo comparte cuadros cercanos, se renueva al cambiar la vista y libera el lienzo temporal',()=>{
- const stars={getContext(){}},cloud={},buffers=[],dataset={};
- let renders=0,copies=0,lost=false;
+test('Los haces y el lienzo consumen la misma cúbica sin analizar SVG y restituyen sus coordenadas',()=>{
+ const draws=[],translations=[],writes=[];
+ const ctx={setTransform(){},save(){},restore(){},fillRect(){},rotate(){},translate(...xy){translations.push(xy)},
+  drawImage(){},ellipse(){},fill(){},beginPath(){},moveTo(...xy){this.start=xy},
+  bezierCurveTo(...points){draws.push([...this.start,...points])},stroke(){}};
+ const classes={contains:name=>name==='orbitMoving',add(){},remove(){}};
+ const env={graph:{w:390,h:720,mounted:new Map([[0,{}]]),leader:-1,records:[{depth:0}]},window:{},
+  document:{documentElement:{dataset:{}},createElement:()=>({style:{},setAttribute(){},addEventListener(){},remove(){},getContext:()=>ctx})},
+  app:{classList:classes},stage:{prepend(){}},plane:{classList:classes},level:0,zoom:1,tx:0,ty:0,quickMap:false};
+ const surface=Function(...Object.keys(env),surfaceSource+';return orbitSurface')(...Object.values(env))({getContext(){}},{},{});
+ const path={isConnected:true,classList:classes,parentNode:{style:{getPropertyValue:()=>1},classList:classes},
+  getAttribute:()=>'',setAttribute:(key,value)=>writes.push([key,value])};
+ const paths=()=>({guide:{getAttribute:()=>''},items:[{path,i:0}]});
+ const light={isConnected:true,style:{},elapsed:500,dataset:{period:'1000',routeIndex:'0'}};
+ surface.paint(paths,0,0);
+ for(let n=0;n<10;n++){
+  const points=[0,0,1,2,3,4,5,n];
+  assert(surface.defer(path,points));
+  assert(surface.track(light,points));
+  surface.paint(paths,0,0);
+  assert.deepEqual(draws.at(-1),points);
+  assert.deepEqual(translations.at(-1),[17/8,(18+n)/8]);
+  assert.equal(surface.readPath(path),'M0 0C1 2 3 4 5 '+n);
+ }
+ assert.equal(draws.length,10);
+ assert.deepEqual(writes,[]);
+ surface.clear();
+ assert.deepEqual(writes,[['d','M0 0C1 2 3 4 5 9']]);
+ assert.equal(light.style.offsetPath,'path("M0 0C1 2 3 4 5 9")');
+ assert.equal(light.style.offsetDistance,'50.00%');
+});
+
+test('El cielo permanece bajo los trazos sin copiarse y se libera al subir la resolución o perder el contexto',()=>{
+ const stars={getContext(){}},cloud={},layers=[],dataset={};
+ let renders=0,clears=0,lost=false;
  const ctx={setTransform(){},save(){},restore(){},fillRect(){},rotate(){},translate(){},
-  drawImage(image){if(image===stars)renders++;if(image===buffers[0])copies++}};
+  drawImage(image){if(image===stars)renders++;else assert.equal(image,cloud)},clearRect(){clears++}};
+ const canvas=()=>({style:{},setAttribute(){},addEventListener(){},remove(){layers.splice(layers.indexOf(this),1)},
+  before(layer){layers.splice(layers.indexOf(this),0,layer)},getContext(){return {...ctx,isContextLost:()=>lost}}});
  const env={graph:{w:390,h:720,mounted:new Map()},window:{devicePixelRatio:2,innerHeight:844},
-  document:{documentElement:{dataset},createElement:()=>({style:{},setAttribute(){},addEventListener(){},remove(){},getContext:()=>ctx})},
+  document:{documentElement:{dataset},createElement:canvas},
   app:{classList:{contains:name=>['orbitMoving','orbitLite'].includes(name),add(){},remove(){}}},
-  stage:{prepend(){}},plane:{classList:{contains:()=>false}},zoom:1,tx:0,ty:0,quickMap:false,
-  OffscreenCanvas:class{
-   constructor(width,height){Object.assign(this,{width,height});buffers.push(this)}
-   getContext(){return {...ctx,isContextLost:()=>lost}}
-  }};
+  stage:{prepend:layer=>layers.unshift(layer)},plane:{classList:{contains:()=>false}},zoom:1,tx:0,ty:0,quickMap:false};
  const surface=Function(...Object.keys(env),surfaceSource+';return orbitSurface')(...Object.values(env))(stars,cloud,{});
- const paint=(yaw=0)=>{surface.paint(null,yaw,0);assert.ok(surface.active)};
+ const paint=(yaw=0,detail)=>{surface.paint(null,yaw,0,null,detail);assert.ok(surface.active)};
  paint();paint(.00001);paint(.00002);
- assert.deepEqual([renders,copies],[1,3]);
+ assert.deepEqual([renders,clears],[1,3]);
+ assert.deepEqual(layers.map(l=>l.className),['orbitSkyLayer','orbitSurfaceLayer']);
+ const [sky,sheet]=layers;
+ assert.deepEqual(sky.style,sheet.style);
  cloud.naturalWidth=100;paint();
  dataset.theme='neon';paint();
- env.graph.w=350;paint();
+ env.graph.w=450;env.window.innerHeight=880;paint();
  paint(.2);paint(.2);
- assert.deepEqual([renders,copies,buffers.length],[5,8,1]);
+ assert.deepEqual([renders,clears,layers.length],[5,8,2]);
+ assert.deepEqual([sky.width,sky.height,sky.style],[sheet.width,sheet.height,sheet.style]);
+ paint(.2,levels.at(-1));
+ assert.deepEqual([sky.width,sky.height,layers.length],[0,0,1]);
+ paint(.2);
+ assert.equal(layers.length,2);
+ const fresh=layers[0];
  lost=true;paint(.2);paint(.2);
- assert.deepEqual([renders,copies],[7,8]);
+ assert.deepEqual([renders,clears,layers.length],[9,9,1]);
+ assert.deepEqual([fresh.width,fresh.height],[0,0]);
  surface.clear();
- assert.deepEqual([buffers[0].width,buffers[0].height],[0,0]);
+ assert.deepEqual(layers,[]);
+ lost=false;paint();
+ const next=layers[0];
+ surface.clear();
+ assert.deepEqual([next.width,next.height,layers.length],[0,0,0]);
 });

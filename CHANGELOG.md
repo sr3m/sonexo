@@ -24,6 +24,7 @@
 - **Minor** Show Play and Pause beside a moon on hover or keyboard focus in an open My Orbit planet.
 - **Important** Highlight the current lyric line and timed words during playback, with automatic scrolling and a Follow button after manual scrolling.
 - **Minor** Enlarge the current lyric line and sweep the app’s accent color across it, following word timestamps when available.
+- **Important** Speed up startup, search and map rotation across screen sizes, and keep damaged library records from blocking the home page.
 
 ## 1.1.8 · 2026-12-21
 

@@ -1,4 +1,4 @@
-// Una sola superficie para el cielo y las curvas de la órbita automática.
+// Las curvas y los haces de la órbita automática comparten una superficie.
 // Los controles, textos y portadas conservan la resolución nativa.
 function orbitResolution(w,h,dpr,detail){
  const {pixels,ratio,side=4096}=detail??orbitDetails[1];
@@ -17,7 +17,12 @@ function orbitSurface(stars,cloud,mist){
   pending.set(path,d);
   return true;
  }
- function readPath(path){return pending.get(path)??path.getAttribute('d')}
+ // Convertir las cúbicas en SVG solo cuando otro módulo consulta el trazo
+ // o al devolver la escena al DOM. Las guías ya vienen como rutas SVG.
+ function svg(d){
+  return Array.isArray(d)?'M'+d[0]+' '+d[1]+'C'+d[2]+' '+d[3]+' '+d[4]+' '+d[5]+' '+d[6]+' '+d[7]:d;
+ }
+ function readPath(path){return svg(pending.get(path)??path.getAttribute('d'))}
  // Reservar curvas solo para los pocos haces que viajan por la órbita.
  // Al volver al SVG, entregar la posición final al navegador.
  const beams=new Map();
@@ -29,7 +34,7 @@ function orbitSurface(stars,cloud,mist){
  function glint(light,d,color){
   const f=light.elapsed/Number(light.dataset.period);
   if(!Number.isFinite(f))return;
-  const p=d.match(/-?[\d.]+(?:e[+-]?\d+)?/gi)?.map(Number);
+  const p=Array.isArray(d)?d:d.match(/-?[\d.]+(?:e[+-]?\d+)?/gi)?.map(Number);
   if(p?.length!==8)return;
   const at=(i,t)=>{
    const r=1-t;
@@ -50,20 +55,35 @@ function orbitSurface(stars,cloud,mist){
   }
   ctx.restore();
  }
+ function releaseSky(){
+  if(backdrop){
+   backdrop.remove();
+   backdrop.width=backdrop.height=0;
+  }
+  backdrop=sky=previous=null;
+ }
+ function fitLayer(layer,pad,total,width,height){
+  if(layer.style.top!==-pad+'px'||layer.style.height!==total+'px'){
+   layer.style.top=-pad+'px';
+   layer.style.height=total+'px';
+  }
+  if(layer.width===width&&layer.height===height)return false;
+  layer.width=width;layer.height=height;
+  return true;
+ }
  function clear(){
   if(!sheet)return;
-  for(const [path,d] of pending)if(path.isConnected)path.setAttribute('d',d);
+  for(const [path,d] of pending)if(path.isConnected)path.setAttribute('d',svg(d));
   pending.clear();
   for(const [light,d] of beams){
-   light.style.offsetPath='path("'+d+'")';
+   light.style.offsetPath='path("'+svg(d)+'")';
    light.style.offsetDistance=(100*light.elapsed/Number(light.dataset.period)).toFixed(2)+'%';
   }
   beams.clear();
   app.classList.remove('orbitSurface');
   sheet.remove();
   sheet.width=sheet.height=0;
-  if(backdrop)backdrop.width=backdrop.height=0;
-  backdrop=sky=previous=null;
+  releaseSky();
   sheet=ctx=null;
  }
  function style(wire){
@@ -77,11 +97,18 @@ function orbitSurface(stars,cloud,mist){
   return cached;
  }
  function stroke(path,color,width,alpha){
-  const d=readPath(path);
+  const d=pending.get(path)??path.getAttribute('d');
   if(!d)return;
   ctx.strokeStyle=color;
   ctx.globalAlpha=alpha*fade;
   ctx.lineWidth=width;
+  if(Array.isArray(d)){
+   ctx.beginPath();
+   ctx.moveTo(d[0],d[1]);
+   ctx.bezierCurveTo(d[2],d[3],d[4],d[5],d[6],d[7]);
+   ctx.stroke();
+   return;
+  }
   // Las guías y las curvas redondeadas pueden durar varios cuadros.
   // Guardar solo la última geometría de cada trazo, incluso al hacer zoom.
   let curve=curves.get(path);
@@ -92,29 +119,29 @@ function orbitSurface(stars,cloud,mist){
   ctx.stroke(curve.shape);
  }
  // La nebulosa y las estrellas se mueven mucho menos que las portadas.
- // En la superficie ligera reutilizar el fondo opaco mientras el movimiento
- // acumulado sea subpíxel. Los haces, la bruma y las curvas siguen cada cuadro.
- function paintSky(w,h,width,height,neon,t,x,y){
+ // El compositor conserva el fondo opaco detrás de los trazos. Así el mapa
+ // no copia ni sincroniza un lienzo completo al actualizar las estrellas.
+ function paintSky(w,h,width,height,pad,neon,t,x,y){
   const cx=w*(-.09+.035*x+.012*Math.sin(t*.075)),cy=h*(-.09+.03*y);
   const sx=w*(.5+.05*x),sy=h*(.5+.04*y);
   const rotation=(10*x+3*y)*Math.PI/180,alpha=.82+.1*Math.sin(t*.12);
   const ready=cloud.naturalWidth;
-  if(width*height<=1650000&&typeof OffscreenCanvas==='function'){
+  if(width*height<=1650000&&sheet.before){
    if(backdrop==null){
     try{
-     backdrop=new OffscreenCanvas(width,height);
+     backdrop=document.createElement('canvas');
+     backdrop.className='orbitSkyLayer';
+     backdrop.setAttribute('aria-hidden','true');
      sky=backdrop.getContext('2d',{alpha:false});
-    }catch{backdrop=false}
+     if(sky)sheet.before(backdrop);
+    }catch{sky=null}
    }
-   if(sky&&(backdrop.width!==width||backdrop.height!==height)){
-    backdrop.width=width;backdrop.height=height;
-    previous=null;
+   if(backdrop!==false&&(!sky||sky.isContextLost?.())){
+    releaseSky();
+    backdrop=false;
    }
-   if(sky?.isContextLost?.())sky=null;
-  }else if(backdrop){
-   backdrop.width=backdrop.height=0;
-   backdrop=sky=previous=null;
-  }
+   if(sky&&fitLayer(backdrop,pad,h,width,height))previous=null;
+  }else if(backdrop)releaseSky();
   const last=previous;
   if(!sky||!last||last.neon!==neon||last.ready!==ready||last.w!==w||last.h!==h||
      Math.abs(cx-last.cx)+Math.abs(cy-last.cy)>.6||Math.abs(alpha-last.alpha)>.006||
@@ -140,7 +167,7 @@ function orbitSurface(stars,cloud,mist){
   if(sky){
    ctx.globalAlpha=1;
    ctx.setTransform(1,0,0,1,0,0);
-   ctx.drawImage(backdrop,0,0);
+   ctx.clearRect(0,0,width,height);
    ctx.setTransform(width/w,0,0,height/h,0,0);
   }
  }
@@ -163,7 +190,7 @@ function orbitSurface(stars,cloud,mist){
    sheet=document.createElement('canvas');
    sheet.className='orbitSurfaceLayer';
    sheet.setAttribute('aria-hidden','true');
-   ctx=sheet.getContext('2d',{alpha:false});
+   ctx=sheet.getContext('2d');
    if(!ctx){failed=true;clear();return}
    sheet.addEventListener('contextlost',e=>{if(e.target===sheet){failed=true;clear()}},{once:true});
    stage.prepend(sheet);
@@ -173,17 +200,11 @@ function orbitSurface(stars,cloud,mist){
   const pad=Math.max(0,(window.innerHeight||h)-h);
   const total=h+2*pad;
   const [width,height]=orbitResolution(w,total,window.devicePixelRatio||1,detail);
-  if(sheet.style.top!==-pad+'px'||sheet.style.height!==total+'px'){
-   sheet.style.top=-pad+'px';
-   sheet.style.height=total+'px';
-  }
-  if(sheet.width!==width||sheet.height!==height){
-   sheet.width=width;sheet.height=height;
-  }
+  fitLayer(sheet,pad,total,width,height);
   const {theme,music}=document.documentElement.dataset;
   const neon=theme==='neon',spotify=music==='spotify';
   const t=(graph.planetTime||0)/.36;
-  paintSky(w,total,width,height,neon,t,Math.sin(yaw),Math.sin(pitch));
+  paintSky(w,total,width,height,pad,neon,t,Math.sin(yaw),Math.sin(pitch));
   ctx.translate(0,pad);
   if(zoom<.966&&mist.naturalWidth){
    ctx.globalAlpha=zoom<.66?.55:.38;

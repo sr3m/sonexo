@@ -65,27 +65,37 @@ function searchOption(v,i,rank=0){
 function display(vs,caption,info='',extra='',mode='music'){
  const refresh=displayedJob===job;
  displayedJob=job;
- const previous=refresh&&options[index]?.id,scroll=refresh?matches.scrollTop:0;
+ const previous=refresh&&options[index]?.id;
+ const opening=results.hidden,scroll=opening?0:matches.scrollTop;
+ const resetPanel=!refresh&&(opening||results.scrollTop);
  const all=mode==='music'?chart(vs):vs;
  if(mode==='music'){
   const artist=artistMatch(all,query.value.trim().slice(0,140));
   if(artist)all.unshift(artist);
  }
  const count=mode==='network'?all.length:Math.min(all.length,Math.max(searchPageSize,refresh?options.length:0));
- options=all.slice(0,count);index=-1;results.hidden=false;syncInput();
+ function page(start,end){
+  const rows=all.slice(start,end);
+  return mode==='music'?rows.map(searchItem):rows;
+ }
+ options=page(0,count);results.hidden=false;syncInput();
  const renderOption=(v,i)=>searchOption(v,i,mode==='chart'?i+1:0);
  const markup=options.map(renderOption).join('');
- // Una respuesta remota idéntica solo cambia el encabezado. Conservar las
- // portadas ya decodificadas, el foco y el desplazamiento de la lista.
- const reuse=refresh&&mode==='music'&&markup&&markup===lastRows&&matches.firstElementChild;
+ // Dos prefijos o una respuesta remota pueden dar la misma página.
+ // Conservar las portadas decodificadas sin arrastrar la selección anterior.
+ const reuse=mode==='music'&&markup&&markup===lastRows&&matches.firstElementChild;
  lastRows=mode==='music'?markup:'';
- if(reuse)matches.firstElementChild.textContent=caption;
+ if(reuse){
+  if(matches.firstElementChild.textContent!==caption)matches.firstElementChild.textContent=caption;
+  if(!refresh&&index>=0)clearSearchHighlight(index);
+ }
  else matches.innerHTML=options.length?'<div class="sectionTitle">'+esc(caption)+'</div>'+markup:'<div class="empty">'+esc(caption)+'</div>';
+ index=-1;
  const more=all.length>count;
  $('searchMsg').hidden=!info&&!extra&&!more;
  $('searchMsg').innerHTML=(more?'<button class="smallLink" id="moreResults">'+tr('Ver más','Show more')+' ('+(all.length-count)+')</button>':esc(info))+(extra?'<button class="smallLink" id="otherSource">'+esc(extra)+'</button>':'');
  if(more)$('moreResults').onclick=()=>{
-  const start=options.length,rows=all.slice(start,start+searchPageSize);
+  const start=options.length,rows=page(start,start+searchPageSize);
   lastRows='';
   options.push(...rows);
   matches.insertAdjacentHTML('beforeend',rows.map((v,i)=>renderOption(v,start+i)).join(''));
@@ -98,22 +108,25 @@ function display(vs,caption,info='',extra='',mode='music'){
    $('searchMsg').hidden=!info&&!extra;
   }
  };
- // Ajustar el desplazamiento tras todas las escrituras de la lista y el pie.
- if(!reuse){
-  loadArt(matches);
-  matches.scrollTop=scroll;
+ // Evitar que un scrollTop=0 innecesario fuerce el diseño en cada tecla.
+ if(!reuse)loadArt(matches);
+ if(refresh){
+  if(!reuse&&scroll)matches.scrollTop=scroll;
+ }else{
+  if(opening||scroll)matches.scrollTop=0;
+  if(resetPanel)results.scrollTop=0;
  }
- if(!refresh)results.scrollTop=0;
  if(previous){const idx=options.findIndex(x=>x.id===previous);if(idx!==-1)highlight(idx)}
+}
+function clearSearchHighlight(n){
+ const el=$('opt'+n);
+ el.classList.remove('hi');el.setAttribute('aria-selected','false');
 }
 function highlight(n){
  if(!options.length)return;
  const previous=index;
  index=(n+options.length)%options.length;query.setAttribute('aria-activedescendant','opt'+index);
- if(previous>=0&&previous!==index){
-  const old=$('opt'+previous);
-  old.classList.remove('hi');old.setAttribute('aria-selected','false');
- }
+ if(previous>=0&&previous!==index)clearSearchHighlight(previous);
  const selected=$('opt'+index);
  selected.classList.add('hi');selected.setAttribute('aria-selected','true');
  selected.scrollIntoView({block:'nearest'});
@@ -256,7 +269,7 @@ function showPlaylistImport(){
  input.focus();
 }
 function search(force=''){
- const current=++job;clearTimeout(later);enterAfterSearch=false;index=-1;
+ const current=++job;clearTimeout(later);enterAfterSearch=false;
  const term=query.value.trim().slice(0,140),q=clean(term);pending=false;
  const link=/^https?:/i.test(term)&&typeof galaxies!=='undefined'&&galaxies.linkCode?.(query.value.trim());
  if(link){
@@ -279,7 +292,7 @@ function search(force=''){
  if(/^https?:\/\/\S+[?&]list=/i.test(query.value.trim()))return display([],tr('Pega un enlace válido de una playlist de YouTube.','Paste a valid YouTube playlist link.'),'','','playlist');
  if(graph?.atlas)return searchNetwork(graph.atlas,term,current);
  if(!q)return showSearchStart();
- const base=searchLocal(term),parsed=musicQuery(term);
+ const parsed=musicQuery(term),base=localCandidates(parsed);
  if(q.length<2&&!force){display(base,base.length?tr('En Sonexo','On Sonexo'):tr('Escribe al menos dos letras para buscar en línea.','Type at least two letters to search online.'));return}
  const dead=()=>current!==job||results.hidden;
  const engine=force||'iTunes';
@@ -310,7 +323,7 @@ function search(force=''){
   }
   if(dead())return;
   pending=false;
-  if(enterAfterSearch&&sorted.length&&searchScore(sorted[0],parsed)){choose(artistMatch(sorted,term)||sorted[0]);return}
+  if(enterAfterSearch&&sorted.length&&searchScore(sorted[0],parsed)){choose(artistMatch(sorted,term)||searchItem(sorted[0]));return}
   const next=source==='MusicBrainz'?'iTunes':'MusicBrainz';
   const info=message||(external.length||source==='MusicBrainz'&&sorted.length?tr('Datos de ','Data from ')+source:tr('Sin más resultados.','No more results.'));
   display(sorted,sorted.length?tr('Resultados','Results'):tr('No se encontraron coincidencias para «','No matches found for “')+term+tr('».','”.'),info,tr('Buscar en ','Search on ')+next);

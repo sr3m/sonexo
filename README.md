@@ -704,7 +704,9 @@ Count each improvement once across commits, implementation, tests and documentat
 
 ## Analytics and performance
 
-Sonexo targets a [Vercel Real Experience Score](https://vercel.com/docs/speed-insights/metrics) **above 90** for desktop and mobile separately. Before release, run `npx playwright install chromium` once and `npm run perf` to check local loading, layout and interaction budgets. Verify the field score in Speed Insights after deployment. [Performance checks](docs/README.md#speed-insights)
+Sonexo targets a [Vercel Real Experience Score](https://vercel.com/docs/speed-insights/metrics) **above 95** at P75 for desktop and mobile separately. Before release, run `npx playwright install chromium` once and `npm run perf` to check local loading, layout and interaction budgets on desktop, phone and tablet layouts. Verify the field score in Speed Insights after deployment. [Performance checks](docs/README.md#speed-insights)
+
+The first page includes the toolbar icons. A new guest can load the selected cover while the map downloads. Returning listeners keep their own selection and history. Help and the story editor load on demand. Search reuses matching rows and requests smaller thumbnails. The rotating map can keep the sky on a separate layer while it redraws the links.
 
 Enable [Web Analytics](https://vercel.com/docs/analytics/quickstart) on Vercel and deploy. [Speed Insights](https://vercel.com/docs/speed-insights/quickstart) also loads from the app's domain. The framework-free integration in [main.js](src/main.js) uses no custom events or keys.
 

@@ -1,6 +1,7 @@
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {guideFiles} from './guides/render.mjs';
+import {ic} from './src/shared/icons.js';
 import {pending} from './scripts/version.mjs';
 import {Script} from 'node:vm';
 import {createRequire} from 'node:module';
@@ -75,7 +76,7 @@ const scripts = [
   'features/library/collection.js',
   'features/settings/appearance.js',
   'features/settings/affinity.js',
-  'features/settings/guide.js',
+  'shared/panel-loader.js',
   'services/spotify.js',
   'services/musickit.js',
   'services/apple-export.js',
@@ -120,10 +121,6 @@ const scripts = [
   'features/account/solar-texture.js',
   'features/account/sun.js',
   'features/share/story-data.js',
-  'features/share/story-poster.js',
-  'features/share/story-audio.js',
-  'features/share/story-video.js',
-  'features/share/story-share.js',
   'features/player/player-tools.js',
   'features/player/reload.js',
   'features/map/tv-link.js',
@@ -214,7 +211,7 @@ export function compile({minify=false, identityPreview=false, commit=process.env
   const bundle = files => files.map(file => {
     const code=source(file);
     // El catálogo de videos se importa también desde la función de Vercel.
-    return '/* ' + file + ' */\n' + (['data/youtube.js','features/library/galaxy-layout.js','features/share/orbit-data.js'].includes(file) ? code.replace(/^export \{[^}]+\};$/m,'') : code);
+    return '/* ' + file + ' */\n' + (['data/youtube.js','features/library/galaxy-layout.js','features/share/orbit-data.js','shared/icons.js'].includes(file) ? code.replace(/^export \{[^}]+\};$/m,'') : code);
   }).join('\n');
   // El codificador solo se descarga al crear un video. Conservar el aviso
   // MPL del paquete y distribuir el módulo separado del código de Sonexo.
@@ -230,16 +227,42 @@ self.postMessage(textures,textures);`);
   ].join('\n'));
   const loudness = compact(bundle(['features/player/loudness-processor.js']));
   new Script(loudness, {filename:'loudness-processor.js'});
+  const help = compact([
+    'export default function show({tr,SEED,youtubePicks,anchor,showPanel}){',
+    bundle(['features/settings/guide.js']),
+    'return help();}'
+  ].join('\n'));
+  const editor = compact([
+    'export default function create({$,ic,tr,esc,showPanel,onPanelClose,isRunning,toggleAudio,profileSession,unique,validUrl,branchCover,quickSeedCovers,storySun,loadStoryMedia}){',
+    bundle(['features/share/story-poster.js','features/share/story-audio.js','features/share/story-video.js','features/share/story-share.js']),
+    'return storyShare;}'
+  ].join('\n'));
+  // The first deferred script can start one cover during the main download.
+  // Generate the hints from the same public snapshot as the chart itself.
+  const {chartSnapshot,seasonalTracks} = new Script(
+    bundle(['data/seasonal.js','data/chart-global.js'])+'\n;({chartSnapshot,seasonalTracks})'
+  ).runInNewContext();
+  const covers = chartSnapshot.tracks.map(({song,title,artist})=>
+    song?.artworkUrl100?.replace('100x100bb','400x400bb') ||
+    seasonalTracks.find(a=>a.artist===artist&&a.tracks[0].toLowerCase()===title.toLowerCase())?.cover);
+  const profileStart = identityPreview ? '/* Tab storage only. */' : compact([
+    '(()=>{const chartCovers='+JSON.stringify(covers)+';',
+    bundle(['features/account/profile-start.js']),
+    '})();'
+  ].join('\n'));
   const config = serviceConfig();
   const js = compact([
     "(async () => {\n'use strict';",
     `const loadFlight=()=>import("/assets/orbit-flight.js?v=${fingerprint(flight)}");`,
+    `const loadHelp=()=>import("/assets/help.js?v=${fingerprint(help)}");`,
+    `const loadEditor=()=>import("/assets/story-editor.js?v=${fingerprint(editor)}");`,
     `const loadStoryMedia=()=>import("/assets/mediabunny.js?v=${fingerprint(media)}");`,
     `const loudnessUrl="/assets/loudness-processor.js?v=${fingerprint(loudness)}";`,
     `const solarWorkerUrl="/assets/solar-worker.js?v=${fingerprint(solarWorker)}";`,
     bundle(['core/orbit.js']).replace('export function applyOrbit','function applyOrbit'),
     identityPreview ? readFileSync(new URL('./scripts/identity/preview.js',import.meta.url),'utf8') :
       bundle(['features/account/session.js']),
+    "const $=id=>document.getElementById(id), app=document.querySelector('main');",
     'const SEED = ' + JSON.stringify(catalog) + ';',
     'const spotifyTracks = ' + JSON.stringify(JSON.parse(source('data/spotify-tracks.json'))) + ';',
     'const streamSources = ' + JSON.stringify(JSON.parse(source('data/stream-reports.json'))) + ';',
@@ -285,10 +308,12 @@ self.postMessage(textures,textures);`);
     })),
     'assets/sonexo.css': compact(bundle(styles),'css'),
     'assets/sonexo.js': js,
-    'assets/profile-start.js': identityPreview ? '/* Tab storage only. */' : compact(bundle(['features/account/profile-start.js'])),
+    'assets/profile-start.js': profileStart,
     'assets/solar-worker.js': solarWorker,
     'assets/loudness-processor.js': loudness,
     'assets/orbit-flight.js': flight,
+    'assets/help.js': help,
+    'assets/story-editor.js': editor,
     'assets/mediabunny.js': media,
   };
   // Respaldo para los accesos que buscan el icono de Apple en la raíz.
@@ -297,6 +322,9 @@ self.postMessage(textures,textures);`);
   // La pestaña conserva su versión. El diagnóstico público se consulta
   // a demanda y distingue despliegues aunque compartan número de versión.
   files['index.html'] = versionUrls(source('index.html'), files)
+    // Render the actual controls with the first stylesheet, including the
+    // icon-only mobile toolbar. Keep data-ic for CSS and dynamic updates.
+    .replace(/data-ic="(\w+)"[^>]*>(?=<\/)/g,(tag,name)=>tag+ic(name))
     .replace('<head>', '<head>\n    <meta name="application-version" content="' + version + '">');
   const revision = fingerprint(files['index.html']);
   files['version.txt'] = revision;

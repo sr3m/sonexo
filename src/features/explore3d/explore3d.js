@@ -405,6 +405,12 @@ const explorer3d=(()=>{
  // Su posición no necesita perder precisión al simplificar las curvas.
  const coverOffset=v=>precision<100?Math.round(v*100)/100:number(v);
  const pair=q=>number(q.x)+' '+number(q.y);
+ // El lienzo y los destellos comparten los ocho números ya redondeados.
+ // La cámara manual, los grupos SVG y Affinity Loop conservan sus trazos.
+ function cubic(a,x1,y1,x2,y2,b,numeric){
+  if(numeric)return [number(a.x),number(a.y),number(x1),number(y1),number(x2),number(y2),number(b.x),number(b.y)];
+  return 'M'+(a.svgPair??=pair(a))+'C'+number(x1)+' '+number(y1)+' '+number(x2)+' '+number(y2)+' '+(b.svgPair??=pair(b));
+ }
  function setPath(path,d){
   if(!motion.surface?.defer(path,d))path.setAttribute('d',d);
  }
@@ -489,6 +495,7 @@ const explorer3d=(()=>{
   if(!changed)return;
   const capture=automatic&&graph.loopIndex>=0&&loopMotion.reproject?.();
   if(!capture&&graph.loopIndex>=0)loopMotion.release();
+  const numeric=!capture&&motion.surface?.active;
   // Los enlaces de un mismo anillo ya comparten coordenadas. Guardar
   // cada ruta en su punto hasta colocar los haces de este fotograma.
   const points=new Map(),sun={x:center.x,y:center.y};
@@ -527,7 +534,7 @@ const explorer3d=(()=>{
     // Affinity Loop que corresponde a la portada en el mapa plano.
     const start=side?b:a,end=side?a:b;
     const [x1,y1,x2,y2]=flatArc(graph,start,end,side||depth>0);
-    const d='M'+(start.svgPair??=pair(start))+'C'+number(x1)+' '+number(y1)+' '+number(x2)+' '+number(y2)+' '+(end.svgPair??=pair(end));
+    const d=cubic(start,x1,y1,x2,y2,end,numeric);
     if(capture&&capture(path,d,start,{x:x1,y:y1},{x:x2,y:y2},end))continue;
     setPath(path,d);
     if(!side)b.route=d;
@@ -669,6 +676,7 @@ const explorer3d=(()=>{
    // afinidad secundaria. Las directas y la estrella conservan su estilo.
    const batch=(quick||compactMotion)&&!following&&depth>0&&items.length>=6&&
     !items.some(w=>!w.side&&w.i===graph.leader);
+   const numeric=!batch&&!capture&&motion.surface?.active;
    if(Boolean(bundle.batch)!==batch){
     bundle.batch=batch;
     guide.setAttribute('class',batch?'movingRoutes':'orbitGuide');
@@ -683,8 +691,7 @@ const explorer3d=(()=>{
      // Una sola cúbica sirve también para los destellos y Affinity Loop.
      const a=projected.get(side?j:records[i].parent)||camera.center;
      const [u,v]=camera.controls(a,b,wire);
-     // Projected endpoints are shared by adjacent curves for this frame only.
-     const d='M'+(a.svgPair??=pair(a))+'C'+pair(u)+' '+pair(v)+' '+(b.svgPair??=pair(b));
+     const d=cubic(a,u.x,u.y,v.x,v.y,b,numeric);
      let held=false;
      if(batch&&!side&&records[i].parent>=0){
       strokes+=d;

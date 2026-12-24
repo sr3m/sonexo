@@ -32,15 +32,14 @@ const storyPoster=(()=>{
   });
  }
  async function prepare(model){
-  if(model.kind==='orbit'&&!solarLayers)await solarReady;
+  const sun=model.kind==='orbit'?await storySun():null;
   if(model.expand)model={...model,branches:await model.expand()};
   const outer=new Set((model.branches||[]).flat());
   const tracks=[model.center,...model.items,...outer].filter(Boolean);
   const branding=Promise.all(['sonexo-header','sonexo-wordmark'].map(name=>load('/assets/'+name+'.svg',2000)));
   let seeds;
   if(tracks.some(p=>p.seedId)&&navigator.onLine!==false){
-   seedCovers();
-   seeds=await quickArt;
+   seeds=await quickSeedCovers();
   }
   const requests=new Map(),covers=new Map();
   await Promise.all(tracks.map(async p=>{
@@ -69,7 +68,7 @@ const storyPoster=(()=>{
     scene.dispose();canvas.width=canvas.height=0;
    }
   }
-  render.scene=(index,credit)=>makeScene(model,covers,brand,key,themes[index],credit);
+  render.scene=(index,credit)=>makeScene(model,covers,brand,key,themes[index],credit,sun);
   return render;
  }
  function glow(ctx,x,y,r,color){
@@ -252,7 +251,7 @@ const storyPoster=(()=>{
  }
  // Preparar una sola vez los recortes, el polvo y los textos. El mapa
  // recalcula posiciones y curvas en cada fotograma, sin girar las carátulas.
- function makeScene(model,covers,brand,key,theme,credit){
+ function makeScene(model,covers,brand,key,theme,credit,solarLayers){
   const sheets=[];
   function sheet(w,h=w){
    const canvas=document.createElement('canvas');

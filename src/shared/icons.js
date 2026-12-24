@@ -1,4 +1,3 @@
-const $=id=>document.getElementById(id), app=document.querySelector('main');
 const glyphs={
  cast:'<path d="M3 8V5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-6M3 11a9 9 0 0 1 9 9M3 15a5 5 0 0 1 5 5"/><circle cx="3.5" cy="19.5" r="1.3" fill="currentColor" stroke="none"/>',
  film:'<rect x="2.2" y="4" width="19.6" height="16" rx="4"/><path d="m10 8.6 5.5 3.4-5.5 3.4Z" stroke="none" fill="currentColor"/>',
@@ -59,4 +58,4 @@ const glyphs={
  ok:'<path d="m4 12 5 5L20 6"/>'
 };
 const ic=id=>'<svg viewBox="0 0 24 24" class="ic" aria-hidden="true">'+glyphs[id]+'</svg>';
-document.querySelectorAll('[data-ic]').forEach(el=>el.innerHTML=ic(el.dataset.ic));
+export {ic};

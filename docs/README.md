@@ -170,9 +170,11 @@ flowchart TD
   I -->|Share| K["Encode first orbit"]
 ~~~
 
-**Build.** The engine loads before the UI. Modules share a scope, so a duplicate global can break the bundle. The compiler generates guide pages and resources and checks syntax with Node's `Script`. HTML supplies the controls that client modules bind at startup.
+**Build.** The engine loads before the UI. Modules share a scope, so a duplicate global can break the bundle. The compiler generates guide pages and resources and checks syntax with Node's `Script`. The build inserts the toolbar icons into HTML. The [panel loader](../src/shared/panel-loader.js) imports the guide and story editor only when opened. Each module has its own content fingerprint. Dismissal cancels the pending view, and an interrupted download offers a retry.
 
-**Boot.** [main.js](../src/main.js) starts the chart, tries to restore a galaxy before opening a guide example, watches fragment changes and recovers the selected service and pending transfer. Autoplay receives the chart promise. URLs with fragments stay out of visit counts.
+**Boot.** [main.js](../src/main.js) starts the chart, tries to restore a galaxy before opening a guide example, watches fragment changes and recovers the selected service and pending transfer. The [first deferred script](../src/features/account/profile-start.js) starts reading a signed-in profile in parallel with the main download. The session consumes that response once. For a fresh guest navigation to `/`, it can instead preload one public cover from the bundled chart. The initial draw consumes that choice once. Saved charts, existing rotation history, reloads, links, offline mode and data saving bypass speculative loading. The map remains usable if the request fails. The renderer measures the song bar before placing the first orbit on desktop and touch screens. When automatic playback falls back to a preview without a user gesture, the meter waits for audio data before opening a new audio context. An explicit play gesture can still start it immediately. URLs with fragments stay out of visit counts.
+
+**Library recovery.** [Storage](../src/core/storage.js) validates each restored entry, skips malformed rows and keeps the synchronized copy separate from mutable album data. Reading the library does not rewrite saved items. When both lists reach 64 entries and at least one song is bookmarked, [My Orbit](../src/core/orbit.js) indexes matches by key, store ID and recording credits for the duration of the ranking pass. Liked entries still take priority.
 
 **Requests.** Search increments `job` and clears the pending timer. Input is limited to 140 characters. An active atlas delegates to network search. Normal music search shows local matches immediately and waits 420 ms for iTunes or MusicBrainz. A single letter usually stays local. `dead()` checks job identity and whether the list closed. If “Dr” returns after “Drake”, its results must be ignored. Clearing the timer alone cannot cancel a request already in flight.
 
@@ -352,7 +354,7 @@ The same projected coordinates must reach the cover and both ends of its SVG lin
 
 ## Performance measurements
 
-Local search builds its popularity index on first use. It checks the first term before assembling full comparison strings and creates album records only for matches. Playlist import materializes only requested tracks. Artist portraits share one visibility observer per render batch. Streaming transitions skip empty preview resets.
+Local search builds its popularity index on first use. It caches normalized titles per album, checks for changed credits and builds full track records as results become visible. Consecutive queries with identical rows keep decoded artwork. The selection resets for new queries and follows the active result when online results arrive. Playlist import materializes only requested tracks. Artist portraits share one visibility observer per render batch. Streaming transitions skip empty preview resets.
 
 The December 16, 2026 comparison runs from [e405bf0](https://github.com/sr3m/sonexo/tree/e405bf0a8bd6d021885581c4b13945e89d2781a5) to [f19cef6](https://github.com/sr3m/sonexo/tree/f19cef6bfae5fdb5062761c5c927e2ca8b35331a). The [full diff](https://github.com/sr3m/sonexo/compare/e405bf0a8bd6d021885581c4b13945e89d2781a5...f19cef6bfae5fdb5062761c5c927e2ca8b35331a) excludes later Firefox and Spotify work. Both builds already contained [minification](https://github.com/sr3m/sonexo/commit/ed343922f6269214938ae564a0ae145ab7e82717).
 
@@ -376,20 +378,20 @@ Checks covered ordered IDs, scores, criteria and affinity flags where applicable
 
 ### Speed Insights
 
-Target a [Real Experience Score](https://vercel.com/docs/speed-insights/metrics) **above 90** for both desktop and mobile at P75 on the production home page. Compare the same navigation filters and time windows before and after a release. Record the deployment, device, window, event count and aggregate score. Check the latest day separately from the rolling seven days. A single high point can coexist with a low aggregate. If the score is 90 or lower, investigate the change against the previous build and check which metric regressed when the breakdown is available. Preserve all eligible visits and privacy filters.
+Target a [Real Experience Score](https://vercel.com/docs/speed-insights/metrics) **above 95** for both desktop and mobile at P75 on the production home page. Compare the same navigation filters and time windows before and after a release. Record the deployment, device, window, event count and aggregate score. Check the latest day separately from the rolling seven days. A single high point can coexist with a low aggregate. If the score is 95 or lower, investigate the change against the previous build and check which metric regressed when the breakdown is available. Preserve all eligible visits and privacy filters.
 
-Run `npx playwright install chromium` once after `npm ci`. Then run `npm run perf` on an otherwise idle machine. The [browser check](../scripts/performance.mjs) starts four fresh contexts per device, two for startup and two with automatic rotation already active. It opens search, types a query, dismisses the results and switches map mode on desktop. It fails on browser errors, missing measurements or a local 75th percentile over any budget.
+Run `npx playwright install chromium` once after `npm ci`. Then run `npm run perf` on an otherwise idle machine. The [browser check](../scripts/performance.mjs) starts four fresh contexts per layout (1440 × 900 desktop, 390 × 844 phone and 820 × 1180 tablet), two for startup and two with automatic rotation already active. It opens search, types a query, dismisses the results and switches map mode on desktop. It fails on browser errors, missing measurements or a local 75th percentile over any budget.
 
 | Local check | Budget |
 |---|---:|
-| First Contentful Paint | 1,200 ms |
-| Largest Contentful Paint | 1,800 ms |
-| Cumulative Layout Shift | 0.05 |
+| First Contentful Paint | 650 ms |
+| Largest Contentful Paint | 1,250 ms |
+| Cumulative Layout Shift | 0.025 |
 | Longest measured interaction per run | 160 ms |
 
-Chromium runs with 2× CPU slowdown on desktop and 3× on emulated mobile. Each local resource gets 70 ms of latency plus its estimated gzip transfer time at 8 Mbps. External artwork uses a local fixture with 180 ms delay. Provider requests are blocked. These checks isolate regressions in the app. Live account startup, networks, video and field INP require separate verification. The test produces no Vercel score. The regular test suite also checks a 420 KiB gzip budget for the initial HTML and its linked scripts and styles.
+Chromium runs with 2× CPU slowdown on desktop and 3× on emulated phones and tablets. Each local resource gets 70 ms of latency plus its estimated gzip transfer time at 8 Mbps. External artwork uses a local fixture with 180 ms delay. Provider requests are blocked. These checks isolate regressions in the app. Live account startup, networks, video and field INP require separate verification. The test produces no Vercel score. The regular test suite also checks a 395 KiB gzip budget for the initial HTML and its linked scripts and styles.
 
-The browser prepares a connection to the chart artwork host while the app loads. The player and center request their covers at high priority. Branches use lower priority, and search results use compact placeholders. During rotation, browsers with Event Timing support drop one detail level after an interaction of 160 ms or more and pause upgrades for three seconds. This local adjustment stores no interaction history and sends no additional analytics.
+The browser prepares a connection to the chart artwork host while the app loads. The player and center request their covers at high priority. Branches use lower priority, and search results use compact placeholders with lazy 160 px Apple thumbnails. If a thumbnail fails, the original remains available. Media Session retains the full cover. During rotation, browsers with Event Timing support drop one detail level after an interaction of 160 ms or more and pause upgrades for three seconds. This local adjustment stores no interaction history and sends no additional analytics.
 
 ### Rendering and memory
 
@@ -424,7 +426,7 @@ Chromium simulated a 390 × 844 screen at 2× density with [Blinding Lights](htt
 
 The 2D renderer caches the initial angle and radius per record until its layout changes. Each 3D projection formats shared curve endpoints once. Each moon owns a reusable position object. Affinity Loop skips unchanged CSS values while the audio envelope keeps its own clock. Flight rendering rejects a trail only when its entire control triangle lies beyond one viewport edge, with clearance for the glow.
 
-The orbit canvas keeps a temporary sky bitmap only when the actual surface fits within 1,650,000 pixels. Larger surfaces draw the sky directly. Small accumulated movements reuse it. A resize, theme change or incoming nebula invalidates it. Links and beams still draw every frame. Exiting releases the auxiliary surface. Unsupported browsers draw directly.
+During rotation, the canvas and beams share cubic control points. SVG paths remain available to manual navigation and Affinity Loop. A separate sky canvas sits under the transparent links when the surface fits within 1,650,000 pixels, saving a full bitmap copy on each frame. Larger surfaces draw the sky directly. Small accumulated movements reuse it. A resize, theme change or incoming nebula invalidates it. Links and beams still draw every frame. Exiting releases the auxiliary surface. Unsupported browsers draw directly.
 
 The Sun’s corona, surface and four plasma waves share a clock independent of playback. The six layers keep their phase when the song list refreshes, including in **Discover** and inside a planet’s system. They pause during flights, behind panels and in the background. Reduced motion disables them. If a browser restores an empty canvas context, the renderer repaints the affected layer in place.
 

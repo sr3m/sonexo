@@ -89,14 +89,35 @@ test('La página carga su CSS, JS y logo por separado', () => {
     'assets/sonexo-header.svg', 'assets/sonexo-header-green.svg', 'assets/sonexo-header-neon.svg',
     'manifest.webmanifest', 'assets/apple-touch-icon.png',
   ]));
+  const icons=[...html.matchAll(/data-ic="(\w+)"[^>]*>/g)];
+  assert.ok(icons.some(([,name])=>name==='search'));
+  for(const {index,0:tag} of icons)assert.ok(html.startsWith('<svg ',index+tag.length),tag);
+  assert.doesNotMatch(html,/\bundefined\b/);
   const dir = new URL('../src/', import.meta.url);
   for (const path of readdirSync(dir, {recursive:true})) {
     if (!/\.(css|js)$/.test(path)) continue;
     const name=path.replaceAll('\\','/');
     const file = name==='features/player/loudness-processor.js' ? output['assets/loudness-processor.js']
+      : name==='features/settings/guide.js' ? output['assets/help.js']
+      : /^features\/share\/story-(?:poster|video|audio|share)\.js$/.test(name) ? output['assets/story-editor.js']
       : ['features/share/solar-lens.js','features/share/flight-sky.js','features/share/orbit-flight.js'].includes(name)
       ? output['assets/orbit-flight.js'] : name==='features/account/profile-start.js' ? output['assets/profile-start.js'] : output['assets/sonexo.' + path.split('.').pop()];
     assert.equal(file.split('/* ' + path.replaceAll('\\','/') + ' */').length, 2, path);
+  }
+});
+
+test('Las herramientas opcionales se descargan por separado y conservan su versión',async()=>{
+  for(const minify of [false,true]){
+    const files=compile({minify});
+    for(const name of ['help','story-editor']){
+      const path='assets/'+name+'.js';
+      assert.ok(!files['index.html'].includes(path));
+      const hash=createHash('sha256').update(files[path]).digest('hex').slice(0,12);
+      assert.ok(files['assets/sonexo.js'].includes('import("/'+path+'?v='+hash+'")'));
+      const module=await import('data:text/javascript;base64,'+Buffer.from(files[path]).toString('base64'));
+      assert.equal(typeof module.default,'function');
+    }
+    assert.doesNotMatch(files['assets/sonexo.js'],/storyComposer|<h3>Explora el mapa/);
   }
 });
 
@@ -262,7 +283,7 @@ test('La carga inicial respeta el presupuesto comprimido de la portada',()=>{
   .map(([,url])=>checkedPath(url,files));
  assert(initial.includes('assets/sonexo.js')&&initial.includes('assets/sonexo.css'));
  const total=initial.reduce((sum,path)=>sum+bytes(path),bytes('index.html'));
- assert.ok(total<=420*1024,'Initial HTML, JS and CSS: '+total+' compressed bytes');
+ assert.ok(total<=395*1024,'Initial HTML, JS and CSS: '+total+' compressed bytes');
 });
 
 test('El build compacto versiona los archivos finales y solicita el worker solar solo desde la app',()=>{

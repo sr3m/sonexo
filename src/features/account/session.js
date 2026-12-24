@@ -9,9 +9,12 @@ const profileSession=(()=>{
  let current,write,timer,orbitTimer,issue=0;
  async function request(action,params={},initial=null){
   const body=JSON.stringify({action,...params});
-  const early=initial?await initial:null;
-  if(early?.error)throw early.error;
-  const res=early??await fetch('/api/profile',{method:'POST',redirect:'error',credentials:'same-origin',
+  if(initial){
+   const early=await initial;
+   if(early.error)throw early.error;
+   return early.profile;
+  }
+  const res=await fetch('/api/profile',{method:'POST',redirect:'error',credentials:'same-origin',
    referrerPolicy:'strict-origin',headers:{'Content-Type':'application/json'},body,
    keepalive:body.length<20000,signal:AbortSignal.timeout(12000)});
   if(!res.ok){
@@ -63,10 +66,10 @@ const profileSession=(()=>{
     history.replaceState(null,'','/');
     if(signIn==='ok'||signIn==='deleted')mark(signIn==='ok');
    }
-   if(signIn!=='ok'&&!localStorage.getItem(marker))return;
    const script=document.getElementById?.('profileStart');
    const initial=script?.pending;
    if(script){script.claimed=true;delete script.pending}
+   if(signIn!=='ok'&&!localStorage.getItem(marker))return;
    current=await request('read',{},initial);
    recover();
   }catch(e){if(e.status===401)mark(false);else issue=e.status||'network'}

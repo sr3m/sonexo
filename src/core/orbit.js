@@ -43,16 +43,46 @@ function savedLibraryRows(entries,bookmarks){
   .concat(songs.filter(r=>!r.bookmark));
 }
 
+// Cruzar una biblioteca grande una sola vez por ranking. Una coincidencia
+// por crédito o por ID tiene la misma prioridad que la clave de la canción.
+function orbitEntryIndex(entries){
+ const byKey=new Map(),byStore=new Map(),byCredit=new Map();
+ const credit=track=>JSON.stringify([track[0],track[1],track[2]]);
+ const storeId=track=>Number.isSafeInteger(track[6])&&track[6]>0;
+ function add(index,key,order){
+  if(order<(index.get(key)??Infinity))index.set(key,order);
+ }
+ for(let i=0;i<entries.length;i++){
+  const {key,liked,track}=entries[i];
+  // El mismo orden que los dos recorridos de orbitEntry. Primero los
+  // corazones, después las demás entradas, en orden de aparición.
+  const order=liked?i:i+entries.length;
+  add(byKey,key,order);
+  if(track?.length!==8)continue;
+  if(storeId(track))add(byStore,track[6],order);
+  add(byCredit,credit(track),order);
+ }
+ return (key,track)=>{
+  let order=byKey.get(key)??Infinity;
+  if(track.length===8){
+   if(storeId(track))order=Math.min(order,byStore.get(track[6])??Infinity);
+   order=Math.min(order,byCredit.get(credit(track))??Infinity);
+  }
+  if(order!==Infinity)return entries[order%entries.length];
+ };
+}
+
 // Los recuentos crecen de forma logarítmica. Un «Me gusta» tiene peso
 // inmediato y una escucha cuenta más que elegir un resultado.
 function orbitRanking(entries,bookmarks=[]){
  // Los marcadores de canciones participan sin modificar los Me gusta
  // ni crear entradas de actividad. Los álbumes quedan en Guardados.
  const library=new Map(entries.map(r=>[r.key,r]));
+ const lookup=entries.length>=64&&bookmarks.length>=64&&bookmarks.some(v=>v?.t)?orbitEntryIndex(entries):null;
  for(const v of bookmarks){
   if(!v?.t)continue;
-  const track=galaxies.encodeTrack(v);
-  const key=orbitEntry(entries,keyOf(v),track)?.key||keyOf(v);
+  const track=galaxies.encodeTrack(v),id=keyOf(v);
+  const key=(lookup?lookup(id,track):orbitEntry(entries,id,track))?.key||id;
   if(library.get(key)?.bookmark)continue;
   const row=library.get(key)||{key,track,liked:false,plays:0,searches:0};
   library.set(key,{...row,bookmark:v});

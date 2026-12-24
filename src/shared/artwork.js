@@ -167,7 +167,7 @@ function loadArt(root=document,depth=root.dataset?.depth){
   const opts=artSources(a);
   // Reservar la imagen completa para la estrella, el reproductor y el
   // fundido. La miniatura nunca reemplaza la imagen de Media Session.
-  let original=opts[0],thumb=branchCover(original,depth);
+  let original=opts[0],thumb=branchCover(original,root.id==='matches'?1:depth);
   const img=document.createElement('img');img.alt='';img.draggable=false;img.referrerPolicy='no-referrer';img.decoding='async';
   // En móvil el reproductor puede solicitar la portada antes que el mapa.
   if((root.id==='nodes'&&depth==null)||root.id==='playerArt')img.fetchPriority='high';

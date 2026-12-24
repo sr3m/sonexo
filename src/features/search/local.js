@@ -35,7 +35,9 @@ const searchPopularity={
  get tracks(){return (popularityIndex??=indexPopularity()).tracks},
  get hits(){return (popularityIndex??=indexPopularity()).hits}
 };
-function searchKey(v){return clean(v.artist)+'|'+clean(v.title)+(v.t?'':'|album')}
+const searchArtist=v=>v.normalizedArtist??clean(v.artist);
+const searchTitle=v=>v.normalizedTitle??clean(v.title);
+function searchKey(v){return searchArtist(v)+'|'+searchTitle(v)+(v.t?'':'|album')}
 // Cada actualización del Top global sustituye la lista completa. Indexar
 // sus puestos una vez por edición y reutilizarlos al escribir y ordenar.
 let rankedTracks,searchRanks;
@@ -48,9 +50,6 @@ function searchRank(key){
  }
  return searchRanks.get(key);
 }
-function searchScore(v,query,position){
- return scoreTitle(v.a,clean(v.title),v.artist,v.t,query,position);
-}
 // Comparar sin espacios solo si coinciden las primeras letras. Evitar
 // construir dos cadenas compactas por pista y por tecla.
 function compactMatch(left,right,compact){
@@ -60,8 +59,8 @@ function compactMatch(left,right,compact){
  for(let k=0;k<right.length;k++)if(right[k]!==' '&&right[k]!==compact[i++])return false;
  return i===compact.length;
 }
-function scoreTitle(a,name,credit,track,{q,joined,compact,tokens,words},position){
- const artist=clean(credit);
+function searchScore(v,{q,joined,compact,tokens,words},position){
+ const {a,artist:credit,t:track}=v,name=searchTitle(v),artist=searchArtist(v);
  // El primer término debe aparecer en los créditos o el título. Solo una
  // coincidencia sin espacios puede atravesar el límite entre ambos.
  const first=tokens[0];
@@ -94,38 +93,52 @@ function scoreTitle(a,name,credit,track,{q,joined,compact,tokens,words},position
 function artistMatch(rows,term){
  const key=clean(term);
  if(!key||key==='various artists'||key==='varios artistas')return;
- const tracks=rows.filter(v=>v.t&&clean(v.artist)===key);
+ const tracks=rows.filter(v=>v.t&&searchArtist(v)===key);
  if(!tracks.length)return;
  const best=tracks.find(v=>v.a.cover)||tracks[0];
  const reach=searchPopularity.artists.get(key)||0;
- const title=rows.find(v=>v.t&&clean(v.title)===key&&clean(v.artist)!==key);
+ const title=rows.find(v=>v.t&&searchTitle(v)===key&&searchArtist(v)!==key);
  // Una canción homónima con más escuchas conserva el primer lugar.
  if(title&&((searchPopularity.tracks.get(searchKey(title))||0)>reach||
     !reach&&tracks.length===1&&best.a.i==null))return;
- const node={key,name:best.artist,tracks:[best]};
+ const node={key,name:best.artist,tracks:[searchItem(best)]};
  return {id:'artists|'+key,networkKind:'artists',node,featured:true};
 }
-function searchLocal(str,scope=albums){
- const query=musicQuery(str),out=[];
+// Una sesión larga puede superar la caché compartida de normalización.
+// Conservar los títulos por disco y volver a leer los créditos de cada pista.
+const searchTitles=new WeakMap();
+function searchItem(v){return v.id!=null?v:item(v.a,v.t)}
+function searchLocal(str,scope){
+ return localCandidates(musicQuery(str),scope).map(searchItem);
+}
+function localCandidates(query,scope=albums){
+ const out=[];
  if(!query.q)return [];
  function check(v){
   const score=searchScore(v,query);
   if(score)out.push({v,score});
  }
- // Los resultados ajenos a la consulta no necesitan fichas, perfiles
- // instrumentales ni identificadores. Leer los créditos actuales de cada disco.
+ // Solo la página visible necesita identificadores, perfiles y tempos.
  for(const a of scope){
-  const albumScore=scoreTitle(a,clean(a.title),a.artists?.['']||a.artist,'',query);
-  if(albumScore)out.push({v:item(a),score:albumScore});
-  for(const t of a.tracks){
+  let cache=searchTitles.get(a);
+  if(!cache)searchTitles.set(a,cache=[]);
+  if(cache.length>a.tracks.length)cache.length=a.tracks.length;
+  check({a,t:'',artist:a.artists?.['']||a.artist,title:a.title});
+  for(let i=0;i<a.tracks.length;i++){
+   const t=a.tracks[i];
    if(!t){check(item(a,t));continue}
-   const name=clean(t),artist=a.artists?.[name]||a.artist;
-   const score=scoreTitle(a,name,artist,t,query);
-   if(score)out.push({v:item(a,t),score});
+   let v=cache[i];
+   const normalizedTitle=v?.t===t?v.normalizedTitle:clean(t);
+   const artist=a.artists?.[normalizedTitle]||a.artist;
+   if(v?.t!==t||v.artist!==artist){
+    cache[i]=v={a,t,title:t,artist,normalizedTitle,normalizedArtist:clean(artist)};
+   }
+   check(v);
   }
  }
  if(typeof artistHits==='function')for(const name of searchPopularity.hits.get(query.q)||searchPopularity.hits.get(query.joined)||[]){
-  const tracks=out.filter(({v})=>v.t&&clean(v.artist)===clean(name)).map(({v})=>v);
+  const key=clean(name);
+  const tracks=out.filter(({v})=>v.t&&searchArtist(v)===key).map(({v})=>searchItem(v));
   for(const {v} of artistHits({name,tracks})){
    if(v.a.origin==='kworb')check(v);
   }

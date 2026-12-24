@@ -65,8 +65,8 @@ function setup(filters=true){
   surfaces.push(canvas);
   return canvas;
  }};
- const api=spanishModule('Image','document','unique','solarLayers',source+'\nreturn storyPoster')(
-  Image,document,arr=>[...new Set(arr)],[{url:'corona'},{url:'sun'}]);
+ const api=spanishModule('Image','document','unique','storySun',source+'\nreturn storyPoster')(
+  Image,document,arr=>[...new Set(arr)],async()=>[{url:'corona'},{url:'sun'}]);
  function frame(scene,t,animate=true){
   const ctx=context({width:1080,height:1920});
   scene.draw(ctx,t,animate);

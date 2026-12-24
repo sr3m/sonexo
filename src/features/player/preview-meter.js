@@ -3,9 +3,11 @@
 const previewMeter=(()=>{
  const decks=new Map(),estimates=new Map();
  let context,moduleReady,idle;
+ function available(){
+  return typeof AudioContext!=='undefined'&&typeof AudioWorkletNode!=='undefined'&&
+   typeof loudnessUrl!=='undefined'&&!navigator.connection?.saveData;
+ }
  function warm(){
-  if(typeof AudioContext==='undefined'||typeof AudioWorkletNode==='undefined'||
-     typeof loudnessUrl==='undefined'||navigator.connection?.saveData)return false;
   clearTimeout(idle);
   try{
    if(!context){
@@ -81,12 +83,17 @@ const previewMeter=(()=>{
   const deck={el,key,base:el.volume,last:el.volume,factor:uniformVolume.settings(key).factor};
   decks.set(el,deck);
   level(el,deck.base);
-  if(!plain&&config(deck).target!=null&&warm()){
+  // Keep the gesture for Safari. A provider fallback on page load can fail
+  // without receiving a byte of audio. Don't open the device for that case.
+  const defer=!context&&navigator.userActivation?.isActive===false;
+  if(!plain&&config(deck).target!=null&&available()&&(defer||warm())){
    deck.cors=true;
    el.crossOrigin='anonymous';
    el.onloadeddata=()=>{
+    if(decks.get(el)!==deck)return;
     el.onloadeddata=null;
-    moduleReady.then(ok=>{if(ok){deck.loaded=true;attach(deck)}});
+    if(!context&&!warm())return;
+    moduleReady.then(ok=>{if(ok&&decks.get(el)===deck){deck.loaded=true;attach(deck)}});
    };
   }
   return key;
@@ -126,6 +133,10 @@ const previewMeter=(()=>{
   return deck&&{key:deck.key,cors:deck.cors,locked:deck.locked,measuring:!!deck.node};
  }
  function resume(){
+  if(!context&&navigator.userActivation?.isActive&&[...decks.values()].some(d=>d.cors)){
+   warm();
+   return;
+  }
   if(context&&decks.size&&context.state!=='running')context.resume().catch(()=>{});
  }
  function pause(){

@@ -91,10 +91,14 @@ function showChartSong(edition,entry,song) {
   trail[at].suggested=true;
 }
 function readyChartSong() {
+  const script=document.getElementById?.('profileStart');
+  const first=script?.chartIndex;
+  if(script)delete script.chartIndex;
   // Siempre hay un mapa disponible, incluso en el primer arranque sin red.
   for(const edition of [homeChart,chartSnapshot]){
     const ready=edition.tracks.filter(chartReadyLocally);
-    const entry=pickChartEntry(ready);
+    const initial=edition===chartSnapshot&&!chartRotation.length&&edition.tracks[first];
+    const entry=initial&&ready.includes(initial)?initial:pickChartEntry(ready);
     if(!entry)continue;
     const song=chartTrack(entry);
     if(song){showChartSong(edition,entry,song);return}

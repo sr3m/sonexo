@@ -6,26 +6,32 @@ import {setTimeout as wait} from 'node:timers/promises';
 import {compile} from '../build.mjs';
 
 const files=compile({minify:true});
-const budgets={fcp:1200,lcp:1800,cls:.05,interaction:160};
+const budgets={fcp:650,lcp:1250,cls:.025,interaction:160};
+const devices=[
+ {name:'Desktop',viewport:{width:1440,height:900},touch:false},
+ {name:'Mobile',viewport:{width:390,height:844},touch:true},
+ {name:'Tablet',viewport:{width:820,height:1180},touch:true}
+];
 const types={html:'text/html',js:'text/javascript',css:'text/css',webp:'image/webp',svg:'image/svg+xml',json:'application/json'};
 const origin='http://localhost';
 const browser=await chromium.launch();
-async function measure(mobile,rotating){
+const transfer=new Map();
+async function measure({viewport,touch},rotating){
   const page=await browser.newPage({
-   viewport:mobile?{width:390,height:844}:{width:1440,height:900},
-   deviceScaleFactor:2,isMobile:mobile,hasTouch:mobile
+   viewport,deviceScaleFactor:2,isMobile:touch,hasTouch:touch
   });
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   const session=await page.context().newCDPSession(page);
-  await session.send('Emulation.setCPUThrottlingRate',{rate:mobile?3:2});
+  await session.send('Emulation.setCPUThrottlingRate',{rate:touch?3:2});
   await page.route('**/*',async route=>{
    const request=route.request(),url=new URL(request.url());
    const key=url.pathname.slice(1)||'index.html';
    if(url.origin===origin&&Object.hasOwn(files,key)){
     const body=files[key];
     // Per-resource latency and transfer estimate for a cold cache at 8 Mbps.
-    await wait(70+gzipSync(body).length/1000);
+    if(!transfer.has(key))transfer.set(key,gzipSync(body).length/1000);
+    await wait(70+transfer.get(key));
     return route.fulfill({body,contentType:types[key.split('.').pop()]||'application/octet-stream'});
    }
    if(request.resourceType()==='image'){
@@ -63,13 +69,13 @@ async function measure(mobile,rotating){
    await page.locator('.orbitSurfaceLayer').waitFor({timeout:10000});
    await wait(4800);
   }else await wait(900);
-  if(mobile)await page.locator('#mobileSearch').tap({timeout:3000});
+  if(touch)await page.locator('#mobileSearch').tap({timeout:3000});
   else await page.keyboard.press('/');
   await page.locator('#matches .result').first().waitFor({timeout:3000});
   await page.locator('#query').pressSequentially('rock',{delay:120});
   await wait(350);
   await page.keyboard.press('Escape');
-  if(!mobile)await page.locator('#explore3d').click({timeout:3000});
+  if(!touch)await page.locator('#explore3d').click({timeout:3000});
   await wait(350);
   const metrics=await page.evaluate(()=>window.metrics);
   await page.close();
@@ -80,21 +86,24 @@ async function measure(mobile,rotating){
 try{
  const runs=4;
  console.log('Local Chromium budgets (ms except CLS)',budgets);
- for(const mobile of [false,true]){
+ for(const device of devices){
   const samples=[];
   for(let i=0;i<runs;i++){
    const rotating=i%2===1;
-   const sample=await measure(mobile,rotating);
-   console.log(mobile?'Mobile':'Desktop',rotating?'rotating':'startup',sample);
+   const sample=await measure(device,rotating);
+   console.log(device.name,rotating?'rotating':'startup',sample);
    samples.push(sample);
   }
+  const result={};
   for(const [name,max] of Object.entries(budgets)){
    const values=samples.map(row=>row[name]).sort((a,b)=>a-b);
    const p75=values[Math.ceil(.75*runs)-1];
+   result[name]=p75;
    if(p75>max){
     console.error(name+' local p75 '+p75+' exceeds '+max);
     process.exitCode=1;
    }
   }
+  console.log(device.name,'local P75',result);
  }
 }finally{await browser.close()}

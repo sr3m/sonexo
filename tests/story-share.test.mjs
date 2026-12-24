@@ -35,7 +35,7 @@ function setup({storyAudio={key:()=>''},device={},language='es',canShare=()=>tru
    nodes.storyDestinations={querySelectorAll:()=>choices};
   }
  };
- const api=localizedModule({language},...Object.keys(env),'let panelCleanup;\n'+source+
+ const api=localizedModule({language},...Object.keys(env),'let panelCleanup;const onPanelClose=fn=>{panelCleanup=fn};\n'+source+
   '\nreturn {open:storyShare.open,close:()=>panelCleanup?.()}')(...Object.values(env));
  function close(){api.close();nodes={}}
  return {open:api.open,close,$,calls,downloads,urls,get created(){return created}};

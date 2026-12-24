@@ -97,12 +97,12 @@ const storyShare=(()=>{
    lookup?.abort();
    lookup=null;
   }
-  panelCleanup=()=>{
+  onPanelClose(()=>{
    cancelLookup();
    recording?.abort();
    releaseSound();releaseMovie();
    if(image)URL.revokeObjectURL(image.url);
-  };
+  });
   if(back)$('storyBack').onclick=back;
   if(copyLink)$('storyLink').onclick=async()=>{
    const link=$('storyLink'),field=$('storyUrl');
