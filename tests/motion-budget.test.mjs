@@ -34,6 +34,7 @@ function fixture({mobile=false,depth=0,saveData=false,memory=8,clock={}}={}){
  const changes=[],record=name=>hidden=>changes.push([name,hidden]),interrupted=[];
  const env={app,stage,plane,audio,graph,reduced,document,window,visibleDepth:depth,...clock,
   cancelMapGestures:()=>interrupted.push('map'),myOrbit:{releaseAll:()=>interrupted.push('personal')},
+  releaseSeekBar:()=>interrupted.push('seek'),
   idleOrbit:{visibility:record('orbit'),releaseHeld:()=>interrupted.push('clock')},
   scheduleLyricAffinity:{visibility:record('lyrics')},mapVisibility:record('map'),
   palettes:[],loopMotion:{visibility:record('loop'),project(){},release(){}},read:()=>false,limit:(v,a,b)=>Math.max(a,Math.min(v,b))};
@@ -62,10 +63,13 @@ test('Ocultar, congelar y restaurar la página suspenden el mapa una sola vez ha
  assert(motion.suspended&&!motion.backgrounded);
 });
 
-test('Una interrupción libera los dos mapas y el reloj incluso sin pointercancel de WebKit',()=>{
+test('Una interrupción libera los mapas, la barra y el reloj incluso sin pointercancel de WebKit',()=>{
  const {document,window,interrupted,motion}=fixture();
- const check=()=>assert.deepEqual(interrupted.splice(0),['map','personal','clock']);
+ const check=()=>assert.deepEqual(interrupted.splice(0),['map','personal','seek','clock']);
  const display=covered=>document.emit('sonexo:ios:display',{detail:{covered,saving:false}});
+ display(false);
+ document.emit('sonexo:ios:display',{detail:{covered:false,saving:true}});
+ assert.deepEqual(interrupted,[]);
  display(true);display(true);window.emit('pagehide');document.emit('freeze');
  check();
  display(false);window.emit('pageshow');document.emit('resume');

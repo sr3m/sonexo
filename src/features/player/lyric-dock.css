@@ -21,16 +21,52 @@
 #lyricLines { line-height: 1.55; font-size: clamp(17px,1.25vw,21px) }
 @media (max-width:680px) and (orientation:portrait) {
   body:has(#lyricDock:not([hidden])) {
-    --reader-height: clamp(106px,100dvh - 690px,24dvh);
+    --lyric-row: clamp(30px,9vw,36px);
+    --lyric-head: 44px;
+    --reader-box: calc(var(--lyric-head) + 2px + 3 * var(--lyric-row));
+    --reader-height: calc(var(--reader-box) + 8px);
     grid-template-areas: "map" "video" "lines" "player" "bar";
     grid-template-rows: minmax(0,1fr) auto var(--reader-height) auto auto;
   }
-  body:has(#lyricDock:not([hidden])):has(#youtubeDock:is([hidden],.floating)) { --reader-height: 31dvh }
+  body:has(#lyricDock:not([hidden])):has(#youtubeDock:is([hidden],.floating)) {
+    @media (min-height:760px) {
+      --reader-box: calc(var(--lyric-head) + 2px + 5 * var(--lyric-row));
+    }
+  }
+  /* El video y la letra ampliados comparten fila. Reservar los controles
+     superiores y dejar que la letra se reduzca al espacio real disponible. */
+  body:has(#lyricDock:not([hidden])):has(#youtubeDock:not([hidden],.floating)) {
+    --reader-height: var(--reader-box);
+    grid-template-rows: minmax(calc(var(--map-top) + 4px),1fr) minmax(0,max-content) 0 auto auto;
+  }
+  #mediaDock:has(> #youtubeDock:not([hidden],.floating)):has(> #lyricDock:not([hidden])) {
+    min-height: 0;
+    max-height: calc(100% - 8px);
+  }
   #mediaDock > #lyricDock { width: var(--player-width) }
   #mediaDock #youtubeDock:not(.floating):has(~ #lyricDock:not([hidden])) {
     border-radius: var(--mobile-radius) var(--mobile-radius) 0 0;
+    flex: none;
     /* Si la pantalla es casi cuadrada, dejar sitio al mapa al ampliar el video con la letra. */
     & #youtubeFrame iframe { max-height: 25dvh }
+  }
+  #mediaDock > #youtubeDock:not([hidden],.floating) ~ #lyricDock {
+    display: grid;
+    grid-template: auto minmax(0,1fr) / minmax(0,1fr) auto;
+    container: lyrics / size;
+  }
+  #lyricDock > :is(.lyricHead,.lyricReader) { grid-column: 1 / -1 }
+  /* En teléfonos bajos, colocar Cerrar y Seguir al lado del texto. */
+  @container lyrics (max-height: 90px) {
+    #mediaDock #lyricDock .lyricHead {
+      grid-area: 1 / 2 / -1 / 3;
+      border-bottom: 0;
+      height: 100%;
+      padding: 0;
+      gap: 0;
+    }
+    #mediaDock #lyricDrag { display: none }
+    #mediaDock #lyricDock .lyricReader { grid-area: 1 / 1 / -1 / 2; padding-right: 2px }
   }
 }
 @media (max-height:500px) and (orientation:landscape), (max-width:680px) and (orientation:landscape) {
@@ -52,7 +88,7 @@
   }
   body:has(#lyricDock:not([hidden])) #youtubeDock #youtubeOptions { display: none }
   /* En pantallas bajas no caben las líneas bajo el visor ampliado. */
-  @media (max-height:390px) {
+  @media (max-height:454px) {
     #mediaDock #youtubeDock:not([hidden],.floating) ~ #lyricDock {
       grid-area: map;
       width: var(--player-width, calc(100% - 12px));
@@ -73,15 +109,10 @@
 }
 @media (max-width:680px) and (orientation:portrait) {
   body:has(#lyricDock:not([hidden])) #youtubeDock #youtubeOptions { display: none }
-}
-
-@media (max-width:680px) and (orientation:portrait) {
-  body:has(#lyricDock:not([hidden])):has(#youtubeDock.floating:not([hidden])) {
-    --reader-height: clamp(100px,100dvh - var(--map-top) - 440px - env(safe-area-inset-bottom),32dvh);
-  }
   #mediaDock #lyricDock:not([hidden]) { background: #14151d; box-shadow: none }
   #mediaDock > #youtubeDock:is([hidden],.floating) ~ #lyricDock:not([hidden]) { margin-bottom: 8px }
-  #lyricDock .lyricHead { flex: none; min-height: 37px; padding: 0 5px 0 14px; gap: 7px }
+  #lyricDock .lyricHead { flex: none; height: var(--lyric-head); padding: 0 5px 0 14px; gap: 7px }
+  #lyricDock #closeLyrics { width: 44px; height: 100% }
   #lyricDock .lyricHead b { font-size: 13px; line-height: 1.25 }
   #lyricDock .lyricReader {
     flex: 1;
@@ -92,14 +123,18 @@
     touch-action: pan-y;
   }
   #lyricDock #lyricLines { font-size: clamp(16px,4.3vw,18px); line-height: 1.55; padding: 0 0 6px }
+  #lyricDock .lyricReader:has(#lyricLines.synced) { padding-block: 0 }
+  #lyricDock #lyricLines.synced > div {
+    line-height: 1.3;
+    padding-block: calc((var(--lyric-row) - 1.3em) / 2);
+  }
   #lyricDock #lyricStatus { font-size: 14px }
   #lyricDock .lyricReader:has(#lyricLines:not([hidden])) {
     mask-image: linear-gradient(to bottom, transparent, black 6px, black calc(100% - 10px), transparent);
   }
   @media (max-height:625px) {
-    body:has(#lyricDock:not([hidden])) { --reader-height: 78px }
+    body:has(#lyricDock:not([hidden])) { --lyric-head: 38px; --lyric-row: 28px }
     #mediaDock:has(> #lyricDock:not([hidden])) .videoTools { height: 38px; min-height: 38px }
-    #mediaDock #lyricDock .lyricHead { min-height: 32px }
     #lyricDock .lyricReader { padding-block: 4px 10px }
     #lyricDock #lyricLines { font-size: 15px; line-height: 1.45 }
   }
@@ -109,5 +144,8 @@
   @container (max-height: 75px) {
     main #stage { overflow: hidden }
     main #plane { translate: 0 14px }
+  }
+  @container (max-height: 32px) {
+    body:has(#lyricDock:not([hidden])) main #stage { visibility: hidden }
   }
 }

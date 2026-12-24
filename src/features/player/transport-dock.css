@@ -268,9 +268,10 @@ body:has(#transportDock #youtubeFrame iframe):has(#youtubeDock:not(.floating,.de
       display: grid;
       width: auto;
       height: 100%;
-      aspect-ratio: 1;
+      /* Al girar el teléfono, un botón cuadrado puede ocultar Ampliar. */
+      aspect-ratio: auto;
       min-height: 0;
-      flex: none;
+      flex: 1;
       min-width: 0;
     }
     &.inPlayer #youtubeSound[hidden] ~ #youtubePip[hidden] ~ #youtubeMaximize::after {

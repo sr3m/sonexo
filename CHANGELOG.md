@@ -22,6 +22,10 @@
 - **Minor** Show lyrics directly below the reader heading and keep track details and playback controls in the main player.
 - **Minor** Center lyrics above the entire desktop player when a video is docked.
 - **Minor** Match the desktop player width and center the active lyric in a compact three- or five-line reader.
+- **Minor** Restore the progressive karaoke highlight for line-timed lyrics and limit its duration during long pauses.
+- **Minor** Keep the highlighted part of long verses visible in the compact lyrics reader on iPhone, iPad and the mobile web.
+- **Minor** Resume lyric tracking after an interrupted seek, rotation or native sheet and pace animation updates in Low Power Mode.
+- **Minor** Keep Expand and Picture in Picture reachable together on small phones and in landscape.
 
 ## 1.1.9 · 2026-12-24
 

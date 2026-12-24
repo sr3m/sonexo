@@ -345,10 +345,11 @@ const motion=(()=>{
   else scheduleLights();
  }
  // WebKit puede omitir pointercancel y gestureend al cubrir o girar la
- // ventana. Liberar los tres registros antes de volver a mover la cámara.
+ // ventana. Soltar también la barra para aceptar el reloj del proveedor.
  function interruptGestures(){
   cancelMapGestures();
   myOrbit.releaseAll();
+  releaseSeekBar();
   idleOrbit.releaseHeld();
  }
  let landscape=window.innerWidth>window.innerHeight;
