@@ -38,8 +38,7 @@
   color: #d1d1dd;
   font-weight: 650;
   --lyric-fill: 100%;
-  --lit: color-mix(in srgb, var(--accent) 46%, white);
-  --waiting: color-mix(in srgb, var(--accent) 24%, #9595a5);
+  --waiting: color-mix(in srgb, var(--accent) 46%, white);
   --shine: color-mix(in srgb, var(--accent) 8%, white);
 }
 /* Reservar el tamaño del verso activo para que no cambien los saltos
@@ -55,7 +54,7 @@
 #lyricLines.synced > div:dir(rtl) { transform-origin: right center; --sweep: to left }
 #lyricLines.synced > div:empty { height: .65em }
 #lyricLines.synced > div:not([aria-current]) { scale: .89 }
-#lyricLines.synced > div[aria-current] { color: var(--lit); transition-duration: .12s, .25s, .1s, .1s }
+#lyricLines.synced > div[aria-current] { color: var(--waiting); transition-duration: .12s, .25s, .1s, .1s }
 /* Al explorar la letra o durante una pausa instrumental, todo queda legible. */
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
   #lyricDock:has(#followLyrics[hidden]) #lyricLines.synced:has(> [aria-current]) {
@@ -82,12 +81,19 @@
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   @supports (background-clip: text) and (color: color-mix(in srgb, red, white)) {
-    #lyricLines.synced > div[aria-current] .sung ~ span { color: var(--waiting) }
+    /* Las palabras anteriores heredan el color de las conexiones de la galaxia. */
+    #lyricLines.synced > div[aria-current] {
+      color: var(--red);
+      & .sung ~ span { color: var(--waiting) }
+    }
     /* Un fondo continuo sobre texto en línea recorre también los versos que se parten. */
     #lyricLines.synced > div[aria-current] :is(.sung, span:only-child) {
+      /* Al inicio y al final, el brillo se estrecha hasta desaparecer. */
+      --edge: min(.35em, var(--lyric-fill), 100% - var(--lyric-fill));
       background-image: linear-gradient(var(--sweep, to right),
-        var(--lit) var(--lyric-fill), var(--shine) calc(var(--lyric-fill) + .35em),
-        var(--waiting) calc(var(--lyric-fill) + .85em));
+        var(--red) calc(var(--lyric-fill) - var(--edge)),
+        var(--shine) var(--lyric-fill),
+        var(--waiting) calc(var(--lyric-fill) + var(--edge)));
       background-clip: text;
       color: transparent;
       text-decoration: none;

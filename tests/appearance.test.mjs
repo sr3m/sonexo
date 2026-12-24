@@ -64,14 +64,22 @@ test('El halo de la canción y del planeta activo hereda la paleta de las conexi
 
 test('La letra sincronizada usa el acento de la app y amplía sin cambiar los saltos de línea',()=>{
  const styles=file('features/player/lyric-reader.css');
- for(const shade of ['lit','waiting','shine']){
+ for(const shade of ['waiting','shine']){
   assert.match(styles,new RegExp('--'+shade+':[^;]*var\\(--accent\\)'));
  }
  const line=styles.match(/#lyricLines\.synced > div\[aria-current\]\s*\{([^}]+)\}/)?.[1];
- assert.match(line,/color:\s*var\(--lit\)/);
+ assert.match(line,/color:\s*var\(--waiting\)/);
  assert.doesNotMatch(line,/font-size/);
  assert.match(styles,/> div:not\(\[aria-current\]\)\s*\{[^}]*scale:\s*0?\.\d+/);
  assert.match(styles,/prefers-reduced-motion: no-preference[\s\S]*forced-colors: none[\s\S]*linear-gradient\([^;]*var\(--lyric-fill\)[^;]*;\s*background-clip: text/);
+});
+
+test('El karaoke pasa del tono claro al color de las conexiones por verso y por palabra',()=>{
+ const styles=file('features/player/lyric-reader.css');
+ const effect=styles.slice(styles.indexOf('@media (prefers-reduced-motion: no-preference)'));
+ assert.match(effect,/> div\[aria-current\]\s*\{\s*color: var\(--red\);\s*& \.sung ~ span \{ color: var\(--waiting\)/);
+ const sweep=effect.match(/:is\(\.sung, span:only-child\)\s*\{[^}]*background-image: linear-gradient\(([^;]+)\);/)?.[1];
+ assert.match(sweep,/var\(--red\).*?var\(--shine\) var\(--lyric-fill\).*?var\(--waiting\)/s);
 });
 
 test('El lector compacto reserva tres filas o cinco con video y mantiene el control del centrado',()=>{

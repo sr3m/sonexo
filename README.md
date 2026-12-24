@@ -421,7 +421,7 @@ Each field accepts 2–48 elements or an empty value. Clear both and save to res
 
 Open **Lyrics** while listening on YouTube, Apple Music or SoundCloud. The words appear directly below the **Lyrics** heading. The player shows the song title and playback controls.
 
-When [LRCLIB](https://lrclib.net/) provides timestamps, the current line stays bright and centered. Surrounding lines soften with distance. The highlight follows word timings when available. With line timings alone, the color moves across the text at an estimated pace based on the time until the next line. Pause to hold your place or seek to jump to another verse. Scroll to bring all lines into focus, then select **Follow** to return to the current line.
+When [LRCLIB](https://lrclib.net/) provides timestamps, the current line starts in a light tint. As you listen, the sung text takes on the color of the galaxy connections, red in Classic and blue in Neon. Surrounding lines soften with distance. The highlight follows word timings when available. With line timings alone, the color moves across the text at an estimated pace based on the time until the next line. Pause to hold your place or seek to jump to another verse. Scroll to bring all lines into focus, then select **Follow** to return to the current line.
 
 On phones and tablets, tap the **Lyrics** icon next to Affinity Loop to open or close the reader. The iPhone and iPad app and mobile browsers use the same reader. In portrait it fits three or five short lines above the compact player. If a verse takes more space than the reader has, it scrolls to keep the highlighted words visible. Swipe to read ahead and tap **Follow** to resume.
 
