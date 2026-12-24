@@ -19,7 +19,7 @@ function lyricIndex(cues,time){
 }
 function followLyrics(lines,cues){
  const reader=lines.parentElement,follow=$('followLyrics'),plain=lines.textContent;
- let rows,index=-1,word,timer,tallLine,frame=0;
+ let rows,index=-1,current,word,timer,tallLine,frame=0;
  function render(cue){
   const row=document.createElement('div');
   row.dir='auto';
@@ -40,11 +40,13 @@ function followLyrics(lines,cues){
   }
   paint(elapsed);
   if(!isRunning()||elapsed>=end)return;
-  let lastPaint=elapsed;
+  let lastPaint=elapsed,first=true;
   function tick(){
    frame=0;
    const time=loopMotion.elapsed(performance.now());
-   if(time<=elapsed||motion.backgrounded||reduced.matches||!isRunning())return;
+   // El primer fotograma puede compartir la marca de tiempo del aviso.
+   if((!first&&time<=elapsed)||motion.backgrounded||reduced.matches||!isRunning())return;
+   first=false;
    elapsed=time;
    if(!motion.saving||time-lastPaint>=.032||time>=end){
     paint(time);
@@ -93,7 +95,7 @@ function followLyrics(lines,cues){
    if(rows){
     lines.textContent=plain;
     lines.classList.remove('synced');
-    rows=word=null;index=-1;follow.hidden=true;
+    rows=current=word=null;index=-1;follow.hidden=true;
    }
    return;
   }
@@ -108,6 +110,13 @@ function followLyrics(lines,cues){
   const cue=cues[next],row=rows[next],words=cue?.words;
   const part=words?lyricIndex(words,time):-1;
   const active=part>=0?row.children[part]:null;
+  // La primera palabra puede llegar después de la marca de la línea.
+  const singing=cue?.text&&(!words||active)?row:null;
+  if(current!==singing){
+   current?.removeAttribute('aria-current');
+   current=singing;
+   current?.setAttribute('aria-current','true');
+  }
   if(active!==word){
    word?.classList.remove('sung');
    active?.classList.add('sung');
@@ -116,20 +125,24 @@ function followLyrics(lines,cues){
   }
   if(index!==next){
    const smooth=index>=0&&next===index+1;
-   rows[index]?.removeAttribute('aria-current');
    index=next;
-   if(cue?.text)row.setAttribute('aria-current','true');
    center(smooth);
   }
-  const change=Math.min(cues[index+1]?.time??Infinity,words?.[part+1]?.time??Infinity);
-  if(cue?.text&&(!words||word)){
-   sweep(word||row.firstElementChild,words?.[part]?.time??cue.time,Math.min(change,loopMotion.duration),elapsed);
+  const following=cues[index+1],nextWord=words?.[part+1];
+  const change=Math.min(following?.time??Infinity,nextWord?.time??Infinity);
+  if(current){
+   const start=words?.[part]?.time??cue.time;
+   // Un silencio puede durar varios segundos. Sin una marca de fin de
+   // palabra, iluminar al entrar y mantener el color hasta el próximo verso.
+   const timedEnd=word&&(nextWord||following?.text==='');
+   const end=Math.min(change,loopMotion.duration,timedEnd?Infinity:start+.48);
+   sweep(word||row.firstElementChild,start,end,elapsed);
   }
   // Mantener el cambio de verso incluso con movimiento reducido.
   if(isRunning()&&Number.isFinite(change)){
    timer=setTimeout(()=>{
     if(loopMotion.elapsed(performance.now())>elapsed)update();
-   },Math.max(16,(change-time)*1000));
+   },Math.max(16,(change-elapsed)*1000/loopMotion.rate));
   }
  }
  loopMotion.onTime=update;
@@ -146,8 +159,9 @@ function closeLyricReader(){
  stopLyricSync?.();stopLyricSync=null;
  ++lyricReaderRevision;lyricTrack=null;
  const dock=$('lyricDock');
- dock.hidden=true;dock.replaceChildren();syncLyricButtons();
- if(typeof floatingVideo!=='undefined')floatingVideo.resize();
+ dock.hidden=true;
+ if(typeof floatingVideo!=='undefined')floatingVideo.closeLyrics();
+ dock.replaceChildren();syncLyricButtons();
 }
 async function openLyricReader(v,refresh=false){
  if(!v?.t)return;
@@ -159,12 +173,10 @@ async function openLyricReader(v,refresh=false){
  lyricTrack=v;
  dock.setAttribute('aria-label',title);
  dock.innerHTML='<div class="lyricHead"><button type="button" id="lyricDrag" disabled>'+ic('lyrics')+
-  '<b>'+title+' · '+esc(v.title)+'</b></button>'+
+  '<b>'+title+'</b></button>'+
   '<button type="button" id="followLyrics" hidden aria-label="'+tr('Seguir la letra','Follow lyrics')+'">'+tr('Seguir','Follow')+'</button>'+
   '<button type="button" class="icon" id="closeLyrics" aria-label="'+tr('Cerrar letra','Close lyrics')+'">'+ic('x')+'</button></div>'+
   '<article class="lyricReader" tabindex="0">'+
-  '<div class="lyricSong">'+picture(v.a)+'<span class="desc"><b dir="auto">'+esc(v.title)+
-  '</b><small dir="auto">'+esc(v.artist)+'</small></span>'+sampleButton(v)+'</div>'+
   '<div id="lyricStatus" role="status">'+tr('Buscando la letra…','Finding lyrics…')+'</div>'+
   '<div id="lyricLines" dir="auto" hidden></div><div id="lyricSource"></div></article>'+
   ['left','right'].map(side=>'<button type="button" class="readerSize '+side+'" aria-label="'+
@@ -172,8 +184,7 @@ async function openLyricReader(v,refresh=false){
    tr('Arrastra o usa las flechas. Doble clic para restablecer','Drag or use arrows. Double-click to reset')+'"></button>').join('');
  dock.hidden=false;$('closeLyrics').onclick=closeLyricReader;
  if(typeof floatingVideo!=='undefined')floatingVideo.bindLyrics($('lyricDrag'));
- loadArt(dock);syncLyricButtons();syncPlayer();
- dock.querySelector('.lyricSong .sample').sampleItem=v;
+ syncLyricButtons();
  // Leer la letra en reposo no debe arrancar una sesión.
  if(streaming===youtubePlayback&&currentSample&&currentSample.id===v.id)
   youtubePlayback.showForLyrics(autoVideoOn());

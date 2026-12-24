@@ -598,7 +598,7 @@ function draw(animate=true,depth=-1,stored=null){
  const share=$('shareMap');
  if(share){
   share.onclick=()=>galaxies.panelView();
-  share.title=tr('Compartir o guardar galaxia','Share or save galaxy');
+  share.title=tr('Compartir galaxia','Share galaxy');
   share.setAttribute('aria-label',share.title);
  }
  query.placeholder=!atlas?tr('Buscar canción, artista o álbum','Search for a song, artist or album'):

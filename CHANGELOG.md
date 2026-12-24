@@ -14,17 +14,26 @@
 - **Important** Continue a song at the current timestamp in YouTube or YouTube Music from the native iPhone and iPad player.
 - **Important** Sign in to the same Sonexo account on iPhone and iPad using the system browser and a one-time return to the app.
 - **Important** Normalize compatible previews on-device and remember track volume adjustments across supported music services.
+- **Important** Add an iPhone CarPlay audio scene with Sonexo affinity maps, My Orbit, a MusicKit queue and Now Playing.
+- **Important** Offer a YouTube Music link or search from the Sonexo CarPlay song list and let listeners choose a default player.
+- **Important** Highlight the current lyric line and timed words during playback, with automatic scrolling and a Follow button after manual scrolling.
+- **Minor** Keep the lyrics window still on click and restore its default position and size when it reopens.
+- **Important** Speed up startup, search and map rotation across screen sizes, and keep damaged library records from blocking the home page.
+- **Minor** Show lyrics directly below the reader heading and keep track details and playback controls in the main player.
+- **Minor** Center lyrics above the entire desktop player when a video is docked.
+
+## 1.1.9 · 2026-12-24
+
 - **Minor** Show the iOS map when its controls respond, reduce launch animation work and defer WebKit for native shortcuts.
 - **Minor** Index the offline iPhone and iPad catalog and filter songs off the main thread.
 - **Minor** Pause map drawing under the iOS catalog and public share sheet, and adapt animations to Low Power Mode.
 - **Minor** Keep the Sun and orbit rotations steady across zoom, window rotation and interrupted gestures on iPad, iPhone and the web.
-- **Important** Add an iPhone CarPlay audio scene with Sonexo affinity maps, My Orbit, a MusicKit queue and Now Playing.
-- **Important** Offer a YouTube Music link or search from the Sonexo CarPlay song list and let listeners choose a default player.
 - **Minor** Show song sharing options above the web player’s Share button on large screens.
 - **Minor** Show Play and Pause beside a moon on hover or keyboard focus in an open My Orbit planet.
-- **Important** Highlight the current lyric line and timed words during playback, with automatic scrolling and a Follow button after manual scrolling.
 - **Minor** Enlarge the current lyric line and sweep the app’s accent color across it, following word timestamps when available.
-- **Important** Speed up startup, search and map rotation across screen sizes, and keep damaged library records from blocking the home page.
+- **Minor** Center lyrics above the desktop player when no video is visible and keep the reader where the listener moves it.
+- **Minor** Brighten the current lyric, soften surrounding lines and follow word timestamps or briefly highlight each new line.
+- **Minor** Keep Save galaxy and Update galaxy in the bookmark menu and remove both actions from Share.
 
 ## 1.1.8 · 2026-12-21
 

@@ -36,7 +36,7 @@ function setup(storage=new Map(),type='reload',user=''){
   mode:(v,provider,loop=false)=>{currentSample=v;streaming=provider;loopOn=loop},
   get next(){return queuedNext},set next(song){queuedNext=song},
   get loop(){return loopOn}};`)(...Object.values(env));
- return {...env,visits,plays,saves,events,api};
+ return {...env,visits,plays,saves,events,api,nodes};
 }
 test('El marcador separa la canción del reproductor de la galaxia visible y permite nombrarla sin compartir',async()=>{
  const {api,$,visits,saves}=setup();
@@ -55,8 +55,9 @@ test('El marcador separa la canción del reproductor de la galaxia visible y per
  assert.deepEqual(map.data[1].map(x=>x[0][1]),['Mar','Sol']);
  assert.equal(map.layout.lead,1);
 });
-test('Compartir desde la barra conserva el borrador al volver del editor y el mapa mantiene su panel',()=>{
- const {api,$,visits,saves,events,navigator}=setup();
+test('Compartir conserva el mapa al volver del editor sin duplicar las opciones del marcador',()=>{
+ const {api,$,visits,saves,events,navigator,nodes}=setup();
+ const noSave=html=>assert.doesNotMatch(html,/saveGalaxy|galaxyName|Guardar galaxia|Actualizar galaxia|<summary>/);
  let body,closed=false,restored=false;
  const callout={
   show(content){body=content},
@@ -68,22 +69,32 @@ test('Compartir desde la barra conserva el borrador al volver del editor y el ma
   }
  };
  api.galaxies.panelView(sun,null,{callout});
- assert.match(body,/Sol.*copyGalaxy.*galaxyStory.*shareYouTubeQueue.*<summary>Guardar galaxia.*myGalaxies/);
+ assert.match(body,/Sol.*copyGalaxy.*galaxyStory.*shareYouTubeQueue.*myGalaxies/);
+ noSave(body);
  assert.doesNotMatch(body,/nativeShare/);
- $('galaxyName').value='Luna';
  $('galaxyStory').focus=()=>{restored=true};
  $('galaxyStory').onclick();
  assert(closed);
- $('galaxyName').value='';
  events.back();
  assert(restored);
- assert.equal($('galaxyName').value,'Luna');
+ noSave(body);
  assert.equal(visits.length,0);
  assert.equal(saves.length,0);
  navigator.share=async()=>{};
  api.galaxies.panelView();
- assert.match(visits[0].body,/Luz.*galaxyStory.*nativeShare.*copyGalaxy/);
- assert.doesNotMatch(visits[0].body,/<summary>/);
+ assert.match(visits[0].body,/Luz.*galaxyStory.*nativeShare.*copyGalaxy.*myGalaxies/);
+ noSave(visits[0].body);
+ assert.equal(nodes.galaxyName,undefined);
+ assert.equal(nodes.saveGalaxyForm,undefined);
+});
+test('Una galaxia guardada solo se actualiza desde el marcador',()=>{
+ const {api,galaxyCards,visits}=setup();
+ const {data}=api.galaxies.draft(light);
+ galaxyCards.records=()=>[{data,title:'Norte'}];
+ api.galaxies.panelView();
+ assert.doesNotMatch(visits[0].body,/saveGalaxy|galaxyName|Actualizar galaxia/);
+ api.galaxies.saveChoice(light);
+ assert.match(visits[1].body,/saveGalaxyForm.*value="Norte".*Actualizar galaxia/);
 });
 test('Recargar recupera una sola vez el centro, el orden de las órbitas y la pista que sonaba',async()=>{
  const storage=new Map(),first=setup(storage);

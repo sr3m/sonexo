@@ -4,7 +4,7 @@ const floatingVideo=(()=>{
  let active=false,drag=null,layoutFrame=0,temporary=false;
  const positions=new Map();
  const desktop=window.matchMedia?.('(min-width:681px) and (min-height:501px)');
- const reader=$('lyricDock'),transport=$('transportDock');
+ const reader=$('lyricDock'),transport=$('transportDock'),player=$('player');
  let detached=false,inPlayer=false,free=false,sizing=null;
  const sizes=new Map();
  function fitSize(width,height,paired){
@@ -43,6 +43,8 @@ const floatingVideo=(()=>{
    const state=sizing;
    if(!state||state.id!==e.pointerId)return;
    state.dx=e.clientX-state.x;state.dy=e.clientY-state.y;
+   if(!state.moved&&Math.hypot(state.dx,state.dy)<4)return;
+   state.moved=true;
    if(!state.frame)state.frame=requestAnimationFrame(()=>{
     state.frame=0;
     adjust(state,state.dx,state.dy);
@@ -99,7 +101,13 @@ const floatingVideo=(()=>{
   if(free)return reader;
   return detached||(!active&&group?.offsetWidth)?group:dock;
  }
- const mode=(el=surface())=>temporary?'panel':free?'lyrics':detached?'detached':active?'mini':el===group?(window.innerWidth<=680?'phone':'full'):'widePhone';
+ function mode(el=surface()){
+  if(temporary)return 'panel';
+  if(free)return 'lyrics';
+  if(detached)return reader.hidden?'detached':'paired';
+  if(active)return 'mini';
+  return el===group?(window.innerWidth<=680?'phone':'full'):'widePhone';
+ }
  function bounds(){
   const el=surface(),viewport=window.visualViewport;
   const styles=getComputedStyle(el);
@@ -120,7 +128,7 @@ const floatingVideo=(()=>{
    if(reader&&!reader.hidden){
     const edge=reader.getBoundingClientRect().left;
     if(edge>x+el.offsetWidth)right=Math.min(right,edge-4);
-    const transport=$('player')?.getBoundingClientRect?.();
+    const transport=player?.getBoundingClientRect?.();
     if(transport)bottom=Math.min(bottom,transport.top-4);
    }
   }
@@ -131,41 +139,55 @@ const floatingVideo=(()=>{
   const origin=free&&styles.position==='absolute'?transport.getBoundingClientRect():null;
   const baseX=origin?origin.left+transport.clientLeft:relative?el.offsetLeft:0;
   const baseY=origin?origin.top+transport.clientTop:relative?el.offsetTop:0;
-  return {el,x,y,width,height,baseX,baseY,miniW:el.offsetWidth,miniH:el.offsetHeight};
+  return {el,x,y,width,height,origin,baseX,baseY,miniW:el.offsetWidth,miniH:el.offsetHeight};
  }
  function place(area,point){
   const {el,x,y,width,height,baseX,baseY}=area;
   const left=Math.round(x+width*point.x-baseX),top=Math.round(y+height*point.y-baseY);
   el.style.transform='translate3d('+left+'px,'+top+'px,0)';
  }
- function move(area,left,top){
-  const point={x:area.width?limit((left-area.x)/area.width,0,1):0,
+ function pointAt(area,left,top){
+  return {x:area.width?limit((left-area.x)/area.width,0,1):0,
    y:area.height?limit((top-area.y)/area.height,0,1):0};
+ }
+ function move(area,left,top){
+  const point=pointAt(area,left,top);
   positions.set(mode(area.el),point);
   place(area,point);
+ }
+ // Solo el usuario guarda una posición. Mientras tanto, seguir la barra
+ // aunque cambie de tamaño al activar otra fuente de reproducción.
+ function defaultLyrics(area){
+  // Con video acoplado #player usa display: contents. La caja que
+  // contiene el video y los controles es la referencia de la letra.
+  const bar=area.origin||player?.getBoundingClientRect?.();
+  if(!bar?.width)return place(area,{x:.5,y:.5});
+  place(area,pointAt(area,bar.left+(bar.width-area.miniW)/2,bar.top-area.miniH-12));
  }
  // La miniatura nace fuera de los controles.
  function defaultMini(area){
   const left=area.x+area.width-8;
   let top=window.innerWidth<=680?Math.max(area.y+60,70):area.y+area.height-110;
-  const bar=$('player')?.getBoundingClientRect?.();
+  const bar=player?.getBoundingClientRect?.();
   if(bar?.width&&bar.right>left-8&&bar.bottom>top){
    top=Math.min(top,bar.top-area.el.offsetHeight-12);
   }
-  move(area,left,Math.max(area.y,top));
-  positions.delete('mini');
+  place(area,pointAt(area,left,Math.max(area.y,top)));
  }
  function positionSurface(opening=false){
-  // Sin posición guardada, la ventana separada ya tiene su lugar en CSS.
-  if(detached&&!positions.has('detached')){
-   group.style.removeProperty('transform');
+  // Al abrir la letra debajo del video, respetar la posición del visor
+  // sin sobrescribirla al mover la ventana conjunta.
+  if(detached){
+   const point=positions.get(mode(group))||positions.get('detached');
+   if(point)place(bounds(),point);
+   else group.style.removeProperty('transform');
    return;
   }
   const area=bounds(),point=positions.get(mode(area.el));
   if(area.el===group)dock.style.removeProperty('transform');
   if(temporary&&opening)move(area,area.x,area.y);
   else if(point)place(area,point);
-  else if(free)place(area,{x:Math.max(0,1-16/Math.max(1,area.width)),y:Math.min(1,80/Math.max(1,area.height))});
+  else if(free)defaultLyrics(area);
   else if(active)defaultMini(area);
   else area.el.style.removeProperty('transform');
  }
@@ -210,7 +232,7 @@ const floatingVideo=(()=>{
   const {area,right,bottom}=currentPoint();
   move(area,area.x+(!bottom?area.width:0),area.y+(right?area.height:0));
  }
- function bindDrag(handle){
+ function bindDrag(handle,onTap){
   handle.onpointerdown=e=>{
    if(sizing||drag||e.button!==0||!e.isPrimary)return;
    const {area,rect}=currentPoint();
@@ -238,10 +260,10 @@ const floatingVideo=(()=>{
    slide(e,true);
    const tap=!drag.moved;
    cancel();
-   if(tap)shiftCorner();
+   if(tap)onTap?.();
   };
   handle.onpointercancel=handle.onlostpointercapture=e=>{if(drag?.id===e.pointerId)cancel()};
-  handle.onclick=e=>{if(!e.detail)shiftCorner()};
+  if(onTap)handle.onclick=e=>{if(!e.detail)onTap()};
   handle.onkeydown=e=>{
    const step=e.shiftKey?48:12;
    const offset={ArrowUp:[0,-step],ArrowDown:[0,step],ArrowLeft:[-step,0],ArrowRight:[step,0]}[e.key];
@@ -251,7 +273,15 @@ const floatingVideo=(()=>{
    move(area,rect.left+offset[0],rect.top+offset[1]);
   };
  }
- bindDrag(handle);
+ bindDrag(handle,shiftCorner);
+ function closeLyrics(){
+  if(sizing||drag&&drag.handle!==handle)cancel();
+  positions.delete('lyrics');
+  positions.delete('paired');
+  sizes.delete(reader);
+  sizes.delete(group);
+  resize();
+ }
  function bindLyrics(grip){
   bindDrag(grip);
   for(const button of reader.querySelectorAll('.readerSize'))bindSize(button);
@@ -302,8 +332,9 @@ const floatingVideo=(()=>{
    if(map)observer.observe(map);
    if(reader)observer.observe(reader);
    if(desktop&&transport)observer.observe(transport);
+   if(desktop&&player)observer.observe(player);
   }
  }
- return {show,set,switchSide,bindLyrics,resize,labels,
+ return {show,set,switchSide,bindLyrics,closeLyrics,resize,labels,
   get active(){return active},get inPlayer(){return inPlayer},get interacting(){return !!(drag||sizing)}};
 })();

@@ -34,7 +34,7 @@ function setup(expanded=false,bar=null,desktop=false){
    querySelectorAll:()=>[nodes.corner],classList:{toggle(k,v){this[k]=v}}};
  }
  const env={$:id=>nodes[id],window,tr:x=>x,ic:x=>x,limit:(x,a,b)=>Math.max(a,Math.min(x,b)),
-  getComputedStyle:()=>({getPropertyValue:k=>({'--safe-top':'44px','--safe-bottom':'34px'})[k]}),
+  getComputedStyle:el=>({position:el.style.position,getPropertyValue:k=>({'--safe-top':'44px','--safe-bottom':'34px'})[k]}),
   requestAnimationFrame:fn=>{frames.add(fn);return fn},cancelAnimationFrame:fn=>frames.delete(fn)};
  const api=Function(...Object.keys(env),code+';return floatingVideo')(...Object.values(env));
  if(expanded)Object.assign(window,{innerWidth:1152,innerHeight:900});else api.set(true);
@@ -156,6 +156,113 @@ test('La barra está fuera del visor y la miniatura nace por encima de sus contr
  const {api,where,dock}=setup(true,{getBoundingClientRect:()=>bar});
  api.set(true);
  assert(where().top+dock.offsetHeight<=bar.top-12);
+});
+
+test('Un clic, toque o movimiento mínimo del título deja quieta la letra, incluso junto al video',()=>{
+ for(const mode of ['solo','docked','paired']){
+  const {api,dock,nodes,group,paint,point,captured}=setup(true,null,true);
+  const {lyricDock:reader,lyricDrag:grip}=nodes;
+  dock.hidden=mode==='solo';
+  api.bindLyrics(grip);paint();
+  if(mode==='paired'){
+   api.set(true);
+   group.style.transform='translate3d(600px,200px,0)';
+  }
+  const where=()=>(mode==='paired'?group:reader).getBoundingClientRect();
+  const tap=()=>{
+   const pos=where(),x=pos.left+20,y=pos.top+10;
+   grip.onpointerdown(point(x,y));
+   grip.onpointermove(point(x+2,y+1));paint();
+   grip.onpointerup(point(x+2,y+1));
+   grip.onclick?.({detail:1});grip.onclick?.({detail:0});paint();
+   assert.deepEqual(where(),pos);
+   assert(!api.interacting&&!captured.size);
+  };
+  tap();
+  const {left,top}=where();
+  grip.onpointerdown(point(left+20,top+10));
+  grip.onpointerup(point(120,160));paint();
+  assert.deepEqual(where(),{left:100,top:150});
+  tap();
+ }
+});
+
+test('Sin video, la letra conserva el arrastre entre canciones y vuelve al centro al reabrir',()=>{
+ const bar={left:205,width:650,top:748};
+ const {api,dock,nodes,paint,point}=setup(true,{getBoundingClientRect:()=>bar},true);
+ const {lyricDock:reader,lyricDrag:grip,corner}=nodes;
+ const where=()=>reader.getBoundingClientRect();
+ dock.hidden=true;
+ api.bindLyrics(grip);paint();
+ assert.equal(grip.disabled,false);
+ assert.deepEqual(where(),{left:350,top:326});
+ bar.top=650;bar.left=245;api.resize();paint();
+ assert.deepEqual(where(),{left:390,top:228});
+ grip.onpointerdown(point(400,238));grip.onpointerup(point(100,120));
+ api.bindLyrics(grip);paint();
+ assert.deepEqual(where(),{left:90,top:110});
+ corner.onkeydown({key:'ArrowLeft',preventDefault(){},stopPropagation(){}});
+ assert.equal(reader.style.width,'372px');
+ reader.hidden=true;api.closeLyrics();paint();
+ bar.top=750;
+ reader.hidden=false;api.bindLyrics(grip);paint();
+ assert.equal(reader.style.width,undefined);
+ assert.deepEqual(where(),{left:390,top:328});
+ grip.onkeydown({key:'ArrowLeft',preventDefault(){},stopPropagation(){}});
+ assert.deepEqual(where(),{left:378,top:328});
+ corner.ondblclick();paint();
+ assert.deepEqual(where(),{left:390,top:328});
+});
+
+test('Con video acoplado la letra se centra sobre el visor y los controles, incluso al reabrir tras un arrastre',()=>{
+ const {api,nodes,point,paint,captured}=setup(true,{getBoundingClientRect:()=>({width:0})},true);
+ const {lyricDock:reader,lyricDrag:grip,transportDock:bar}=nodes;
+ const rect={left:184,top:668,width:784};
+ Object.assign(bar,{getBoundingClientRect:()=>rect,clientLeft:1,clientTop:1});
+ reader.style.position='absolute';
+ reader.getBoundingClientRect=()=>{
+  const [,x,y]=reader.style.transform.match(/translate3d\((-?\d+)px,(-?\d+)px/);
+  return {left:rect.left+bar.clientLeft+Number(x),top:rect.top+bar.clientTop+Number(y)};
+ };
+ api.bindLyrics(grip);paint();
+ assert.deepEqual(reader.getBoundingClientRect(),{left:396,top:246});
+ grip.onpointerdown(point(424,262));
+ grip.onpointermove(point(450,120));paint();
+ assert.deepEqual(reader.getBoundingClientRect(),{left:422,top:104});
+ grip.onpointermove(point(210,170));
+ reader.hidden=true;api.closeLyrics();
+ assert(!api.interacting&&!captured.size);
+ rect.top=628;
+ reader.hidden=false;api.bindLyrics(grip);paint();
+ assert.deepEqual(reader.getBoundingClientRect(),{left:396,top:206});
+});
+
+test('Al reabrir bajo el video flotante se recupera la posición elegida para el video solo',()=>{
+ const {api,nodes,handle,group,point,paint}=setup(true,null,true);
+ const {lyricDock:reader,lyricDrag:grip}=nodes;
+ reader.hidden=true;api.set(true);
+ group.style.transform='translate3d(600px,200px,0)';
+ handle.onpointerdown(point(610,210));handle.onpointerup(point(420,160));
+ reader.hidden=false;api.bindLyrics(grip);paint();
+ assert.deepEqual(group.getBoundingClientRect(),{left:410,top:150});
+ grip.onpointerdown(point(420,160));grip.onpointerup(point(150,180));
+ assert.deepEqual(group.getBoundingClientRect(),{left:140,top:170});
+ reader.hidden=true;api.closeLyrics();paint();
+ reader.hidden=false;api.bindLyrics(grip);paint();
+ assert.deepEqual(group.getBoundingClientRect(),{left:410,top:150});
+});
+
+test('La letra libre respeta el área segura y se centra en la pantalla si no hay una barra visible',()=>{
+ const bar={left:0,width:320,top:380};
+ const {api,dock,nodes,paint}=setup(true,{getBoundingClientRect:()=>bar},true);
+ const where=()=>nodes.lyricDock.getBoundingClientRect();
+ dock.hidden=true;
+ api.bindLyrics(nodes.lyricDrag);paint();
+ assert.deepEqual(where(),{left:4,top:44});
+ bar.width=0;api.resize();paint();
+ assert.deepEqual(where(),{left:396,top:250});
+ dock.hidden=false;api.resize();paint();
+ assert.deepEqual(where(),{left:396,top:250});
 });
 
 test('Letra y video guardan dimensiones independientes, limitadas a la pantalla',()=>{

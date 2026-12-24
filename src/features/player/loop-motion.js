@@ -145,7 +145,7 @@ const loopMotion=(()=>{
   }else project();
   loopMotion.onTime?.();
  }
- let duration=0,reportedAt=0,running=false,arriving=false;
+ let duration=0,reportedAt=0,rate=1,running=false,arriving=false;
  let gain=1,baseVolume,lastVolume,locked=false;
  function applyGain(factor){
   if(gain===factor)return;
@@ -184,6 +184,7 @@ const loopMotion=(()=>{
   if(frame)cancelAnimationFrame(frame);
   if(branchFrame)cancelAnimationFrame(branchFrame);
   frame=branchFrame=nextFrame=duration=progress=reportedAt=0;
+  rate=1;
   deferred=false;
   baseVolume=lastVolume=undefined;
   locked=running=false;
@@ -325,7 +326,7 @@ const loopMotion=(()=>{
   // impide que la música avance indefinidamente si deja de llegar audio.
   if(!streaming||!running)return progress;
   const dt=Math.min(.75,Math.max(0,(now-reportedAt)/1000));
-  return Math.min(1,progress+dt/(duration||30));
+  return Math.min(1,progress+dt*rate/(duration||30));
  }
  function tick(now){
   frame=0;
@@ -374,6 +375,9 @@ const loopMotion=(()=>{
   if(!Number.isFinite(fraction))return;
   progress=Math.min(1,Math.max(0,fraction));
   if(Number.isFinite(seconds)&&seconds>0)duration=seconds;
+  // Consultar la velocidad al recibir la posición, nunca por fotograma.
+  const speed=streaming?.playbackRate;
+  rate=Number.isFinite(speed)&&speed>0?speed:1;
   reportedAt=performance.now();
   loopMotion.onTime?.();
   if(loopOn&&!held)project(reportedAt);
@@ -442,5 +446,6 @@ const loopMotion=(()=>{
   // El lector comparte el reloj incluso sin Loop y solo escucha mientras está abierto.
   onTime:null,
   get duration(){return duration},
+  get rate(){return rate},
   elapsed:now=>duration*readPosition(now)};
 })();

@@ -30,7 +30,6 @@ const interfaceText={
  'Acciones de la canción':'Song actions','Explorar canciones':'Explore songs','Explorar':'Explore',
  'Ver siguiente canción':'Show next song',
  'Guardar canción':'Save song','Guardar canción o galaxia':'Save song or galaxy',
- 'Compartir o guardar galaxia':'Share or save galaxy',
  'Buscar':'Search','Más':'More',
  'Sonexo, otra canción de inicio':'Sonexo, another home song',
  'Buscar canción, artista o álbum':'Search for a song, artist or album',

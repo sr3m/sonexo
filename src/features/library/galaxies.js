@@ -193,13 +193,12 @@ const galaxies=(()=>{
    '<button class="chip" id="shareYouTubeQueue">'+ic('youtube')+queueLabel+'</button>'+
    '<small role="status" id="shareQueueStatus" hidden></small>'+
    '<input id="galaxyUrl" aria-label="URL" readonly hidden>';
-  const mapHeader=song?'<div class="saveMapHeader">'+preview+'<span><b>'+tr('Galaxia','Galaxy')+'</b><small>'+esc(title)+'</small></span></div>':'';
-  const action=existing?tr('Actualizar galaxia','Update galaxy'):tr('Guardar galaxia','Save galaxy');
-  const form='<form id="saveGalaxyForm">'+mapHeader+'<label>'+tr('Nombre de la galaxia','Galaxy name')+
+  const form=song?'<form id="saveGalaxyForm"><div class="saveMapHeader">'+preview+'<span><b>'+tr('Galaxia','Galaxy')+
+   '</b><small>'+esc(title)+'</small></span></div><label>'+tr('Nombre de la galaxia','Galaxy name')+
    '<input name="title" id="galaxyName" maxlength="80" value="'+esc(suggested)+'"></label>'+
-   '<button class="chip" type="submit" id="saveGalaxy">'+ic('bookmark')+action+'</button></form>';
-  const body='<div class="libraryPanel">'+songButton+shareTools+
-   (callout?'<details><summary>'+ic('bookmark')+action+ic('next')+'</summary>'+form+'</details>':form)+
+   '<button class="chip" type="submit" id="saveGalaxy">'+ic('bookmark')+
+   (existing?tr('Actualizar galaxia','Update galaxy'):tr('Guardar galaxia','Save galaxy'))+'</button></form>':'';
+  const body='<div class="libraryPanel">'+songButton+shareTools+form+
    '<button class="smallLink" id="myGalaxies">'+(callout?ic('sparkles'):'')+tr('Ver mis galaxias','View my galaxies')+
    '</button><small role="status" id="galaxyStatus"></small></div>';
   if(callout)galaxyCards.bindImages(callout.show(body));
@@ -228,12 +227,10 @@ const galaxies=(()=>{
    dismiss();toggleSave(song);
   };
   if(!song)$('galaxyStory').onclick=()=>{
-   const name=$('galaxyName').value;
    callout?.hide(true);
    storyShare.open(storyData.galaxy(v,map.edges,layout,onMap(v)?graph.records:map.edges),()=>{
     if(callout){dismiss();callout.restore(v,map)}
     else panelView(v,null,{map});
-    $('galaxyName').value=name;
     $('galaxyStory').focus();
    },copyLink);
   };
@@ -258,20 +255,18 @@ const galaxies=(()=>{
     }
    }catch(e){if(href&&e.name!=='AbortError')reveal(href)}
   };
-  $('saveGalaxyForm').onsubmit=async e=>{
+  if(song)$('saveGalaxyForm').onsubmit=async e=>{
    e.preventDefault();
    const button=$('saveGalaxy');button.disabled=true;
    const name=$('galaxyName').value.trim()||suggested;
    $('galaxyName').value=name;
    const ok=await map.store(name);
    if(status!==$('galaxyStatus'))return;
-   if(song&&ok){
+   if(ok){
     dismiss();notify(tr('Galaxia guardada · ','Galaxy saved · ')+name);return;
    }
-   status.textContent=ok?(profileSession.name&&!profileSession.preview?tr('Guardada en tu cuenta.','Saved to your account.'):
-    tr('Guardada en este dispositivo.','Saved on this device.')):tr('No se pudo guardar.','Could not save.');
-   if(!ok)button.disabled=false;
-   else $('galaxyName')?.addEventListener('input',()=>{button.disabled=false},{once:true});
+   status.textContent=tr('No se pudo guardar.','Could not save.');
+   button.disabled=false;
   };
   $('myGalaxies').onclick=()=>{callout?.hide(true);libraryPanel()};
  }

@@ -9,7 +9,7 @@
   position: relative;
   z-index: 13;
   overflow: hidden;
-  background: #15151de8;
+  background: #15151d;
   border: 1px solid #ffffff29;
   border-radius: 17px;
   box-shadow: 0 12px 42px #0003;
@@ -18,7 +18,7 @@
 .lyricHead b { flex: 1; font-size: 14px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
 .lyricHead > .ic, :is(#playerLyrics,#showLyrics)[aria-pressed=true] { color: var(--accent) }
 .lyricReader { overflow: auto; overscroll-behavior: contain; min-height: 0; padding: 12px 18px 16px; scrollbar-width: thin }
-#lyricLines { padding-top: 14px; line-height: 1.55; font-size: clamp(17px,1.25vw,21px) }
+#lyricLines { line-height: 1.55; font-size: clamp(17px,1.25vw,21px) }
 @media (max-width:680px) and (orientation:portrait) {
   body:has(#lyricDock:not([hidden])) {
     --reader-height: clamp(106px,100dvh - 690px,24dvh);
@@ -68,9 +68,7 @@
   }
 }
 @media (max-height:760px), (max-width:680px) {
-  .lyricSong { display: none }
   .lyricReader { padding: 6px 13px 12px }
-  #lyricStatus, #lyricLines { padding-top: 0 }
   #closeLyrics { height: 34px; width: 38px }
 }
 @media (max-width:680px) and (orientation:portrait) {
@@ -94,7 +92,7 @@
     touch-action: pan-y;
   }
   #lyricDock #lyricLines { font-size: clamp(16px,4.3vw,18px); line-height: 1.55; padding: 0 0 6px }
-  #lyricDock #lyricStatus { font-size: 14px; padding-top: 0 }
+  #lyricDock #lyricStatus { font-size: 14px }
   #lyricDock .lyricReader:has(#lyricLines:not([hidden])) {
     mask-image: linear-gradient(to bottom, transparent, black 6px, black calc(100% - 10px), transparent);
   }

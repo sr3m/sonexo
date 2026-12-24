@@ -10,12 +10,9 @@ const other={t:'X',title:'X',artist:'Y',a:{}};
 const row={lyrics:'[1]\n\n<script>2</script>\n3',instrumental:false,source:'https://lrclib.net/api/get/123'};
 
 function setup(getLyrics,language='es',autoplay=false,clock={}){
- const nodes={},play={},noop=()=>{},header={};
+ const nodes={},noop=()=>{},header={};
  const $=id=>nodes[id]??={hidden:true,dataset:{},focus:noop,addEventListener:noop,setAttribute:noop};
- Object.assign($('lyricDock'),{
-  querySelector:()=>play,
-  replaceChildren(){this.innerHTML=''}
- });
+ $('lyricDock').replaceChildren=function(){this.innerHTML=''};
  Object.defineProperty($('lyricDock'),'innerHTML',{
   get(){return this.content},
   set(value){
@@ -25,12 +22,12 @@ function setup(getLyrics,language='es',autoplay=false,clock={}){
  });
  $('panel').replaceChildren=noop;
  const starts=[],restores=[];
- const env={$,getLyrics,autoVideoOn:()=>autoplay,playOnYouTube:v=>starts.push(v),picture:()=>'',sampleButton:()=>'<button class="sample"></button>',
+ const env={$,getLyrics,autoVideoOn:()=>autoplay,playOnYouTube:v=>starts.push(v),
   ic:name=>'['+name+']',app:{},streaming:null,youtubePlayback:{},document:{querySelector:()=>header},
   cancelClick:noop,closeSearch:noop,syncPlayer:noop,loadArt:noop,resumeLanguage:noop,...clock};
  const api=localizedModule({language},...Object.keys(env),scripts+
-  '\nlet currentSample=null;return {loopMotion,open:openLyricReader,playing:v=>currentSample=v,video:(pause,showForLyrics)=>streaming=youtubePlayback={pause,showForLyrics},showPanel}')(...Object.values(env));
- return {...api,$,play,starts,restores,video:pause=>api.video(pause,on=>restores.push(on))};
+  '\nlet currentSample=null;return {loopMotion,open:openLyricReader,playing:v=>currentSample=v,video:(pause,showForLyrics)=>streaming=youtubePlayback={pause,showForLyrics},rate:v=>streaming.playbackRate=v,showPanel}')(...Object.values(env));
+ return {...api,$,starts,restores,video:pause=>api.video(pause,on=>restores.push(on))};
 }
 
 const timed={...row,cues:[
@@ -38,7 +35,7 @@ const timed={...row,cues:[
  {time:5,text:'Dos tres',words:[{time:5,text:'Dos '},{time:5.25,text:'tres'}]},
  {time:7,text:'Cuatro'}
 ]};
-async function karaoke({preview=false,another=false}={}){
+async function karaoke({preview=false,another=false,cues=timed.cues}={}){
  let now=0,running=false,timer,observer,frame,change;
  const scroll=[],motion={backgrounded:false},reduced={matches:false,
   addEventListener(type,fn){change=fn},removeEventListener(type,fn){if(change===fn)change=null}};
@@ -59,7 +56,7 @@ async function karaoke({preview=false,another=false}={}){
   setTimeout(fn,delay){return timer={fn,delay}},clearTimeout(id){if(id===timer)timer=null},
   ResizeObserver:class {constructor(fn){observer=fn}observe(){}disconnect(){observer=null}}
  };
- const api=setup(async()=>timed,'es',false,env),{$,loopMotion:clock}=api;
+ const api=setup(async()=>({...timed,cues}),'es',false,env),{$,loopMotion:clock}=api;
  const song={...track,id:'owned'};
  api.playing(another?{...other,id:'different'}:song);
  if(!preview)api.video();
@@ -106,24 +103,69 @@ test('El reloj del reproductor resalta línea y palabra, se congela en pausa y p
  assert(!k.timer&&!k.frame&&!k.change&&!k.resize&&!k.loopMotion.onTime);
 });
 
-test('El brillo usa el tiempo de cada palabra o del verso y se congela en pausa',async()=>{
+test('El brillo respeta cada palabra y se congela en pausa',async()=>{
  const k=await karaoke(),[first,,line]=k.lines.children;
  const fill=span=>span.style['--lyric-fill'];
  assert.equal(fill(line.firstElementChild),'0.00%');
- k.running(true);k.advance(125);
+ k.running(true);k.advance(0);k.advance(125);
  assert.equal(fill(line.firstElementChild),'50.00%');
  k.running(false);assert(!k.frame);
  k.advance(500);
  assert.equal(fill(line.firstElementChild),'50.00%');
- k.seek(6.125);assert.equal(fill(line.children[1]),'50.00%');
- k.seek(3);assert.equal(fill(first.firstElementChild),'50.00%');
- k.running(true);k.advance(750);k.advance(50);
- assert.equal(fill(first.firstElementChild),'87.50%');
+ k.seek(5.49);assert.equal(fill(line.children[1]),'50.00%');
+ k.seek(6.125);assert.equal(fill(line.children[1]),'100.00%');
+ k.seek(2.24);assert.equal(fill(first.firstElementChild),'50.00%');
+ k.running(true);k.advance(240);
+ assert.equal(fill(first.firstElementChild),'100.00%');
  assert(!k.frame);
- k.seek(3.9);assert(k.frame);
+ k.seek(2.1);assert(k.frame);
  k.hidden(true);assert(!k.frame);
  k.hidden(false);assert(k.frame);
  k.loopMotion.resetTrack();assert(!k.frame);
+});
+
+test('El barrido de una línea termina al entrar aunque falten minutos para la próxima marca',async()=>{
+ const k=await karaoke({cues:[{time:5,text:'Inicio'},{time:125,text:'Final'}]});
+ k.loopMotion.seek(5/240,240);k.running(true);k.advance(500);
+ assert.equal(k.active().firstElementChild.style['--lyric-fill'],'100.00%');
+ assert(!k.frame);
+ assert.equal(k.timer.delay,120000);
+ k.loopMotion.seek(125/240,240);k.advance(500);
+ assert.equal(k.active().textContent,'Final');
+ assert.equal(k.active().firstElementChild.style['--lyric-fill'],'100.00%');
+ assert(!k.frame&&!k.timer);
+});
+
+test('Una palabra con inicio tardío y fin explícito solo se resalta durante su intervalo',async()=>{
+ const k=await karaoke({cues:[
+  {time:5,text:'Luz',words:[{time:5.25,text:'Luz'}]}, {time:7.25,text:''}
+ ]});
+ k.running(true);
+ assert(!k.active());assert.equal(k.timer.delay,250);
+ k.tick();
+ const word=k.active().firstElementChild;
+ assert.equal(word.style['--lyric-fill'],'0.00%');
+ k.seek(5.25);
+ k.advance(750);k.advance(50);
+ assert.equal(word.style['--lyric-fill'],'37.50%');
+ assert(!k.frame);
+ k.seek(6.25);assert.equal(word.style['--lyric-fill'],'50.00%');
+ k.seek(7.25);assert(!k.active());
+ k.seek(5.1);assert(!k.active());
+});
+
+test('El reloj y los avisos de palabra se ajustan a la velocidad del reproductor',async()=>{
+ const k=await karaoke();
+ k.rate(2);k.seek(5);k.running(true);
+ assert.equal(k.timer.delay,125);
+ k.advance(62.5);
+ assert.equal(k.active().firstElementChild.style['--lyric-fill'],'50.00%');
+ k.rate(.5);k.seek(5);
+ assert.equal(k.timer.delay,500);
+ k.tick();assert(k.active().children[1].classList.has('sung'));
+ k.rate(NaN);k.seek(5);assert.equal(k.timer.delay,250);
+ k.rate(2);k.seek(5);k.loopMotion.resetTrack();
+ assert.equal(k.loopMotion.rate,1);
 });
 
 test('Con movimiento reducido se siguen las palabras sin animar el brillo',async()=>{
@@ -178,13 +220,12 @@ test('Letra no inicia YouTube en reposo y conserva una canción distinta',async(
  }
 });
 
-test('El lector conserva las estrofas como texto plano y escapa los metadatos',async()=>{
- const {$,open,play}=setup(async()=>row);
+test('El lector muestra las estrofas sin repetir la ficha ni los controles del reproductor',async()=>{
+ const {$,open}=setup(async()=>row);
  const load=open(track);
  assert.match($('lyricDock').innerHTML,/Buscando la letra/);
- assert.match($('lyricDock').innerHTML,/A &lt;b&gt;/);
- assert.match($('lyricDock').innerHTML,/B &amp; C/);
- assert.equal(play.sampleItem,track);
+ assert.match($('lyricDock').innerHTML,/<b>Letra<\/b>/);
+ assert.doesNotMatch($('lyricDock').innerHTML,/lyricSong|data-sample|class="sample"|<img|A &lt;b&gt;|B &amp; C/);
  await load;
  assert.equal($('lyricLines').textContent,row.lyrics);
  assert.equal($('lyricLines').innerHTML,undefined);
@@ -196,14 +237,30 @@ test('El lector conserva las estrofas como texto plano y escapa los metadatos',a
 });
 
 test('El botón del reproductor abre su pista aunque el mapa muestre otra',async()=>{
- const {$,open,playing,play}=setup(async()=>null,'en');
+ const requests=[];
+ const {$,open,playing}=setup(async song=>{requests.push(song);return null},'en');
  await open(track);
  playing(other);
  await $('playerLyrics').onclick();
- assert.equal(play.sampleItem,other);
- assert.match($('lyricDock').innerHTML,/Lyrics/);
+ assert.deepEqual(requests,[track,other]);
+ assert.match($('lyricDock').innerHTML,/<b>Lyrics<\/b>/);
  assert.match($('lyricStatus').textContent,/No lyrics found/);
  assert.equal($('lyricLines').hidden,true);
+});
+
+test('La posición se restablece al cerrar con la X o el botón de letra y se conserva al cambiar de pista',async()=>{
+ let resets=0;
+ const floatingVideo={bindLyrics(){},closeLyrics(){resets++}};
+ const {$,open,playing}=setup(async()=>row,'es',false,{floatingVideo});
+ await open(track);
+ playing(other);
+ await open(other,true);
+ assert.equal(resets,0);
+ await $('playerLyrics').onclick();
+ assert.equal(resets,1);
+ await $('playerLyrics').onclick();
+ $('closeLyrics').onclick();
+ assert.equal(resets,2);
 });
 
 test('La pista instrumental tiene su propio mensaje y se rechaza una fuente ajena',async()=>{

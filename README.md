@@ -156,7 +156,7 @@ The header and browser tab use the same orbital wave. Neon shifts the background
 
 Choose **Share** beside the song bookmark. On larger web screens, the options open above the button and the map stays visible. Click outside the menu or press Escape to close it.
 
-Choose **Save galaxy** to accept the suggested title or enter your own. **More → Saved** shows saved songs and galaxy thumbnails. Open a saved map or use the pencil to rename it.
+To save a map, select the bookmark beside **Share**, then **Save galaxy**. Accept the suggested title or enter your own. For an existing map, choose **Update galaxy**. **More → Saved** shows saved songs and galaxy thumbnails. Open a saved map or use the pencil to rename it.
 
 **Share link** and **Copy link** use the same short URL. In apps that display link previews, a song like *For Now* by Thornhill appears as **For Now's Galaxy**. The picture shows the center, up to eight connections and the highlighted match from the galaxy preview. Editing the name in your library keeps that name private.
 
@@ -419,9 +419,13 @@ Each field accepts 2–48 elements or an empty value. Clear both and save to res
 
 ### Lyrics
 
-Open **Lyrics** while listening on YouTube, Apple Music or SoundCloud. When [LRCLIB](https://lrclib.net/) provides timestamps, the current line grows slightly and the app’s accent color sweeps across it. The highlight follows word timings when available. With line timings alone, it moves evenly until the next line. Pause to hold your place or seek to jump to another verse. Scroll to read ahead and select **Follow** to return to the current line.
+Open **Lyrics** while listening on YouTube, Apple Music or SoundCloud. The words appear directly below the **Lyrics** heading. The player shows the song title and playback controls.
 
-The [server](api/lyrics.js) checks title, artist and album, preferring exact matches and rejecting incompatible editions. Lyrics without timestamps and Apple previews with an unknown starting point stay readable as plain text. The reader distinguishes instrumental recordings, missing text and service errors. Resize from a lower corner, use arrow keys with the handle focused or double-click to reset.
+When [LRCLIB](https://lrclib.net/) provides timestamps, the current line stays bright and centered. Surrounding lines soften with distance. The highlight follows word timings when available. With line timings alone, a brief sweep lights up each line as it starts. Pause to hold your place or seek to jump to another verse. Scroll to bring all lines into focus, then select **Follow** to return to the current line.
+
+On desktop, lyrics open centered just above the player, including when the video is docked. If you pop out the video, the lyrics appear below it. Clicks leave the reader in place. Drag the title bar to move it or a lower corner to resize it. You can also focus a handle and use the arrow keys. Closing and reopening the reader restores its default size and position. Double-click either lower corner to reset it while it stays open.
+
+The [server](api/lyrics.js) checks title, artist and album, preferring exact matches and rejecting incompatible editions. Lyrics without timestamps and Apple previews with an unknown starting point stay readable as plain text. The reader distinguishes instrumental recordings, missing text and service errors.
 
 The map renders immediately. With lyrics enabled and center text available, it checks up to three direct recommendations or eight at weight 80 or above. Language filters may also request center lyrics. Data saver suppresses automatic map lookups. Compare requests both songs. The tab caches up to twelve results for ten minutes and 128 profiles in memory. Full lyrics stay out of local storage.
 

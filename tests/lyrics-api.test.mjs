@@ -45,7 +45,8 @@ test('LRC sin letra plana devuelve texto sin metadatos ni marcas de tiempo',()=>
   const result = selectLyrics([row],{artist:song.artist,title:song.title});
   assert.equal(result.lyrics,'Texto A\nTexto B');
   assert.deepEqual(result.cues,[
-    {time:1.234,text:'Texto A'},{time:3.45,text:'Texto A'},{time:70,text:'Texto B'},{time:72.01,text:''}
+    {time:1.234,text:'Texto A'},{time:3.45,text:'Texto A'},
+    {time:70,text:'Texto B',words:[{time:70.34,text:'Texto B'}]},{time:72.01,text:''}
   ]);
   assert.equal(selectLyrics([{...row,syncedLyrics:'[00:01.12]'}],song),undefined);
   assert.deepEqual(selectLyrics([{...row,instrumental:true}],song),
@@ -61,6 +62,29 @@ test('El LRC desempata entre ediciones equivalentes y mantiene el texto del perf
   const alternate = {...timed,albumName:'Otro disco'};
   assert.deepEqual(selectLyrics([alternate,match],song),selectLyrics([match],song));
   assert.equal(selectLyrics([{...timed,artistName:'Otro'}],song),undefined);
+});
+
+test('En la misma edición gana la mayor cantidad de marcas útiles y los empates mantienen el orden',()=>{
+  const line = {...match,syncedLyrics:'[00:01]Uno dos tres'};
+  const delayed = {...match,id:58,syncedLyrics:'[00:01]<00:01.20>Uno dos tres'};
+  const words = {...match,id:59,albumName:song.album,syncedLyrics:'[00:01]Uno <00:02>dos <00:03>tres'};
+  const tie = {...words,id:60,syncedLyrics:'[00:01]<00:01>Uno <00:02>dos <00:03>tres<00:04>'};
+  const choose = (rows,query=song)=>selectLyrics(rows,query).source;
+  assert.equal(choose([line,delayed]),choose([delayed]));
+  assert.equal(choose([line,delayed,words,tie]),choose([words]));
+  assert.equal(choose([tie,words]),choose([tie]));
+  assert.equal(choose([line,words],{...song,album:''}),choose([words]));
+  assert.equal(choose([line,{...words,albumName:'Otro disco'}],{...song,album:''}),choose([line]));
+  assert.equal(choose([...Array(20).fill(line),words]),choose([line]));
+});
+
+test('Un comienzo único retrasado respeta repeticiones, desfase y el límite de la línea siguiente',()=>{
+  const syncedLyrics = '[offset:+100]\n[00:01][00:05]<00:01.50>A<00:02>\n[00:07]<00:08>B\n[00:08]<00:08>C';
+  assert.deepEqual(selectLyrics([{...match,syncedLyrics}],song).cues,[
+    {time:.9,text:'A',words:[{time:1.4,text:'A'}]},{time:1.9,text:''},
+    {time:4.9,text:'A',words:[{time:5.4,text:'A'}]},{time:5.9,text:''},
+    {time:6.9,text:'B'},{time:7.9,text:'C'}
+  ]);
 });
 
 test('Ordena marcas, agrupa voces y respeta el offset en líneas y palabras repetidas',()=>{

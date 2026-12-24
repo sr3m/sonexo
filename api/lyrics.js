@@ -86,7 +86,8 @@ function synced(text) {
     const {words,end} = fragments(line.slice(index),starts[0]);
     const content = words.map(w=>w.text).join('');
     if (content.search(markers) !== -1) return;
-    const timed = words.length > 1 && words.every((w,i)=>i ? w.time > words[i-1].time : w.time >= starts[0]);
+    const timed = (words.length > 1 || words[0]?.time > starts[0]) &&
+      words.every((w,i)=>i ? w.time > words[i-1].time : w.time >= starts[0]);
     // Acotar también el resultado expandido de [mm:ss][mm:ss]Texto.
     length += starts.length * (content.length+1);
     count += starts.length * words.length;
@@ -124,7 +125,7 @@ function synced(text) {
 export function selectLyrics(rows, song) {
   const key = identity(song.artist,song.title).key;
   const album = release(song.album || '');
-  let best, score = -1;
+  let best, bestAlbum, score = -1, bestMarks = 0;
   for (const row of rows.slice(0,20)) {
     if (!Number.isSafeInteger(row?.id) || row.id < 1 ||
         !valid(row.artistName) || !valid(row.trackName) || !valid(row.albumName ?? '') ||
@@ -137,11 +138,19 @@ export function selectLyrics(rows, song) {
     if (!instrumental && !lyrics) continue;
     const cues = instrumental ? undefined : synced(row.syncedLyrics);
     const rank = (exact ? 3 : 0) + (cues ? 2 : lyrics ? 1 : 0);
-    if (rank > score) {
+    if (rank < score || (rank === score && name !== bestAlbum)) continue;
+    // Solo desempatar dentro de la misma edición. El inicio de la línea
+    // ya está en cue.time y por sí solo no aporta sincronía de palabras.
+    let marks = 0;
+    for (const cue of cues || []) {
+      for (const word of cue.words || []) if (word.time > cue.time) marks++;
+    }
+    if (rank > score || marks > bestMarks) {
       best = {lyrics, instrumental, source:endpoint+'get/'+row.id};
       if (cues) best.cues = cues;
+      bestAlbum = name;
       score = rank;
-      if (cues && (exact || !album)) break;
+      bestMarks = marks;
     }
   }
   return best;

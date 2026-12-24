@@ -1,21 +1,11 @@
 #showLyrics { padding-inline: 11px; gap: 6px; font-size: 13px }
 #playerLyrics .ic, #showLyrics .ic { display: block; width: 18px; height: 18px }
 #player .playing { grid-template-columns: minmax(0,1fr) }
-.lyricReader { position: relative; padding: 0 9px 14px }
-.lyricSong {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  padding: 6px 0 18px;
-  border-bottom: 1px solid #ffffff18;
-}
-.lyricSong .art { width: 54px; border-radius: 8px }
-.lyricSong .desc b { white-space: normal; overflow-wrap: anywhere; font-size: 1.06rem }
-.lyricSong .desc small { color: #bfc0cc }
-#lyricStatus { padding-block: 24px 8px; color: #bfc0cc; line-height: 1.5 }
+.lyricReader { position: relative }
+#lyricStatus { padding-bottom: 8px; color: #bfc0cc; line-height: 1.5 }
 #retryLyrics { margin-top: 12px }
 #lyricLines {
-  padding-block: 24px 12px;
+  padding-bottom: 12px;
   color: #f3f3f7;
   white-space: pre-wrap;
   unicode-bidi: plaintext;
@@ -35,16 +25,20 @@
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
-#lyricDock:has(#lyricLines.synced) { background: #15151dfc }
 .lyricReader:has(#lyricLines.synced) {
+  flex: 1;
+  container-type: size;
   mask-image: linear-gradient(transparent, black 12px, black calc(100% - 14px), transparent);
 }
+/* Dejar recorrido para centrar también el primer y el último verso. */
+#lyricDock #lyricLines.synced { padding-block: 50cqh }
 #lyricLines.synced {
-  color: #a2a2b0;
+  color: #d1d1dd;
+  font-weight: 650;
   --lyric-fill: 100%;
-  --lit: color-mix(in srgb, var(--accent) 74%, white);
-  --waiting: color-mix(in srgb, var(--accent) 32%, #9191a1);
-  --shine: color-mix(in srgb, var(--accent) 25%, white);
+  --lit: color-mix(in srgb, var(--accent) 46%, white);
+  --waiting: color-mix(in srgb, var(--accent) 34%, #b2b2c2);
+  --shine: color-mix(in srgb, var(--accent) 8%, white);
 }
 /* Reservar el tamaño del verso activo para que no cambien los saltos
    de línea ni la posición de los demás versos al avanzar. */
@@ -54,12 +48,22 @@
   padding-block: .25em;
   position: relative;
   transform-origin: left center;
-  transition: color .25s, scale .32s var(--ease);
+  transition: color .18s, scale .25s var(--ease), filter .22s, opacity .22s;
 }
 #lyricLines.synced > div:dir(rtl) { transform-origin: right center; --sweep: to left }
 #lyricLines.synced > div:empty { height: .65em }
 #lyricLines.synced > div:not([aria-current]) { scale: .89 }
-#lyricLines.synced > div[aria-current] { color: var(--lit) }
+#lyricLines.synced > div[aria-current] { color: var(--lit); transition-duration: .12s, .25s, .1s, .1s }
+/* Al explorar la letra o durante una pausa instrumental, todo queda legible. */
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  #lyricDock:has(#followLyrics[hidden]) #lyricLines.synced:has(> [aria-current]) {
+    & > div:not([aria-current]) { opacity: .52; filter: blur(1.5px) }
+    & > [aria-current] + div + div,
+    & > div:has(+ div + [aria-current]) { opacity: .67; filter: blur(.9px) }
+    & > [aria-current] + div,
+    & > div:has(+ [aria-current]) { opacity: .84; filter: blur(.4px) }
+  }
+}
 #lyricLines.synced > div[aria-current]::before {
   content: '';
   position: absolute;
@@ -80,14 +84,14 @@
     /* Un fondo continuo sobre texto en línea recorre también los versos que se parten. */
     #lyricLines.synced > div[aria-current] :is(.sung, span:only-child) {
       background-image: linear-gradient(var(--sweep, to right),
-        var(--lit) calc(var(--lyric-fill) - .9em), var(--shine) var(--lyric-fill),
-        var(--waiting) calc(var(--lyric-fill) + .9em));
+        var(--lit) var(--lyric-fill), var(--shine) calc(var(--lyric-fill) + .5em),
+        var(--waiting) calc(var(--lyric-fill) + 1.2em));
       background-clip: text;
       color: transparent;
       text-decoration: none;
     }
     #lyricLines.synced > div[aria-current] .sung {
-      text-shadow: 0 0 .45em color-mix(in srgb, var(--accent) 36%, transparent);
+      text-shadow: 0 0 .35em color-mix(in srgb, var(--accent) 26%, transparent);
     }
   }
 }

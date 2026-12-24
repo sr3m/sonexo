@@ -192,6 +192,11 @@ body:has(#transportDock #youtubeFrame iframe):has(#youtubeDock:not(.floating,.de
   box-shadow: 0 12px 42px #0006;
   border-radius: 17px;
 }
+/* Con SoundCloud, reservar 68 px para la cabecera, 12 de separación
+   y 288 para el reproductor ampliado, además del margen inferior. */
+#transportDock:has(#soundcloudFrame:not([hidden])) #mediaDock #lyricDock.freeLyrics {
+  height: clamp(120px,100dvh - 368px - var(--safe-top) - max(14px,var(--safe-bottom)),510px);
+}
 }
 /* En móvil, el video y su botón ocupan juntos el cuadrado de la portada.
    La vista interna conserva la proporción 16:9 y sus controles nativos. */

@@ -73,3 +73,14 @@ test('La letra sincronizada usa el acento de la app y amplía sin cambiar los sa
  assert.match(styles,/> div:not\(\[aria-current\]\)\s*\{[^}]*scale:\s*0?\.\d+/);
  assert.match(styles,/prefers-reduced-motion: no-preference[\s\S]*forced-colors: none[\s\S]*linear-gradient\([^;]*var\(--lyric-fill\)[^;]*;\s*background-clip: text/);
 });
+
+test('El desenfoque progresivo solo acompaña al verso activo durante el seguimiento',()=>{
+ const styles=file('features/player/lyric-reader.css');
+ const focus=styles.match(/@media \(forced-colors: none\) and \(prefers-contrast: no-preference\) \{([\s\S]*?)\n\}/)?.[1];
+ assert.match(focus,/#followLyrics\[hidden\][^\n]*:has\(> \[aria-current\]\)/);
+ const [far,second,first]=[...focus.matchAll(/opacity:\s*([.\d]+);\s*filter: blur\(([.\d]+)px\)/g)]
+  .map(([,opacity,blur])=>({opacity:+opacity,blur:+blur}));
+ assert(far.blur>second.blur&&second.blur>first.blur);
+ assert(far.opacity<second.opacity&&second.opacity<first.opacity);
+ assert.doesNotMatch(styles,/> div\[aria-current\]\s*\{[^}]*filter:\s*blur/);
+});

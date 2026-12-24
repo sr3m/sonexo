@@ -804,6 +804,9 @@ const youtubePlayback=(()=>{
      });
     },
     onAutoplayBlocked:blocked,
+    onPlaybackRateChange(){
+     if(alive()&&run.started&&!run.paused&&!pip)progress();
+    },
     onStateChange(e){
      if(!alive())return;
      // Al transferir el video, la pausa tardía del visor original no
@@ -1384,6 +1387,10 @@ const youtubePlayback=(()=>{
    return !!(current?.started&&!current.ended&&(current.resumeOnReturn||!current.paused&&!current.blocked));
   },
   get buffering(){return current?.stall!=null},
+  get playbackRate(){
+   const player=pip?.started?pip.player:current?.player;
+   try{return player?.getPlaybackRate?.()||1}catch{return 1}
+  },
   get supportsContinuous(){return canContinue()},
   get iosPiPControls(){return presentation.isIOS()},
   get inIOSPiP(){return nativePip(current)&&presentation.isIOS()},

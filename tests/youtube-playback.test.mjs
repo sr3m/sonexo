@@ -129,6 +129,22 @@ test('El reproductor visible informa duración completa, progreso, pausa y fin, 
  assert.deepEqual($('youtubeFrame').children,[]);
 });
 
+test('El cambio de velocidad actualiza el reloj con la posición del visor activo',async()=>{
+ const {api,callbacks,players,events}=setup();
+ await api.play(track,callbacks);
+ const [p]=players;
+ p.ready();p.state(1);
+ assert.equal(api.playbackRate,1);
+ p.getPlaybackRate=()=>1.5;
+ p.getCurrentTime=()=>72;
+ p.events.onPlaybackRateChange({data:1.5,target:p});
+ assert.equal(api.playbackRate,1.5);
+ assert.deepEqual(events.at(-1),['progress',.3,240]);
+ p.getPlaybackRate=()=>{throw Error('Visor no disponible')};
+ assert.equal(api.playbackRate,1);
+ api.stop();
+});
+
 test('Al ocultar la app se pausa el video y el bloqueo de autoplay deja la reproducción manual disponible',async()=>{
  const {api,callbacks,players,document,listeners,overlay,events}=setup();
  await api.play(track,callbacks);
