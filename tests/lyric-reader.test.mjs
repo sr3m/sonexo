@@ -71,6 +71,7 @@ async function karaoke({preview=false,another=false,cues=timed.cues}={}){
   active:()=>lines.children.find(r=>r['aria-current']==='true'),
   running(on){running=on;clock.sync()},
   hidden(on){motion.backgrounded=on;clock.visibility(on)},
+  saving(on){motion.saving=on},
   reduce(on){reduced.matches=on;change?.()},
   advance(ms){now+=ms;const fn=frame;frame=null;fn?.()},
   get frame(){return frame},get change(){return change},
@@ -114,8 +115,8 @@ test('El brillo respeta cada palabra y se congela en pausa',async()=>{
  assert.equal(fill(line.firstElementChild),'50.00%');
  k.seek(5.49);assert.equal(fill(line.children[1]),'50.00%');
  k.seek(6.125);assert.equal(fill(line.children[1]),'100.00%');
- k.seek(2.24);assert.equal(fill(first.firstElementChild),'50.00%');
- k.running(true);k.advance(240);
+ k.seek(2.75);assert.equal(fill(first.firstElementChild),'50.00%');
+ k.running(true);k.advance(750);
  assert.equal(fill(first.firstElementChild),'100.00%');
  assert(!k.frame);
  k.seek(2.1);assert(k.frame);
@@ -124,16 +125,61 @@ test('El brillo respeta cada palabra y se congela en pausa',async()=>{
  k.loopMotion.resetTrack();assert(!k.frame);
 });
 
-test('El barrido de una línea termina al entrar aunque falten minutos para la próxima marca',async()=>{
+test('Una línea sin tiempos por palabra se ilumina progresivamente, se pausa y retrocede con el reloj',async()=>{
+ const k=await karaoke({cues:[
+  {time:5,text:'La ventana se ilumina al caer la tarde'},{time:9,text:'Otra frase'}
+ ]});
+ const fill=()=>k.active().firstElementChild.style['--lyric-fill'];
+ assert.equal(fill(),'0.00%');
+ k.running(true);k.advance(450);
+ assert.equal(fill(),'12.50%');
+ k.running(false);k.advance(600);
+ assert.equal(fill(),'12.50%');assert(!k.frame);
+ k.seek(6.8);assert.equal(fill(),'50.00%');
+ k.seek(7.7);assert.equal(fill(),'75.00%');
+ k.seek(8.6);assert.equal(fill(),'100.00%');
+ k.seek(5.9);assert.equal(fill(),'25.00%');
+ k.seek(9);assert.equal(fill(),'0.00%');assert.equal(k.active().textContent,'Otra frase');
+});
+
+test('El barrido termina a tiempo aunque la siguiente línea llegue en medio segundo',async()=>{
+ const k=await karaoke({cues:[{time:5,text:'Ya'},{time:5.5,text:'Otra frase'}]});
+ const span=k.active().firstElementChild;
+ k.seek(5.225);assert.equal(span.style['--lyric-fill'],'50.00%');
+ k.seek(5.45);assert.equal(span.style['--lyric-fill'],'100.00%');
+ k.seek(5.5);assert.equal(k.active().textContent,'Otra frase');
+});
+
+test('El barrido tiene un límite si sigue un silencio largo o termina la pista',async()=>{
  const k=await karaoke({cues:[{time:5,text:'Inicio'},{time:125,text:'Final'}]});
- k.loopMotion.seek(5/240,240);k.running(true);k.advance(500);
+ k.loopMotion.seek(5/240,240);k.running(true);k.advance(750);
+ assert.equal(k.active().firstElementChild.style['--lyric-fill'],'50.00%');
+ assert.equal(k.timer.delay,120000);
+ k.loopMotion.seek(6.5/240,240);
  assert.equal(k.active().firstElementChild.style['--lyric-fill'],'100.00%');
  assert(!k.frame);
- assert.equal(k.timer.delay,120000);
+ assert.equal(k.timer.delay,118500);
  k.loopMotion.seek(125/240,240);k.advance(500);
  assert.equal(k.active().textContent,'Final');
+ assert.equal(k.active().firstElementChild.style['--lyric-fill'],'33.33%');
+ k.loopMotion.seek(126.5/240,240);
  assert.equal(k.active().firstElementChild.style['--lyric-fill'],'100.00%');
  assert(!k.frame&&!k.timer);
+});
+
+test('La duración estimada se ajusta al largo del texto y nunca excede seis segundos',async()=>{
+ const k=await karaoke({cues:[
+  {time:5,text:'Una tarde de sol'},
+  {time:15,text:'Una ventana se ilumina en el último piso del edificio'}
+ ]});
+ const fillAt=seconds=>{
+  k.loopMotion.seek(seconds/60,60);
+  return k.active().firstElementChild.style['--lyric-fill'];
+ };
+ assert.equal(fillAt(6),'50.00%');
+ assert.equal(fillAt(7),'100.00%');
+ assert.equal(fillAt(18),'50.00%');
+ assert.equal(fillAt(21),'100.00%');
 });
 
 test('Una palabra con inicio tardío y fin explícito solo se resalta durante su intervalo',async()=>{
@@ -180,6 +226,54 @@ test('Con movimiento reducido se siguen las palabras sin animar el brillo',async
  assert.equal(line.children[1].style['--lyric-fill'],'0.00%');
  k.$('closeLyrics').onclick();
  assert(!k.frame&&!k.change);
+});
+
+test('En ahorro de energía el intervalo de dibujo es independiente de la velocidad de reproducción',async()=>{
+ for(const rate of [.5,2]){
+  const k=await karaoke();
+  k.saving(true);k.rate(rate);k.seek(5);k.running(true);
+  const fill=()=>k.active().firstElementChild.style['--lyric-fill'];
+  k.advance(16);assert.equal(fill(),'0.00%');
+  k.advance(17);assert.equal(fill(),rate===2?'26.40%':'6.60%');
+ }
+});
+
+test('Un verso más alto que el lector sigue los saltos de renglón sin medir en cada fotograma',async()=>{
+ const k=await karaoke({cues:[{time:5,text:'Una prueba con varios renglones en la pantalla del teléfono'}]});
+ const row=k.active();
+ let measures=0;
+ row.offsetHeight=120;
+ row.getBoundingClientRect=()=>({top:40,height:120});
+ row.firstElementChild.getClientRects=()=>{
+  measures++;
+  return [200,200,100,100].map((width,index)=>({top:40+index*30,height:30,width}));
+ };
+ k.resize();assert.equal(k.scroll.at(-1).top,0);
+ k.running(true);k.advance(350);k.advance(350);
+ assert.equal(measures,1);
+ k.seek(6.8);assert.equal(k.scroll.at(-1).top,15);
+ k.seek(9);assert.equal(k.scroll.at(-1).top,60);
+ k.seek(5.5);assert.equal(k.scroll.at(-1).top,0);
+ assert.equal(measures,1);
+ k.reader.touchmove();
+ const count=k.scroll.length;
+ k.seek(9);k.resize();assert.equal(k.scroll.length,count);
+ k.$('followLyrics').onclick();assert.equal(k.scroll.at(-1).top,60);
+ assert.equal(measures,2);
+ k.$('closeLyrics').onclick();
+ assert(!k.frame&&!k.resize);
+});
+
+test('Al volver de una hoja de iOS, se recentra el mismo verso tras un giro salvo en lectura manual',async()=>{
+ const k=await karaoke();
+ k.hidden(true);
+ k.reader.clientHeight=48;k.resize();
+ const count=k.scroll.length;
+ k.hidden(false);
+ assert.equal(k.scroll.length,count+1);
+ assert.deepEqual(k.scroll.at(-1),{top:84,behavior:'instant'});
+ k.reader.touchmove();k.hidden(true);k.resize();k.hidden(false);
+ assert.equal(k.scroll.length,count+1);
 });
 
 test('Se puede leer otra estrofa y volver al verso actual sin interrumpir el resaltado',async()=>{

@@ -15,6 +15,91 @@ const source = name => readFileSync(new URL(`../Sonexo/${name}.js`, import.meta.
 const menu = source('Menu'), actions = source('MapActions');
 const browser = await webkit.launch();
 
+async function checkLyrics(page) {
+  const lookup = origin + '/api/lyrics?*';
+  const cues = Array.from({length:12}, (_, i) => ({
+    time:i * 4, text:'Prueba de la pantalla del lector ' + i
+  }));
+  await page.route(lookup, route => route.fulfill({json:{
+    lyrics:cues.map(cue => cue.text).join('\n'), cues,
+    instrumental:false, source:'https://lrclib.net/api/get/1'
+  }}));
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  const lyrics = page.locator('#playerLyrics');
+  if (!await lyrics.isVisible()) await page.locator('#playerMore').tap();
+  await lyrics.tap();
+  const line = page.locator('#lyricLines > [aria-current]');
+  await line.waitFor();
+  assert.equal(await line.textContent(), cues[4].text);
+  const fill = () => line.locator('span').evaluate(el => parseFloat(el.style.getPropertyValue('--lyric-fill')));
+  const progress = await fill();
+  assert.ok(progress > 0 && progress < 100);
+  const {width,height} = page.viewportSize();
+  const centered = async () => {
+    await page.waitForFunction(() => {
+      const reader = document.querySelector('.lyricReader').getBoundingClientRect();
+      const active = document.querySelector('#lyricLines > [aria-current]').getBoundingClientRect();
+      return Math.abs((active.top + active.bottom - reader.top - reader.bottom) / 2) < 2;
+    });
+  };
+  await centered();
+  const layout = await page.evaluate(() => {
+    const box = id => document.getElementById(id).getBoundingClientRect();
+    const dock = box('lyricDock'), player = box('player').width ? box('player') : box('transportDock');
+    return {width:Math.abs(dock.width - player.width), gap:player.top - dock.bottom};
+  });
+  assert.ok(layout.width < 1 && layout.gap >= 7);
+
+  // UIKit can cover a drag without delivering pointerup or document.hidden.
+  const display = covered => page.evaluate(covered => {
+    document.dispatchEvent(new CustomEvent('sonexo:ios:display',{detail:{covered,saving:true}}));
+  }, covered);
+  await page.locator('#seek').dispatchEvent('pointerdown', {pointerType:'touch'});
+  await display(true);
+  const frozen = await fill();
+  await page.setViewportSize({width:height,height:width});
+  await page.evaluate(() => { window.video.time = 25 });
+  await page.waitForFunction(() => document.getElementById('youtubeOpen').href.endsWith('&t=25s'));
+  assert.equal(await fill(), frozen);
+  await display(false);
+  await page.waitForFunction(text => document.querySelector('#lyricLines > [aria-current]')?.textContent === text, cues[6].text);
+  await centered();
+  if (width <= 500) {
+    // PiP and Expand share a narrow video tile in landscape.
+    const expand = page.locator('#youtubeMaximize');
+    await expand.waitFor();
+    assert.ok(await expand.evaluate(button => {
+      const box = button.getBoundingClientRect();
+      const target = document.elementFromPoint(box.left + box.width/2, box.top + box.height/2);
+      return box.width >= 38 && button.contains(target);
+    }));
+    // On a short phone the reader shares the remaining space with the video.
+    await page.setViewportSize({width:375,height:548});
+    await expand.tap();
+    await page.locator('#youtubeSize').waitFor();
+    await page.waitForFunction(() => {
+      const box = selector => document.querySelector(selector).getBoundingClientRect();
+      const dock = box('#lyricDock'), reader = box('.lyricReader');
+      return box('#youtubeDock').top >= box('#mobileMore').bottom &&
+        reader.height >= 44 && dock.bottom <= box('#player').top;
+    });
+  }
+  await page.locator('.lyricReader').dispatchEvent('touchmove');
+  await page.locator('#followLyrics').tap();
+  if (width <= 500) await page.locator('#youtubeSize').tap();
+  await page.setViewportSize({width,height});
+  await centered();
+  await page.locator('#closeLyrics').tap();
+  assert.equal(await lyrics.getAttribute('aria-pressed'), 'false');
+  await page.evaluate(() => {
+    window.video.time = 17;
+    document.dispatchEvent(new CustomEvent('sonexo:ios:display',{detail:{covered:false,saving:false}}));
+  });
+  await page.waitForFunction(() => document.getElementById('youtubeOpen').href.endsWith('&t=17s'));
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.unroute(lookup);
+}
+
 async function checkYouTube(page, locale) {
   const more = page.locator('#playerMore');
   const background = page.locator('#playerOptions > div #iosBackground');
@@ -45,6 +130,7 @@ async function checkYouTube(page, locale) {
   });
   await page.locator('#youtubeDock:not([hidden]) #youtubeFrame iframe').waitFor();
   await page.locator('#playYouTube[aria-pressed="true"]').waitFor({state:'attached'});
+  await checkLyrics(page);
   // UIKit sheets and Low Power Mode only change drawing. Playback keeps
   // the same clock, iframe and visibility state.
   assert.deepEqual(await page.evaluate(() => {
@@ -358,7 +444,7 @@ async function check(device, width, height, locale) {
   }
   assert.deepEqual(errors, []);
   await page.close();
-  console.log(`${device} WebKit (${locale}): account handoff, YouTube, simulated PiP queue, search, catalog, sharing, rotation and My Orbit passed`);
+  console.log(`${device} WebKit (${locale}): account handoff, YouTube, karaoke, simulated PiP queue, search, catalog, sharing, rotation and My Orbit passed`);
 }
 
 try {

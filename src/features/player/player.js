@@ -724,12 +724,11 @@ $('storeLink').onclick=()=>{
 $('listenMore').onclick=()=>accountPanel(singleVideo||awaitingVideo||previewIssue?'video':undefined);
 const seekBar=$('seek');
 seekBar.onpointerdown=()=>{seeking=true};
-seekBar.onchange=seekBar.onpointerup=seekBar.onpointercancel=seekBar.onlostpointercapture=seekBar.onblur=()=>{
- seeking=false;
-};
+function releaseSeekBar(){seeking=false}
+seekBar.onchange=seekBar.onpointerup=seekBar.onpointercancel=seekBar.onlostpointercapture=seekBar.onblur=releaseSeekBar;
 // Una pestaña oculta puede perder la suelta de la barra y dejar la
 // cámara esperando una búsqueda que ya terminó.
-document.addEventListener('visibilitychange',()=>{if(document.hidden)seeking=false});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseSeekBar()});
 seekBar.oninput=()=>{
  resumeFraction=0;
  updateSeek(seekBar.value);

@@ -39,7 +39,7 @@
   font-weight: 650;
   --lyric-fill: 100%;
   --lit: color-mix(in srgb, var(--accent) 46%, white);
-  --waiting: color-mix(in srgb, var(--accent) 34%, #b2b2c2);
+  --waiting: color-mix(in srgb, var(--accent) 24%, #9595a5);
   --shine: color-mix(in srgb, var(--accent) 8%, white);
 }
 /* Reservar el tamaño del verso activo para que no cambien los saltos
@@ -86,8 +86,8 @@
     /* Un fondo continuo sobre texto en línea recorre también los versos que se parten. */
     #lyricLines.synced > div[aria-current] :is(.sung, span:only-child) {
       background-image: linear-gradient(var(--sweep, to right),
-        var(--lit) var(--lyric-fill), var(--shine) calc(var(--lyric-fill) + .5em),
-        var(--waiting) calc(var(--lyric-fill) + 1.2em));
+        var(--lit) var(--lyric-fill), var(--shine) calc(var(--lyric-fill) + .35em),
+        var(--waiting) calc(var(--lyric-fill) + .85em));
       background-clip: text;
       color: transparent;
       text-decoration: none;

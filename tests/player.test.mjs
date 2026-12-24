@@ -101,7 +101,7 @@ function setup({volumeMode='off',auto,spotifyEmbed,compare,fetchTracks,idleOrbit
  const api=spanishModule(...Object.keys(env),source+`
  function go(v,_,start,disc,origin){moves.push([v.id,origin?.id]);cur=v}
  function accountPanel(){notify(fullProblem)}
- return {uniformVolume,syncPlayer,playFromService,playAt,loopMotion,playQueue,playSample,followServiceSelection,toggleQueuedNext,loopCandidate,
+ return {uniformVolume,syncPlayer,playFromService,playAt,loopMotion,playQueue,playSample,followServiceSelection,toggleQueuedNext,loopCandidate,releaseSeekBar,
   samples,audio,activeDeck:()=>audio,isRunning,current:()=>currentSample,choosePreview:()=>playAt(position,1,true)};
  `)(...Object.values(env));
  if(!mobile)for(const v of tracks)api.samples.set(v.id,{url:'https://audio.example/'+v.t,link:album.url});
@@ -1232,6 +1232,21 @@ test('Si se oculta la pestaña durante una búsqueda, la barra y la cámara deja
  document.hidden=true;visibility();
  document.hidden=false;visibility();cb.progress(.5,180);
  assert.equal(bar.value,50);
+});
+
+test('Una interrupción sin ocultar la página devuelve al proveedor el reloj de la letra',async()=>{
+ const {playSample,tracks,calls,$,loopMotion,releaseSeekBar,isRunning,seek}=setup({mobile:true});
+ await playSample(tracks[0]);
+ const {cb}=calls[0],bar=$('seek');
+ let updates=0;
+ loopMotion.onTime=()=>updates++;
+ cb.progress(.25,180);
+ bar.onpointerdown();cb.progress(.3,180);
+ assert.equal(bar.value,25);assert.equal(updates,1);
+ releaseSeekBar();
+ assert(isRunning());assert.deepEqual(seek,[]);assert.equal(updates,1);
+ cb.progress(.5,180);
+ assert.equal(bar.value,50);assert.equal(updates,2);
 });
 
 test('Spotify loop skips an unresolved match and stays on Spotify with automatic video enabled',async()=>{

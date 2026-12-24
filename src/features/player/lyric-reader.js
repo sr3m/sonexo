@@ -20,6 +20,7 @@ function lyricIndex(cues,time){
 function followLyrics(lines,cues){
  const reader=lines.parentElement,follow=$('followLyrics'),plain=lines.textContent;
  let rows,index=-1,current,word,timer,tallLine,frame=0;
+ let wrapped,progress=0,recenter=false;
  function render(cue){
   const row=document.createElement('div');
   row.dir='auto';
@@ -35,22 +36,23 @@ function followLyrics(lines,cues){
  function sweep(span,start,end,elapsed){
   if(reduced.matches)return;
   function paint(time){
-   const fraction=end>start?limit((time-start)/(end-start),0,1):1;
-   span.style.setProperty('--lyric-fill',(fraction*100).toFixed(2)+'%');
+   progress=end>start?limit((time-start)/(end-start),0,1):1;
+   span.style.setProperty('--lyric-fill',(progress*100).toFixed(2)+'%');
+   if(wrapped)followWrap(isRunning());
   }
   paint(elapsed);
   if(!isRunning()||elapsed>=end)return;
-  let lastPaint=elapsed,first=true;
+  let lastPaint=performance.now(),first=true;
   function tick(){
    frame=0;
-   const time=loopMotion.elapsed(performance.now());
+   const now=performance.now(),time=loopMotion.elapsed(now);
    // El primer fotograma puede compartir la marca de tiempo del aviso.
    if((!first&&time<=elapsed)||motion.backgrounded||reduced.matches||!isRunning())return;
    first=false;
    elapsed=time;
-   if(!motion.saving||time-lastPaint>=.032||time>=end){
+   if(!motion.saving||now-lastPaint>=32||time>=end){
     paint(time);
-    lastPaint=time;
+    lastPaint=now;
    }
    if(time<end)frame=requestAnimationFrame(tick);
   }
@@ -61,18 +63,45 @@ function followLyrics(lines,cues){
   if(frame)cancelAnimationFrame(frame);
   frame=0;
  }
+ // Un mismo verso puede ocupar más de una pantalla. Medir los fragmentos
+ // del fondo continuo una vez al cambiar de verso o de tamaño.
+ function measureWrap(row,height){
+  const box=row.getBoundingClientRect(),scale=row.offsetHeight/box.height;
+  let width=0;
+  const parts=Array.from(row.firstElementChild.getClientRects(),rect=>{
+   const y=(rect.top+rect.height/2-box.top)*scale;
+   width+=rect.width;
+   return {end:width,top:row.offsetTop+limit(y-height/2,0,row.offsetHeight-height)};
+  });
+  if(parts.length>1&&width)return {parts,width};
+ }
+ function followWrap(smooth){
+  const {parts,width}=wrapped;
+  const part=parts.find(p=>p.end>width*progress)||parts.at(-1);
+  if(part.top===wrapped.top)return;
+  wrapped.top=part.top;
+  reader.scrollTo({top:part.top,behavior:smooth?'smooth':'instant'});
+ }
  function center(smooth=false){
+  wrapped=null;
   if(!rows||!follow.hidden||motion.backgrounded)return;
   // Desplazar solo el artículo, sin mover el mapa ni el video.
   const row=rows[index],height=reader.clientHeight;
   tallLine=row?.offsetHeight>height;
+  if(tallLine&&height&&current&&!word&&!reduced.matches){
+   wrapped=measureWrap(row,height);
+   if(wrapped)return followWrap(smooth);
+  }
   let top=row?row.offsetTop+Math.min(row.offsetHeight-height,0)/2:0;
   // En un lector muy bajo el verso puede ocupar más de una pantalla.
   if(tallLine&&word)top+=word.offsetTop+(word.offsetHeight-height)/2;
   reader.scrollTo({top,behavior:smooth&&!reduced.matches?'smooth':'instant'});
  }
  function browse(){
-  if(rows&&reader.scrollHeight>reader.clientHeight)follow.hidden=false;
+  if(rows&&reader.scrollHeight>reader.clientHeight){
+   wrapped=null;
+   follow.hidden=false;
+  }
  }
  reader.addEventListener('wheel',browse,{passive:true});
  reader.addEventListener('touchmove',browse,{passive:true});
@@ -89,13 +118,14 @@ function followLyrics(lines,cues){
  resize.observe(reader);
  function update(){
   cancel();
-  if(motion.backgrounded)return;
+  // UIKit puede girar o redimensionar la vista mientras una hoja la cubre.
+  if(motion.backgrounded){recenter=true;return}
   // Los fragmentos de la tienda no indican dónde empiezan en la grabación.
   if(!streaming||streaming.service==='spotify'||!sameLyricTrack(currentSample)||!loopMotion.duration){
    if(rows){
     lines.textContent=plain;
     lines.classList.remove('synced');
-    rows=current=word=null;index=-1;follow.hidden=true;
+    rows=current=word=wrapped=null;index=-1;follow.hidden=true;
    }
    return;
   }
@@ -121,21 +151,29 @@ function followLyrics(lines,cues){
    word?.classList.remove('sung');
    active?.classList.add('sung');
    word=active;
-   if(tallLine&&index===next)center();
+   if(tallLine&&index===next)recenter=true;
   }
-  if(index!==next){
-   const smooth=index>=0&&next===index+1;
+  if(index!==next||recenter){
+   const smooth=!recenter&&index>=0&&next===index+1;
+   if(index!==next)progress=0;
    index=next;
+   recenter=false;
    center(smooth);
   }
   const following=cues[index+1],nextWord=words?.[part+1];
   const change=Math.min(following?.time??Infinity,nextWord?.time??Infinity);
   if(current){
    const start=words?.[part]?.time??cue.time;
-   // Un silencio puede durar varios segundos. Sin una marca de fin de
-   // palabra, iluminar al entrar y mantener el color hasta el próximo verso.
-   const timedEnd=word&&(nextWord||following?.text==='');
-   const end=Math.min(change,loopMotion.duration,timedEnd?Infinity:start+.48);
+   let end=Math.min(change,loopMotion.duration);
+   if(!word){
+    // Sin tiempos por palabra, recorrer el verso y dejarlo iluminado
+    // el último 10 %. Acotar la duración si después hay un instrumental.
+    const maxSeconds=limit(cue.text.length/8,1.5,6);
+    end=start+Math.min((end-start)*.9,maxSeconds);
+   }else if(!nextWord&&following?.text!==''){
+    // La última palabra puede carecer de marca de fin.
+    end=Math.min(end,start+.48);
+   }
    sweep(word||row.firstElementChild,start,end,elapsed);
   }
   // Mantener el cambio de verso incluso con movimiento reducido.
@@ -145,12 +183,13 @@ function followLyrics(lines,cues){
    },Math.max(16,(change-elapsed)*1000/loopMotion.rate));
   }
  }
+ function motionChanged(){recenter=true;update()}
  loopMotion.onTime=update;
- reduced.addEventListener?.('change',update);
+ reduced.addEventListener?.('change',motionChanged);
  update();
  return ()=>{
   loopMotion.onTime=null;
-  reduced.removeEventListener?.('change',update);
+  reduced.removeEventListener?.('change',motionChanged);
   cancel();
   resize.disconnect();
  };
