@@ -21,6 +21,7 @@
 - **Important** Speed up startup, search and map rotation across screen sizes, and keep damaged library records from blocking the home page.
 - **Minor** Show lyrics directly below the reader heading and keep track details and playback controls in the main player.
 - **Minor** Center lyrics above the entire desktop player when a video is docked.
+- **Minor** Match the desktop player width and center the active lyric in a compact three- or five-line reader.
 
 ## 1.1.9 · 2026-12-24
 

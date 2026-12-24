@@ -14,12 +14,16 @@ const floatingVideo=(()=>{
   // Dejar al menos 120 px de letra tras las barras y el video 16:9.
   const overhead=window.innerHeight<=680?168:216;
   const w=limit(width,paired?332:280,paired?Math.min(maxW,(maxH-overhead)*16/9):maxW);
-  const h=limit(height,paired?overhead+Math.max(200,w*9/16):160,maxH);
+  const h=limit(height,paired?overhead+Math.max(200,w*9/16):140,maxH);
   return {w,h};
  }
  function applySize(el,size){
   if(!size){
-   el.style.removeProperty('width');el.style.removeProperty('height');return;
+   // El ancho automático acompaña a la barra mientras no se redimensione a mano.
+   const width=el===reader&&free&&(dock.hidden?player:transport)?.offsetWidth;
+   if(width)el.style.width=width+'px';
+   else el.style.removeProperty('width');
+   el.style.removeProperty('height');return;
   }
   const {w,h}=fitSize(size.w,size.h,el===group);
   el.style.width=w+'px';el.style.height=h+'px';

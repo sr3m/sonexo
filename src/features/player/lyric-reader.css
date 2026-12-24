@@ -28,6 +28,8 @@
 .lyricReader:has(#lyricLines.synced) {
   flex: 1;
   container-type: size;
+  /* El lector ya centra el verso al cambiar de tamaño. */
+  overflow-anchor: none;
   mask-image: linear-gradient(transparent, black 12px, black calc(100% - 14px), transparent);
 }
 /* Dejar recorrido para centrar también el primer y el último verso. */

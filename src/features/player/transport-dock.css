@@ -108,7 +108,10 @@
     display: contents;
     container-type: normal;
   }
-  & #mediaDock #lyricDock.freeLyrics { position: absolute }
+  & #mediaDock #lyricDock.freeLyrics {
+    position: absolute;
+    @media (min-height:560px) { --lyric-rows: 5 }
+  }
   & #youtubeFrame { grid-area: 1 / 1 / 5 / 2; width: 200px; background: black; border-radius: 14px; overflow: hidden }
   & #youtubeFrame iframe { width: 200px; height: 200px }
   & #playerArt, & #youtubeDrag, & #youtubeMove, & #youtubeClose { display: none }
@@ -184,18 +187,25 @@ body:has(#transportDock #youtubeFrame iframe):has(#youtubeDock:not(.floating,.de
   }
   #mediaDock:has(> #youtubeDock.detached):has(> #lyricDock:not([hidden])) #youtubeOptions { display: none }
 }
-/* La letra independiente se desplaza en el plano de la pantalla. */
+/* La cabecera y un número impar de versos dejan la línea activa en el centro. */
 #transportDock #mediaDock #lyricDock.freeLyrics {
   position: fixed; inset: 0 auto auto 0; margin: 0; z-index: 19;
-  width: clamp(300px,29vw,410px);
-  height: clamp(170px,100dvh - 330px,510px);
+  --lyric-row: clamp(35px,2.5vw,40px);
+  width: min(650px,100vw - 24px);
+  height: calc(46px + var(--lyric-rows,3) * var(--lyric-row));
   box-shadow: 0 12px 42px #0006;
   border-radius: 17px;
+  & .lyricReader:has(#lyricLines:not([hidden])) { padding: 0 22px }
+  & #lyricLines { line-height: var(--lyric-row) }
+  & #lyricLines.synced > div {
+    line-height: 1.35;
+    padding-block: calc((var(--lyric-row) - 1.35em) / 2);
+  }
 }
 /* Con SoundCloud, reservar 68 px para la cabecera, 12 de separación
    y 288 para el reproductor ampliado, además del margen inferior. */
 #transportDock:has(#soundcloudFrame:not([hidden])) #mediaDock #lyricDock.freeLyrics {
-  height: clamp(120px,100dvh - 368px - var(--safe-top) - max(14px,var(--safe-bottom)),510px);
+  height: clamp(120px,100dvh - 368px - var(--safe-top) - max(14px,var(--safe-bottom)),46px + 3 * var(--lyric-row));
 }
 }
 /* En móvil, el video y su botón ocupan juntos el cuadrado de la portada.
