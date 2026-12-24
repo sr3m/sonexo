@@ -35,9 +35,27 @@ function solarTexture(){
 function detachSun(){
  for(const layer of solarLayers||[])layer.remove();
 }
-function paintSun(host){
- if(solarLayers){host.replaceChildren(...solarLayers);return}
- solarReady??=solarTexture().catch(()=>drawSolarLayers(solarCanvas)).then(layers=>{
+const renderSun=()=>solarTexture().catch(()=>drawSolarLayers(solarCanvas));
+// WebKit puede restaurar un contexto vacío al volver del segundo plano.
+// Compartir un único cálculo y repintar solo los lienzos afectados, sin
+// desmontarlos ni alterar la fase de sus animaciones.
+let restoringSun;
+function restoreSun(index){
+ restoringSun??=renderSun().finally(()=>{restoringSun=null});
+ restoringSun.then(layers=>solarLayers[index].getContext('2d')?.drawImage(layers[index],0,0));
+}
+function paintSun(host,elapsed){
+ if(solarLayers){
+  host.replaceChildren(...solarLayers);
+  // Reinsertar los lienzos reinicia las seis animaciones CSS a la vez.
+  // Conservar también los retrasos de cada onda y el estado de pausa.
+  if(elapsed>0)for(const layer of solarLayers){
+   for(const animation of layer.getAnimations())animation.currentTime=elapsed;
+  }
+  return;
+ }
+ solarReady??=renderSun().then(layers=>{
+  layers.forEach((layer,i)=>layer.addEventListener('contextrestored',()=>restoreSun(i)));
   solarWaves.forEach(([angle,period,delay],i)=>{
    const wave=layers[i+1];
    wave.className='solarWave';

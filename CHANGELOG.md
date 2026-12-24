@@ -17,6 +17,7 @@
 - **Minor** Show the iOS map when its controls respond, reduce launch animation work and defer WebKit for native shortcuts.
 - **Minor** Index the offline iPhone and iPad catalog and filter songs off the main thread.
 - **Minor** Pause map drawing under the iOS catalog and public share sheet, and adapt animations to Low Power Mode.
+- **Minor** Keep the Sun and orbit rotations steady across zoom, window rotation and interrupted gestures on iPad, iPhone and the web.
 
 ## 1.1.8 · 2026-12-21
 

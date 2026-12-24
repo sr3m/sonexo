@@ -401,6 +401,7 @@ const myOrbit=(()=>{
   const empty=kind==='songs'?tr('Guarda una canción, dale Me gusta o escúchala 21 veces para verla en tu órbita.','Save a song, like it or play it 21 times to see it in your orbit.'):
    tr('Guarda música para empezar a explorar esta vista.','Save music to start exploring this view.');
   const returnLabel=tr('Regresar a Mi Órbita','Back to My Orbit');
+  const sunTime=solarLayers?.[0].getAnimations?.()[0]?.currentTime;
   root.innerHTML='<div class="orbitBar" role="group" aria-label="'+title()+'"><div class="orbitTitle"><h2>'+title()+'</h2><small>'+tabName()+' · '+total+'</small></div>'+
    (ranked.length?'<div class="orbitModes">'+button('orbitPlay','play',modeLabel(false),modeLabel(false))+
    button('orbitShuffle','affinityPath',modeLabel(true),modeLabel(true))+
@@ -416,7 +417,7 @@ const myOrbit=(()=>{
     '</p><div>'+(profileSession.name?button('orbitSearch','search',tr('Buscar música','Find music'),tr('Buscar música','Find music')):login)+'</div></div>');
   $('orbitClose').onclick=leave;
   $('orbitSun').onclick=reset;
-  paintSun($('orbitSun').firstChild);
+  paintSun($('orbitSun').firstChild,sunTime);
   if(ranked.length){
    $('orbitPlay').onclick=()=>play(false);
    $('orbitShuffle').onclick=()=>play(true);
@@ -578,6 +579,7 @@ const myOrbit=(()=>{
    view.animate([{scale:.65,opacity:0},{scale:1,opacity:1}],{duration:360,easing:'ease-out'});
   }
   $('orbitWorld').classList.add('singleSystem');
+  $('orbitWorld').style.removeProperty('translate');
   $('orbitWorld').style.transform='none';
   sun.classList.remove('innerLabel');
   sun.lastElementChild.innerHTML=ic('prev')+title();
@@ -631,12 +633,14 @@ const myOrbit=(()=>{
   // El sistema individual conserva las lunas y amplía solo las afinidades
   // directas de su canción, sin reconstruir los brazos del mapa general.
   const {index,rings}=system;
-  if(resized){
+  system.outer??=orbitSongSystems(groups,[index],{previous:links.systems}).get(index).outer;
+  const layers=orbitSystemLayers(system.outer.length,rx,system.scale);
+  // Solo cambia la distribución de lunas al cruzar un límite de capacidad.
+  // Para el resto de tamaños basta con actualizar las elipses en su fase actual.
+  if(resized&&rings.some((ring,i)=>ring.end!==layers[i]?.end)){
    for(const ring of rings.splice(0))ring.remove();
    for(const animation of animations.splice(slots.length))animation.cancel();
   }
-  system.outer??=orbitSongSystems(groups,[index],{previous:links.systems}).get(index).outer;
-  const layers=orbitSystemLayers(system.outer.length,rx,system.scale);
   system.minimum=layers.at(-1)?.target??.70;
   const scale=system.drawn=system.scale=limit(system.scale,system.minimum,1);
   const size=shape.size*scale;
@@ -680,6 +684,7 @@ const myOrbit=(()=>{
    visible++;
    const ring=rings[level-1]??=document.createElement('div');
    if(!ring.isConnected){
+    ring.end=end;
     ring.innerHTML='<div class="orbitEllipse"></div>';
     for(let j=start;j<end;j++)ring.append(moonSlot({row:system.outer[j],local:true},slots.length+j));
     view.append(ring);
@@ -1123,7 +1128,10 @@ const myOrbit=(()=>{
  }
  function moveWorld(sky,world){
   const ratio=zoom/sky.scene.zoom;
-  world.style.transform='translate3d('+panX+'px,'+panY+'px,0)'+(ratio===1?'':' scale('+ratio+')');
+  // CSS aplica translate antes del rotate animado. El eje sigue al Sol
+  // incluso después de desplazar el mapa fuera del centro de la ventana.
+  world.style.translate=panX+'px '+panY+'px';
+  world.style.transform=ratio===1?'none':'scale('+ratio+')';
   if(motion.enabled)motion.move(panX,panY);
   if(sky.dust?.parentNode)projectOrbitDust(sky.dust,sky.scene,time,yaw,pitch,panX,panY,ratio);
  }
@@ -1148,7 +1156,7 @@ const myOrbit=(()=>{
   if(!w||!h)return;
   if(width&&height&&(w!==width||h!==height)){
    panX*=w/width;panY*=h/height;
-   tiltState.phase=null;
+   if(tiltState.phase!=null)pitch+=initialTilt(height)-initialTilt(h);
   }
   width=w;height=h;
   zoom=limit(zoom,minimum(),maxMagnification());
@@ -1183,11 +1191,15 @@ const myOrbit=(()=>{
   const extra=!songs&&far&&links?links.slice(0,compact?4:8):[];
   const rows=extra.length?groups.concat(extra):groups,space=explorer3d.enabled;
   const count=Math.min(8,groups.length);
-  const widePair=w>h*1.25&&count<=2&&songs;
-  const phase=widePair?(compact?0:-.17):-Math.PI/2+(songs&&count>2?.04:.23);
+  // Girar dos planetas de vertical a horizontal sin saltar de cuadrante
+  // al redimensionar una ventana de iPad o mover el divisor de pantalla.
+  const widePair=songs&&count<=2?orbitReveal(w/h,1.1,1.4):0;
+  const vertical=-Math.PI/2+(songs&&count>2?.04:.23);
+  const phase=vertical+widePair*(-.17*orbitReveal(h,240,300)-vertical);
   const spread=songs?(groups.length>8?.09:.16):0;
   const fit=groups.length>8?Math.max(.72,1.31/outerPoint(groups.length-1)):1;
-  const rx=w*(songs?(widePair?.258:small?.267:.28):small?.28:.32)*fit;
+  const baseRadius=small?.267:.28;
+  const rx=w*(songs?baseRadius+widePair*(.258-baseRadius):small?.28:.32)*fit;
   const ry=compact?Math.min(h*.29,Math.max(4,h/2-25)):h*(songs?.294:h<400?.255:.29)*fit;
   const outer=outerRadius(),projection=space?orbitDisk(w,h,yaw,pitch,shear):flatOrbitMatrix(w,h,orbitPhase(cameraTime));
   const sun=$('orbitSun'),diameter=unit*zoom;
@@ -1335,8 +1347,10 @@ const myOrbit=(()=>{
   syncZoom(zoom,far,maxMagnification(),minimum());
   const dust=lean||screenWidth*screenHeight>1600000?null:sky.dust;
   if(overview&&(!drift||drift.dust!==dust)){
+   const elapsed=drift?.layers[0].currentTime;
    clearDrift();
    drift={dust,layers:orbitDrift(world,dust)};
+   if(elapsed)for(const layer of drift.layers)layer.currentTime=elapsed;
    idleOrbit.sync();
   }else if(!overview&&drift){
    clearDrift();
@@ -1454,6 +1468,15 @@ const myOrbit=(()=>{
  function gestures(sky){
   let moved=false,twist=0,gesture,lastScroll=-Infinity,rect;
   pointers.clear();
+  // El sistema puede interrumpir un pellizco sin enviar gestureend.
+  // Conservar el encuadre, pero no los dedos ni los límites del visor anterior.
+  sky.cancelGesture=()=>{
+   if(pointers.size)moved=true;
+   for(const id of pointers.keys())if(sky.hasPointerCapture(id))sky.releasePointerCapture(id);
+   pointers.clear();
+   gesture=rect=null;
+   twist=0;lastScroll=-Infinity;
+  };
   const pair=()=>{
    const [a,b]=pointers.values(),x=b.x-a.x,y=b.y-a.y;
    return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(x,y),angle:Math.atan2(y,x)};
@@ -1566,10 +1589,11 @@ const myOrbit=(()=>{
   sky.onlostpointercapture=e=>{if(e.target===sky)release(e)};
   // Safari puede enviar el pellizco y el giro como un solo GestureEvent.
   for(const type of ['gesturestart','gesturechange','gestureend'])sky.addEventListener(type,e=>{
+   if(type!=='gesturestart'&&!gesture)return;
    e.preventDefault();activity();
    if(type==='gesturestart'){following=null;twist=0;moved=true;gesture={scale:1,angle:0,pointer:!!pointers.size}}
    if(type==='gestureend'){gesture=rect=null;finishGesture();return}
-   if(!gesture||gesture.pointer||pointers.size)return;
+   if(gesture.pointer||pointers.size)return;
    movingCamera();
    const angle=e.rotation||0;
    if(!system)rotateBy((angle-gesture.angle)*Math.PI/180);
@@ -1578,8 +1602,11 @@ const myOrbit=(()=>{
   },{passive:false});
   sky.addEventListener('click',e=>{if(moved&&e.detail){e.stopPropagation();e.preventDefault()}},true);
  }
- function releaseAll(){pointers.clear();hovered=null;inspect(null);if(active()){finishGesture();idleOrbit.sync()}}
- document.addEventListener('visibilitychange',releaseAll);
+ function releaseAll(){
+  if(!active())return;
+  $('orbitSky').cancelGesture();
+  hovered=null;inspect(null);finishGesture();idleOrbit.sync();
+ }
  window.addEventListener('blur',releaseAll);
  document.addEventListener('click',e=>{
   if(!active()||idleOrbit.isPeek(e))return;
@@ -1618,5 +1645,5 @@ const myOrbit=(()=>{
   else return;
   activity();e.preventDefault();e.stopImmediatePropagation();
  });
- return {open,enter,openHome,close,importPlaylist,get imported(){return !!playlist},get visiting(){return visiting()},exploreSong,showTab,played,record,liked,toggle,refresh,sync,ready,snapshot,beforeLogin,songRoute,translate:()=>{links=null;refresh()},get active(){return active()}};
+ return {open,enter,openHome,close,importPlaylist,get imported(){return !!playlist},get visiting(){return visiting()},exploreSong,showTab,played,record,liked,toggle,refresh,sync,ready,snapshot,beforeLogin,songRoute,releaseAll,translate:()=>{links=null;refresh()},get active(){return active()}};
 })();

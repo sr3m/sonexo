@@ -565,7 +565,6 @@ main.orbitMode:has(#orbitPlanets.galactic) {
   & .soundscape :is(.sky,.shootingStar) { display: none }
   & .soundscape :is(svg,.starSheet) { animation: none }
   & + #transportDock { --player-blur: none; --player-glass: #151620ed }
-  & #orbitSun canvas { animation-play-state: paused }
 }
 
 /* Shared orbit controls and the short, dismissible arrival scene. */

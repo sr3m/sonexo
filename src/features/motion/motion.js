@@ -344,6 +344,19 @@ const motion=(()=>{
   if(!asleep()&&deferred)paint();
   else scheduleLights();
  }
+ // WebKit puede omitir pointercancel y gestureend al cubrir o girar la
+ // ventana. Liberar los tres registros antes de volver a mover la cámara.
+ function interruptGestures(){
+  cancelMapGestures();
+  myOrbit.releaseAll();
+  idleOrbit.releaseHeld();
+ }
+ let landscape=window.innerWidth>window.innerHeight;
+ window.addEventListener('resize',()=>{
+  const next=window.innerWidth>window.innerHeight;
+  if(next!==landscape){landscape=next;interruptGestures()}
+ });
+ window.addEventListener('orientationchange',interruptGestures);
  function pageVisibility(){
   const hidden=away||frozen||nativeCovered||!!document.hidden;
   if(hidden===backgrounded)return;
@@ -354,6 +367,7 @@ const motion=(()=>{
   // siguen recibiendo sus propios eventos de reproducción.
   mapVisibility(hidden);
   idleOrbit.visibility(hidden);
+  if(hidden)interruptGestures();
   loopMotion.visibility(hidden);
   scheduleLyricAffinity.visibility(hidden);
  }

@@ -15,7 +15,7 @@ function setup(enabled=true,withViewport=false,configure){
    classList:{add:k=>classes.add(k),remove:k=>classes.delete(k),contains:k=>classes.has(k),
     toggle:(k,on)=>on?classes.add(k):classes.delete(k)},
    contains:el=>el.inside,querySelectorAll:()=>[],hasPointerCapture:id=>capture.has(id),
-   setPointerCapture:id=>capture.add(id),clientWidth:800,clientHeight:600,
+   setPointerCapture:id=>capture.add(id),releasePointerCapture:id=>capture.delete(id),clientWidth:800,clientHeight:600,
    getBoundingClientRect:()=>({top:60,left:20,width:800,height:600})};
  }
  const $=id=>buttons[id]??=element(),stage=element(),nodes=element(),window=element();
@@ -42,7 +42,8 @@ function setup(enabled=true,withViewport=false,configure){
    'graph=net;visibleDepth=1;function showBranches(){renders.push({quickMap,level,zoom})}function notify(){}';
  }
  const fixture=configure?.(ctx,element);
- const position=spanishModule(...Object.keys(ctx),prefix+'\n'+code+'\n'+(fixture?.script||'')+'\nreturn ()=>[tx,ty]')(...Object.values(ctx));
+ const {position,cancelMapGestures}=spanishModule(...Object.keys(ctx),prefix+'\n'+code+'\n'+(fixture?.script||'')+
+  '\nreturn {position:()=>[tx,ty],cancelMapGestures}')(...Object.values(ctx));
  const resize=(w,h)=>{ctx.app.clientWidth=w;ctx.app.clientHeight=h;resizeMap()};
  function send(type,data={}){
   const ev={type,target:blank,preventDefault(){this.prevented=true},stopPropagation(){this.stopped=true},stopImmediatePropagation(){this.blocked=true},...data};
@@ -56,7 +57,7 @@ function setup(enabled=true,withViewport=false,configure){
  const fire=(type,x,y,n=1,pointerType='touch',button=0,target=blank)=>send(type,{target,clientX:x,clientY:y,pointerId:n,pointerType,button});
  const wait=ms=>{now+=ms;for(const [fn,t] of timers)if(t<=now){timers.delete(fn);fn()}};
  function paint(){for(const fn of [...frames.values()]){frames.delete(fn);fn()}}
- return {send,fire,wait,rotations,pinches,$,position,actions,stage,cover,sample,frames,renders,paint,resize,...fixture};
+ return {send,fire,wait,rotations,pinches,$,position,cancelMapGestures,actions,stage,cover,sample,frames,renders,paint,resize,...fixture};
 }
 test('3D y Girar se activan de inicio. El mapa plano desplaza sin olvidar la preferencia de arrastre',()=>{
  const prefs=new Map();
@@ -130,17 +131,52 @@ test('El pellizco agrupa 80 movimientos en una proyección y recupera el detalle
  assert(Math.abs(renders[1].zoom-.5)<1e-8);
 });
 test('La cancelación, el fin del gesto de Safari y la salida de la ventana liberan la cámara',()=>{
- for(const end of ['pointercancel','blur','gestureend','visibilitychange']){
-  const {fire,send,stage,frames,renders,paint}=setup(false,true);
-  if(end==='gestureend'){
+ for(const end of ['pointercancel','blur','gestureend','interruptPointer','interruptSafari']){
+  const {fire,send,stage,frames,renders,paint,cancelMapGestures}=setup(false,true);
+  if(end==='gestureend'||end==='interruptSafari'){
    send('gesturestart',{scale:1});send('gesturechange',{scale:.7});
   }else{fire('pointerdown',100,120);fire('pointermove',120,130)}
   assert(stage.classList.contains('quickMap'));assert.equal(frames.size,1);
-  send(end,{pointerId:1});paint();
+  if(end.startsWith('interrupt'))cancelMapGestures();
+  else send(end,{pointerId:1});
+  paint();
+  assert(!stage.classList.contains('drag')&&!stage.classList.contains('gesturing'));
+  if(end==='interruptPointer')assert(!stage.hasPointerCapture(1));
   assert(!stage.classList.contains('quickMap'));assert.equal(frames.size,0);
   assert.equal(renders.length,1);assert(!renders[0].quickMap);
+  fire('pointermove',180,240);send('gesturechange',{scale:.5});paint();
+  assert.equal(renders.length,1);
  }
 });
+test('Mi Órbita descarta dedos y coordenadas de un pellizco interrumpido al girar el iPad',()=>{
+ const code=mapSource('../account/orbit');
+ const gestures=code.slice(code.indexOf(' function gestures(sky)'),code.indexOf(" window.addEventListener('blur',releaseAll)"));
+ const handlers={},captured=new Set(),pointers=new Map(),zooms=[];
+ let width=820;
+ const sky={
+  addEventListener(type,fn){handlers[type]=fn},closest:()=>null,
+  setPointerCapture:id=>captured.add(id),hasPointerCapture:id=>captured.has(id),releasePointerCapture:id=>captured.delete(id),
+  getBoundingClientRect:()=>({left:0,top:0,width,height:800})
+ };
+ const noop=()=>{};
+ const env={sky,pointers,$:()=>sky,active:()=>true,rotating:()=>false,system:null,explorer3d:{enabled:false},
+  activity:noop,inspect:noop,finishGesture:noop,movingCamera:noop,idleOrbit:{sync(){assert.equal(pointers.size,0)}},
+  levelFor:n=>n,limit:n=>n,layerScale:(_,n)=>n,zoom:1,scale:(_,x)=>zooms.push(x)};
+ const interrupt=Function(...Object.keys(env),mapSource('interactions')+
+  '\nlet hovered,following;'+gestures+'\ngestures(sky);return releaseAll')(...Object.values(env));
+ const pinch=type=>handlers[type]({type,scale:1.2,clientX:500,clientY:400,preventDefault(){}});
+ pinch('gesturestart');
+ interrupt();width=1180;
+ pinch('gesturechange'); // Un evento tardío no cambia el encuadre.
+ pinch('gesturestart');
+ assert.deepEqual(zooms,[90,-90]);
+ for(const id of [1,2])sky.onpointerdown({target:sky,pointerId:id,pointerType:'touch',button:0});
+ assert.equal(captured.size,2);
+ interrupt();
+ assert.equal(captured.size,0);
+ assert.equal(pointers.size,0);
+});
+
 test('Un catálogo agotado deja de buscar capas en el mismo cuadro y solicita datos una vez',()=>{
  const el={classList:{toggle(){}},style:{}};
  const net={w:393,h:720,depth:0,center:{y:360},centerEl:el,mounted:new Map()};

@@ -1,0 +1,168 @@
+// Check actual CSS and Web Animations clocks in a local production build.
+// The fixture never connects to a provider or to a Sonexo account.
+import assert from 'node:assert/strict';
+import {mkdirSync,mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {chromium,firefox,webkit} from 'playwright';
+import {compile} from '../build.mjs';
+
+const files=compile({minify:true}),origin='https://www.sonexo.app';
+files['index.html']=files['index.html'].replace(/<link rel="preconnect"[^>]*>/g,'');
+const types={html:'text/html',js:'text/javascript',css:'text/css',webp:'image/webp',svg:'image/svg+xml',json:'application/json',png:'image/png'};
+const songs=JSON.parse(readFileSync(new URL('../src/data/catalog.json',import.meta.url)))
+ .slice(0,8).map(v=>({a:v.url.split('/').pop(),t:v.tracks[0]}));
+
+async function check(browser,width,height,touch,count=songs.length){
+ const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:touch?2:1,
+  isMobile:touch,hasTouch:touch,reducedMotion:'no-preference',serviceWorkers:'block'});
+ page.setDefaultTimeout(8000);
+ const errors=[];
+ page.on('pageerror',error=>errors.push(error.message));
+ await page.route('**/*',route=>{
+  const url=new URL(route.request().url()),key=url.pathname.slice(1)||'index.html';
+  if(url.origin===origin&&Object.hasOwn(files,key))return route.fulfill({body:files[key],contentType:types[key.split('.').pop()]});
+  return route.abort();
+ });
+ await page.addInitScript(saved=>localStorage.setItem('sonexo.v1.saved',JSON.stringify(saved)),songs.slice(0,count));
+ await page.goto(origin+'/#ejemplo=blinding-lights');
+ await page.waitForFunction(()=>!!document.querySelector('#saved').onclick);
+ const press=selector=>page.locator(selector).first().evaluate(el=>el.click());
+ const cover=covered=>page.evaluate(covered=>document.dispatchEvent(
+  new CustomEvent('sonexo:ios:display',{detail:{covered,saving:false}})),covered);
+ const interrupt=()=>page.dispatchEvent('#orbitWorld','pointerdown',{pointerType:'touch',pointerId:77,buttons:1});
+ const sample=selector=>page.evaluate(selector=>{
+  const sun=document.querySelector('#orbitSun');
+  const {width,height}=sun.getBoundingClientRect();
+  const layers=[...sun.querySelectorAll('canvas')];
+  if(selector)layers.push(document.querySelector(selector));
+  return {width,height,clocks:layers.map(layer=>{
+   const animation=layer.getAnimations()[0];
+   return [animation?.playState,animation?.currentTime];
+  })};
+ },selector);
+ async function advancing(selector){
+  const a=await sample(selector);
+  assert.equal(a.clocks.length,selector?7:6);
+  assert.ok(a.width>0&&Math.abs(a.width-a.height)<1,'Sun must stay round and visible');
+  await page.waitForFunction(({selector,clocks})=>{
+   const layers=[...document.querySelectorAll('#orbitSun canvas')];
+   if(selector)layers.push(document.querySelector(selector));
+   return layers.every((layer,i)=>{
+    const animation=layer.getAnimations()[0];
+    return animation?.playState==='running'&&animation.currentTime>clocks[i][1]+80;
+   });
+  },{selector,clocks:a.clocks});
+ }
+ if(!touch)await press('#explore3d');
+ await page.dispatchEvent('#stage','gesturestart');
+ assert.equal(await page.locator('#stage').evaluate(el=>el.matches('.gesturing')),true);
+ await cover(true);await cover(false);
+ assert.equal(await page.locator('#stage').evaluate(el=>el.matches('.gesturing,.quickMap')),false);
+ await press('#saved');
+ await page.locator('#orbitSun canvas:nth-child(6)').waitFor({state:'attached'});
+ await page.waitForFunction(()=>!document.querySelector('#orbitFlight'));
+ await advancing();
+ if(count===2){
+  // Straddle the former 5:4 breakpoint inside the available sky.
+  const planet=page.locator('#orbitPlanets > button').first();
+  const threshold=await page.locator('#orbitSky').evaluate(el=>Math.floor(innerHeight-el.clientHeight+el.clientWidth/1.25));
+  const position=async height=>{
+   await page.setViewportSize({width,height});
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+   return planet.boundingBox();
+  };
+  const a=await position(threshold+1),b=await position(threshold);
+  assert.ok(Math.hypot(a.x-b.x,a.y-b.y)<5,'A one-pixel resize displaced a planet');
+  await page.setViewportSize({width,height});
+ }
+ // Simulate a restored but empty backing store. The same canvas and clock
+ // must survive the asynchronous repaint.
+ const surface=await page.locator('#orbitSun canvas:last-child').elementHandle();
+ await surface.evaluate(canvas=>{
+  canvas.width=canvas.width;
+  canvas.dispatchEvent(new Event('contextrestored'));
+ });
+ await page.waitForFunction(canvas=>canvas.isConnected&&
+  canvas.getContext('2d').getImageData(256,256,1,1).data[3]===255,surface);
+ await press('#orbitDiscover');
+ await page.waitForFunction(()=>document.querySelector('#orbitWorld').getAnimations().length>0);
+ await advancing('#orbitWorld');
+ await interrupt();
+ await cover(true);
+ await page.waitForFunction(()=>document.querySelector('main.backgrounded'));
+ assert.ok((await sample('#orbitWorld')).clocks.every(([state])=>state==='paused'));
+ await cover(false);
+ await advancing('#orbitWorld');
+ await interrupt();
+ await page.setViewportSize({width:height,height:width});
+ await advancing('#orbitWorld');
+
+ // Seek to maximum drift after panning. The world must turn around the Sun.
+ await page.dispatchEvent('#orbitSky','wheel',{deltaX:90,deltaY:20,shiftKey:true});
+ await page.waitForFunction(()=>document.querySelector('#orbitSky').scene.x===-90);
+ const error=await page.evaluate(()=>{
+  const world=document.querySelector('#orbitWorld'),turn=world.getAnimations()[0];
+  turn.currentTime=10000;
+  const sun=document.querySelector('#orbitSun').getBoundingClientRect();
+  const sky=document.querySelector('#orbitSky').getBoundingClientRect();
+  return Math.hypot(sun.x+sun.width/2-sky.x-sky.width/2+90,sun.y+sun.height/2-sky.y-sky.height/2+20);
+ });
+ assert.ok(error<1,'Sun moved '+error+' px during drift');
+ await press('#orbitPlanets > button');
+ await advancing('#orbitSystem .moonSlot');
+ await page.setViewportSize({width,height});
+ await advancing('#orbitSystem .moonSlot');
+ await page.evaluate(()=>{
+  for(let i=0;i<10;i++)document.querySelector('#out').click();
+ });
+ await page.waitForFunction(()=>document.querySelectorAll('#orbitSystem .moonSlot').length>6);
+ const moons=await page.locator('#orbitSystem .moonSlot').elementHandles();
+ await page.setViewportSize({width,height:height-1});
+ await advancing('#orbitSystem .moonSlot');
+ assert.ok(await page.evaluate(moons=>moons.every(el=>el.isConnected),moons),'Resize replaced moons');
+
+ const before=(await sample()).clocks;
+ await press('#songs');
+ const after=(await sample()).clocks;
+ assert.ok(after.every(([,time],i)=>time>=before[i][1]),'Refreshing the song list rewound the Sun');
+ await advancing();
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.waitForFunction(()=>!document.querySelector('main.flowing'));
+ assert.ok((await sample()).clocks.every(([state])=>!state));
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await page.waitForFunction(()=>document.querySelector('main.flowing'));
+ await advancing();
+ if(count===2){
+  await page.waitForFunction(()=>document.querySelector('#orbitSky').scene.time>.05);
+  const previous=await page.locator('#orbitSky').evaluate(el=>el.scene.time);
+  await cover(true);await cover(false);
+  await page.waitForFunction(time=>document.querySelector('#orbitSky').scene.time>time+.1,previous,{timeout:2000});
+ }
+ assert.deepEqual(errors,[]);
+ await page.close();
+ console.log(browser.browserType().name(),width+'×'+height,touch?'touch':'desktop','OK');
+}
+
+for(const [engine,sizes] of [
+ [firefox,[[1280,800,false]]],
+ [webkit,[[1032,1376,true],[820,961,true,2],[390,844,true]]],
+ [chromium,[[412,915,true],[1440,900,false]]]
+]){
+ // Firefox also asks macOS for the user's profile directory, even when
+ // Playwright supplies a fresh profile. Keep it inside this test run.
+ const home=engine===firefox&&process.platform==='darwin'?mkdtempSync(join(tmpdir(),'sonexo-orbit-')):null;
+ let browser;
+ try{
+  if(home){
+   // macOS protects these directories against cleanup if it creates them.
+   mkdirSync(join(home,'Library','Application Support'),{recursive:true});
+   mkdirSync(join(home,'Downloads'));
+  }
+  browser=await engine.launch(home?{env:{...process.env,HOME:home,CFFIXED_USER_HOME:home}}:{});
+  for(const size of sizes)await check(browser,...size);
+ }finally{
+  await browser?.close();
+  if(home)rmSync(home,{recursive:true,force:true,maxRetries:5});
+ }
+}

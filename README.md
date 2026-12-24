@@ -193,6 +193,8 @@ Return to the TV map to end capture or disconnect to close the session. [Transpo
 
 In [My Orbit](https://github.com/sr3m/sonexo/wiki/My-Orbit), **you are the Sun**. A saved song becomes a planet. Its related tracks appear as moons. Each planet orbits you. With motion enabled, the Sun’s rays move as soon as you enter My Orbit, even before you play a song. Golden pulses travel toward the planets, even in lightweight mode. My Orbit refers to the path you travel with the whole system through Sonexo's musical universe.
 
+The Sun keeps moving in **Discover** and when you open a planet. You can rotate your iPad, resize the window or switch apps during a pinch. When the map is visible again, rotation resumes and the next gesture starts from the new screen position.
+
 > *Your gravity. Your journey. Your music.*
 
 Select the gold person beside the 3D cube on desktop or the three-dot menu on mobile. A short spacecraft flight takes you to your Sun while Sonexo prepares the moons in small batches. Tap the Sun to recenter. Close My Orbit to return through a black hole to the same map and zoom. Choose **Skip** or press Escape during either trip to arrive immediately. Reduced motion skips both trips. Exploring a song opens its map directly.

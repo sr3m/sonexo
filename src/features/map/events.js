@@ -68,7 +68,7 @@ function syncRotationLabel(active){
 }
 // Los gestos pertenecen al mapa. Los paneles y la búsqueda conservan el
 // desplazamiento, el zoom del navegador y la selección de texto habituales.
-const syncMapGestures=(()=>{
+const {syncMapGestures,cancelMapGestures}=(()=>{
  const points=new Map(),rotateControl=$('rotateMap');
  let preferRotation=read('mapDrag','rotate')!=='pan';
  let rotating=false,dragging=false,held,blockedUntil=0,gesture=null,twist=0,gestureRect;
@@ -279,13 +279,12 @@ const syncMapGestures=(()=>{
  window.addEventListener('pointercancel',endPointer);
  stage.addEventListener('lostpointercapture',ev=>{if(ev.target===stage)endPointer(ev)});
  function cancelGesture(){
+  clearTimeout(wheelIdle);wheelIdle=null;lastScroll=-Infinity;
+  for(const id of points.keys())if(stage.hasPointerCapture(id))stage.releasePointerCapture(id);
   clearTimeout(held);points.clear();cancelClick();dismissBranch();endGesture();
   dragging=false;stage.classList.remove('drag');blockedUntil=0;
  }
  window.addEventListener('blur',cancelGesture);
- document.addEventListener('visibilitychange',()=>{
-  if(document.hidden&&(points.size||gesture))cancelGesture();
- });
 
  // Safari envía escalas absolutas. En iOS los dos punteros táctiles ya
  // describen el mismo gesto, así que solo se aplica una de las dos señales.
@@ -350,7 +349,10 @@ const syncMapGestures=(()=>{
  },{passive:false});
  // El mapa plano siempre desplaza. Volver a 3D recupera el último gesto
  // elegido, incluso cuando el navegador tiene el almacenamiento bloqueado.
- return enabled=>setRotation(enabled&&preferRotation);
+ return {
+  syncMapGestures:enabled=>setRotation(enabled&&preferRotation),
+  cancelMapGestures(){if(points.size||gesture||wheelIdle)cancelGesture()}
+ };
 })();
 let lastSize='';
 function measureMapStage(){

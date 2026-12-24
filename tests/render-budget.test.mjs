@@ -214,7 +214,9 @@ test('Mi Órbita comparte las texturas, libera el worker y evita pintar una vist
    constructor(url){assert.equal(url,env.solarWorkerUrl);workers.push(this)}
    terminate(){this.stopped=true}
   },
-  document:{createElement:()=>({style:{setProperty(){}},getContext:()=>({drawImage:img=>received.push(img)})})},
+  document:{createElement:()=>Object.assign(new EventTarget(),{
+   style:{setProperty(){}},getContext:()=>({drawImage:img=>received.push(img)})
+  })},
  };
  const api=Function(...Object.keys(env),source('features/account/solar-texture')+source('features/account/sun')+
   ';return {paintSun,detachSun,ready:()=>solarReady}')(...Object.values(env));
@@ -235,6 +237,14 @@ test('Mi Órbita comparte las texturas, libera el worker y evita pintar una vist
  assert.equal(previous.filter(layer=>layer.className==='solarWave').length,4);
  api.paintSun(host);
  assert.equal(workers.length,1);
+ assert.ok(previous.every((layer,i)=>layer===host.layers[i]));
+ // Dos superficies restauradas en la misma vuelta comparten el cálculo.
+ for(const i of [0,5])previous[i].dispatchEvent(new Event('contextrestored'));
+ assert.equal(workers.length,2);
+ workers[1].onmessage({data});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(received.length,14);
+ assert.equal(received[12].width,512);
  assert.ok(previous.every((layer,i)=>layer===host.layers[i]));
 });
 

@@ -364,26 +364,26 @@ const idleOrbit=(()=>{
   held.add(e.pointerId);input();
   if(personal?.moonAnimations)stop();
  },capture);
- function release(e){
+ function releaseHeld(e){
   // Un iframe que toma el foco no es un gesto en el mapa. No aplazar
   // el inicio con cada cambio de foco, ni procesar dos veces una suelta.
   if(!held.size)return;
-  if(e.type==='blur')held.clear();
+  if(!e||e.type==='blur')held.clear();
   else if(!held.delete(e.pointerId))return;
   if(held.size)return;
   if(timer||frame||wake)input();
   else sync();
  }
- for(const type of ['pointerup','pointercancel'])window.addEventListener(type,release,capture);
- window.addEventListener('blur',release);
+ for(const type of ['pointerup','pointercancel'])window.addEventListener(type,releaseHeld,capture);
+ window.addEventListener('blur',releaseHeld);
  for(const type of ['keydown','wheel','input'])window.addEventListener(type,input,capture);
  // Al soltar el ratón sobre un iframe, Firefox puede no entregar pointerup
  // a la página. El siguiente movimiento sin botones confirma la suelta.
  window.addEventListener('pointermove',e=>{
-  if(e.buttons===0&&held.has(e.pointerId))release(e);
+  if(e.buttons===0&&held.has(e.pointerId))releaseHeld(e);
   if(!personal&&(e.movementX||e.movementY))input(e);
  },capture);
- window.addEventListener('lostpointercapture',e=>{if(!e.buttons)release(e)},capture);
+ window.addEventListener('lostpointercapture',e=>{if(!e.buttons)releaseHeld(e)},capture);
  // El escenario marca el arrastre y el pellizco. Solo el movimiento de
  // cámara reinicia el plazo. La letra y los controles tienen gestos propios.
  window.addEventListener('focus',sync);
@@ -415,5 +415,5 @@ const idleOrbit=(()=>{
  if(pipGuide)changes.observe(pipGuide,{attributeFilter:['open']});
  for(const el of [results,overlay,trace])changes.observe(el,{attributeFilter:['hidden']});
  for(const el of [app,plane,stage])changes.observe(el,{attributeFilter:['class']});
- return {sync,reset,activity,isPeek,visibility,seek,cancelSeek,setPersonal,get moving(){return !personal&&!!(frame||wake)}};
+ return {sync,reset,activity,isPeek,visibility,releaseHeld,seek,cancelSeek,setPersonal,get moving(){return !personal&&!!(frame||wake)}};
 })();

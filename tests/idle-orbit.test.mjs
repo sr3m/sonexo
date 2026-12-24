@@ -166,6 +166,12 @@ test('Las lunas enfocadas giran enseguida sin despertar la cámara y respetan la
  events.pointerup(peek);check('running');
  events.pointerdown({pointerId:1});check('paused');
  events.pointerup({pointerId:1});check('running');
+ events.pointerdown({pointerId:2});events.pointerdown({pointerId:3});check('paused');
+ orbit.releaseHeld();check('running');
+ events.pointerup({pointerId:3});check('running');
+ events.pointerdown({pointerId:4});check('paused');
+ env.motion.backgrounded=true;orbit.visibility(true);orbit.releaseHeld();check('paused');
+ env.motion.backgrounded=false;orbit.visibility(false);check('running');
  view.canMove=false;orbit.activity();check('paused');
  view.canMove=true;orbit.activity();check('running');
  env.overlay.hidden=false;events.changed();check('paused');

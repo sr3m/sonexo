@@ -31,13 +31,15 @@ function fixture({mobile=false,depth=0,saveData=false,memory=8,clock={}}={}){
  const records=Array.from({length:8},()=>({depth,parent:-1}));
  const graph={w:mobile?390:1366,leader:4,records,bands:{[depth]:records.map((_,i)=>i)},
   mounted:new Map([[depth,{group,lines}]])};
- const changes=[],record=name=>hidden=>changes.push([name,hidden]);
+ const changes=[],record=name=>hidden=>changes.push([name,hidden]),interrupted=[];
  const env={app,stage,plane,audio,graph,reduced,document,window,visibleDepth:depth,...clock,
-  idleOrbit:{visibility:record('orbit')},scheduleLyricAffinity:{visibility:record('lyrics')},mapVisibility:record('map'),
+  cancelMapGestures:()=>interrupted.push('map'),myOrbit:{releaseAll:()=>interrupted.push('personal')},
+  idleOrbit:{visibility:record('orbit'),releaseHeld:()=>interrupted.push('clock')},
+  scheduleLyricAffinity:{visibility:record('lyrics')},mapVisibility:record('map'),
   palettes:[],loopMotion:{visibility:record('loop'),project(){},release(){}},read:()=>false,limit:(v,a,b)=>Math.max(a,Math.min(v,b))};
  const motion=Function(...Object.keys(env),source+';return motion')(...Object.values(env));
  motion.refresh();
- return {motion,app,lights,document,window,changes,reduced,connection,data,background:app.first,plane,stage,graph,
+ return {motion,app,lights,document,window,changes,interrupted,reduced,connection,data,background:app.first,plane,stage,graph,
   created:()=>created,canvases:()=>canvases,element};
 }
 
@@ -58,6 +60,26 @@ test('Ocultar, congelar y restaurar la página suspenden el mapa una sola vez ha
  motion.cover(true);
  document.emit('freeze');document.emit('resume');
  assert(motion.suspended&&!motion.backgrounded);
+});
+
+test('Una interrupción libera los dos mapas y el reloj incluso sin pointercancel de WebKit',()=>{
+ const {document,window,interrupted,motion}=fixture();
+ const check=()=>assert.deepEqual(interrupted.splice(0),['map','personal','clock']);
+ const display=covered=>document.emit('sonexo:ios:display',{detail:{covered,saving:false}});
+ display(true);display(true);window.emit('pagehide');document.emit('freeze');
+ check();
+ display(false);window.emit('pageshow');document.emit('resume');
+ assert(!motion.suspended);
+ document.hidden=true;document.emit('visibilitychange');check();
+ document.hidden=false;document.emit('visibilitychange');
+ document.emit('freeze');check();document.emit('resume');
+ window.emit('pagehide');check();window.emit('pageshow');
+ window.emit('orientationchange');check();
+ Object.assign(window,{innerWidth:1180,innerHeight:820});
+ window.emit('resize');check();
+ window.innerHeight-=40;window.emit('resize');
+ assert.deepEqual(interrupted,[]);
+ assert(!motion.backgrounded);
 });
 
 test('Cerrar una hoja de iOS solo reactiva el dibujo si la página ya está visible',()=>{

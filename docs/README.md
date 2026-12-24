@@ -87,6 +87,7 @@ The catalog check compares track positions and ordering with the original filter
 6. Check startup in portrait, landscape and a narrow iPad window. Test Reduce Motion and large text, open the catalog during loading, then force a network failure and check that **Retry** reveals the map after reconnecting.
 7. On an eligible device, start an album or Affinity Loop and enter system PiP. Switch apps and check two consecutive song changes. Record whether the next song plays and whether the floating window stays open separately. In the iPad simulator, YouTube advanced to the next song in the same iframe while WebKit returned the video to inline mode. Pause and resume, close PiP during lookup and try a single song with continuous playback on and off.
 8. Cancel the system sign-in sheet and verify the app stays signed out. Retry with a test account that has a saved track. Check the track on return and after relaunch. Sign out in the app and confirm an existing Safari session remains active. Repeat with each enabled provider and check the username and password form separately.
+9. Open **My Orbit → Discover** with saved songs. Rotate the device while pinching, open the native catalog and dismiss it. Open a planet, zoom out to show the outer moons, resize the window and switch apps. On return, check that the Sun is round, the moons are moving and the next pinch works. Repeat with Reduce Motion enabled and check that the map stays still.
 
 ## Local name confirmation
 
@@ -384,7 +385,11 @@ The 2D renderer caches the initial angle and radius per record until its layout 
 
 The orbit canvas keeps a temporary sky bitmap only when the actual surface fits within 1,650,000 pixels. Larger surfaces draw the sky directly. Small accumulated movements reuse it. A resize, theme change or incoming nebula invalidates it. Links and beams still draw every frame. Exiting releases the auxiliary surface. Unsupported browsers draw directly.
 
-The Sun’s corona and four plasma waves animate independently of playback. They pause during flights, in the background and in the zoomed-out Discover view. Reduced motion disables them.
+The Sun’s corona, surface and four plasma waves share a clock independent of playback. The six layers keep their phase when the song list refreshes, including in **Discover** and inside a planet’s system. They pause during flights, behind panels and in the background. Reduced motion disables them. If a browser restores an empty canvas context, the renderer repaints the affected layer in place.
+
+The map releases interrupted touches and Safari gestures when the window changes orientation or the map goes into the background. This includes native sheets that cover WebKit without changing document visibility. The drift turns around the panned Sun. Resizing preserves the direction of tilt and updates the keyframes of visible moons in place while their ring assignments stay the same. One or two songs gradually change from a vertical arrangement to a horizontal one as the window widens.
+
+Install the browser engines with `npx playwright install chromium firefox webkit` and run [`node scripts/orbit-motion.mjs`](../scripts/orbit-motion.mjs). The check intercepts requests locally and samples animation times, Sun geometry, recovery from a blank texture, interrupted gestures, rotation, resizing and reduced motion in the minified build.
 
 My Orbit reuses the curved SVG links as CSS motion paths for up to five solar pulses, three in lightweight views and one on constrained devices. The artwork clips to a circle after defocus so the selection ring stays sharp.
 
