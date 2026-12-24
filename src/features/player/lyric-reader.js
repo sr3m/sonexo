@@ -19,18 +19,45 @@ function lyricIndex(cues,time){
 }
 function followLyrics(lines,cues){
  const reader=lines.parentElement,follow=$('followLyrics'),plain=lines.textContent;
- let rows,index=-1,word,timer,tallLine;
+ let rows,index=-1,word,timer,tallLine,frame=0;
  function render(cue){
   const row=document.createElement('div');
   row.dir='auto';
-  if(cue.words){
-   for(const part of cue.words){
-    const span=document.createElement('span');
-    span.textContent=part.text;
-    row.append(span);
-   }
-  }else row.textContent=cue.text;
+  if(cue.text)for(const part of cue.words||[cue]){
+   const span=document.createElement('span');
+   span.textContent=part.text;
+   row.append(span);
+  }
   return row;
+ }
+ // El brillo comparte el reloj de reproducción. No avanzar si el proveedor
+ // se detiene ni medir el texto de nuevo en cada fotograma.
+ function sweep(span,start,end,elapsed){
+  if(reduced.matches)return;
+  function paint(time){
+   const fraction=end>start?limit((time-start)/(end-start),0,1):1;
+   span.style.setProperty('--lyric-fill',(fraction*100).toFixed(2)+'%');
+  }
+  paint(elapsed);
+  if(!isRunning()||elapsed>=end)return;
+  let lastPaint=elapsed;
+  function tick(){
+   frame=0;
+   const time=loopMotion.elapsed(performance.now());
+   if(time<=elapsed||motion.backgrounded||reduced.matches||!isRunning())return;
+   elapsed=time;
+   if(!motion.saving||time-lastPaint>=.032||time>=end){
+    paint(time);
+    lastPaint=time;
+   }
+   if(time<end)frame=requestAnimationFrame(tick);
+  }
+  frame=requestAnimationFrame(tick);
+ }
+ function cancel(){
+  clearTimeout(timer);
+  if(frame)cancelAnimationFrame(frame);
+  frame=0;
  }
  function center(smooth=false){
   if(!rows||!follow.hidden||motion.backgrounded)return;
@@ -59,7 +86,7 @@ function followLyrics(lines,cues){
  const resize=new ResizeObserver(()=>center());
  resize.observe(reader);
  function update(){
-  clearTimeout(timer);
+  cancel();
   if(motion.backgrounded)return;
   // Los fragmentos de la tienda no indican dónde empiezan en la grabación.
   if(!streaming||streaming.service==='spotify'||!sameLyricTrack(currentSample)||!loopMotion.duration){
@@ -94,9 +121,11 @@ function followLyrics(lines,cues){
    if(cue?.text)row.setAttribute('aria-current','true');
    center(smooth);
   }
-  // Entre dos avisos del proveedor, despertar solo al cambiar de línea
-  // o palabra. Si se detiene el reloj, esperar al siguiente aviso.
   const change=Math.min(cues[index+1]?.time??Infinity,words?.[part+1]?.time??Infinity);
+  if(cue?.text&&(!words||word)){
+   sweep(word||row.firstElementChild,words?.[part]?.time??cue.time,Math.min(change,loopMotion.duration),elapsed);
+  }
+  // Mantener el cambio de verso incluso con movimiento reducido.
   if(isRunning()&&Number.isFinite(change)){
    timer=setTimeout(()=>{
     if(loopMotion.elapsed(performance.now())>elapsed)update();
@@ -104,10 +133,12 @@ function followLyrics(lines,cues){
   }
  }
  loopMotion.onTime=update;
+ reduced.addEventListener?.('change',update);
  update();
  return ()=>{
   loopMotion.onTime=null;
-  clearTimeout(timer);
+  reduced.removeEventListener?.('change',update);
+  cancel();
   resize.disconnect();
  };
 }

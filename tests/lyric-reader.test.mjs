@@ -39,19 +39,23 @@ const timed={...row,cues:[
  {time:7,text:'Cuatro'}
 ]};
 async function karaoke({preview=false,another=false}={}){
- let now=0,running=false,timer,observer;
- const scroll=[],motion={backgrounded:false};
+ let now=0,running=false,timer,observer,frame,change;
+ const scroll=[],motion={backgrounded:false},reduced={matches:false,
+  addEventListener(type,fn){change=fn},removeEventListener(type,fn){if(change===fn)change=null}};
  const createElement=()=>{
   const classList=new Set();
   classList.remove=classList.delete;
   return {children:[],classList,offsetHeight:24,
-   append(el){this.children.push(el)},
+   style:{setProperty(name,value){this[name]=value}},
+   get firstElementChild(){return this.children[0]},
+   append(el){this.children.push(el);this.textContent=(this.textContent||'')+el.textContent},
    setAttribute(name,value){this[name]=value},removeAttribute(name){delete this[name]}};
  };
  const reader={clientHeight:60,scrollHeight:300,focus(){},scrollTo:options=>scroll.push(options),
   addEventListener(type,fn){this[type]=fn}};
- const env={document:{createElement},motion,loopOn:false,graph:null,reduced:{matches:false},
+ const env={document:{createElement},motion,loopOn:false,graph:null,reduced,
   performance:{now:()=>now},isRunning:()=>running,
+  requestAnimationFrame(fn){frame=fn;return 1},cancelAnimationFrame(){frame=null},
   setTimeout(fn,delay){return timer={fn,delay}},clearTimeout(id){if(id===timer)timer=null},
   ResizeObserver:class {constructor(fn){observer=fn}observe(){}disconnect(){observer=null}}
  };
@@ -70,6 +74,9 @@ async function karaoke({preview=false,another=false}={}){
   active:()=>lines.children.find(r=>r['aria-current']==='true'),
   running(on){running=on;clock.sync()},
   hidden(on){motion.backgrounded=on;clock.visibility(on)},
+  reduce(on){reduced.matches=on;change?.()},
+  advance(ms){now+=ms;const fn=frame;frame=null;fn?.()},
+  get frame(){return frame},get change(){return change},
   tick(){const {fn,delay}=timer;now+=delay;fn()},
   get timer(){return timer},get resize(){return observer}
  };
@@ -96,7 +103,41 @@ test('El reloj del reproductor resalta línea y palabra, se congela en pausa y p
  k.hidden(false);assert.equal(k.active(),last);
  k.seek(5);assert(k.timer);
  k.$('closeLyrics').onclick();
- assert(!k.timer&&!k.resize&&!k.loopMotion.onTime);
+ assert(!k.timer&&!k.frame&&!k.change&&!k.resize&&!k.loopMotion.onTime);
+});
+
+test('El brillo usa el tiempo de cada palabra o del verso y se congela en pausa',async()=>{
+ const k=await karaoke(),[first,,line]=k.lines.children;
+ const fill=span=>span.style['--lyric-fill'];
+ assert.equal(fill(line.firstElementChild),'0.00%');
+ k.running(true);k.advance(125);
+ assert.equal(fill(line.firstElementChild),'50.00%');
+ k.running(false);assert(!k.frame);
+ k.advance(500);
+ assert.equal(fill(line.firstElementChild),'50.00%');
+ k.seek(6.125);assert.equal(fill(line.children[1]),'50.00%');
+ k.seek(3);assert.equal(fill(first.firstElementChild),'50.00%');
+ k.running(true);k.advance(750);k.advance(50);
+ assert.equal(fill(first.firstElementChild),'87.50%');
+ assert(!k.frame);
+ k.seek(3.9);assert(k.frame);
+ k.hidden(true);assert(!k.frame);
+ k.hidden(false);assert(k.frame);
+ k.loopMotion.resetTrack();assert(!k.frame);
+});
+
+test('Con movimiento reducido se siguen las palabras sin animar el brillo',async()=>{
+ const k=await karaoke(),line=k.active();
+ k.running(true);assert(k.frame);
+ k.reduce(true);assert(!k.frame);
+ k.tick();
+ assert(line.children[1].classList.has('sung'));
+ assert(!k.frame);
+ assert.equal(line.children[1].style['--lyric-fill'],undefined);
+ k.reduce(false);assert(k.frame);
+ assert.equal(line.children[1].style['--lyric-fill'],'0.00%');
+ k.$('closeLyrics').onclick();
+ assert(!k.frame&&!k.change);
 });
 
 test('Se puede leer otra estrofa y volver al verso actual sin interrumpir el resaltado',async()=>{

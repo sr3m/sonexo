@@ -419,7 +419,7 @@ Each field accepts 2–48 elements or an empty value. Clear both and save to res
 
 ### Lyrics
 
-Open **Lyrics** while listening on YouTube, Apple Music or SoundCloud. When [LRCLIB](https://lrclib.net/) provides timestamps, the reader highlights the current line and scrolls with the song. Word timings also highlight the word being sung. Scroll to read ahead and select **Follow** to return to the current line. Pausing holds the highlight and seeking moves it.
+Open **Lyrics** while listening on YouTube, Apple Music or SoundCloud. When [LRCLIB](https://lrclib.net/) provides timestamps, the current line grows slightly and the app’s accent color sweeps across it. The highlight follows word timings when available. With line timings alone, it moves evenly until the next line. Pause to hold your place or seek to jump to another verse. Scroll to read ahead and select **Follow** to return to the current line.
 
 The [server](api/lyrics.js) checks title, artist and album, preferring exact matches and rejecting incompatible editions. Lyrics without timestamps and Apple previews with an unknown starting point stay readable as plain text. The reader distinguishes instrumental recordings, missing text and service errors. Resize from a lower corner, use arrow keys with the handle focused or double-click to reset.
 

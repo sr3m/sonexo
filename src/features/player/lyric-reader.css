@@ -40,32 +40,59 @@
   mask-image: linear-gradient(transparent, black 12px, black calc(100% - 14px), transparent);
 }
 #lyricLines.synced {
-  --highlight: color-mix(in srgb, var(--accent) 74%, white);
-  color: #b5b5c3;
-  font-weight: 600;
+  color: #a2a2b0;
+  --lyric-fill: 100%;
+  --lit: color-mix(in srgb, var(--accent) 74%, white);
+  --waiting: color-mix(in srgb, var(--accent) 32%, #9191a1);
+  --shine: color-mix(in srgb, var(--accent) 25%, white);
 }
+/* Reservar el tamaño del verso activo para que no cambien los saltos
+   de línea ni la posición de los demás versos al avanzar. */
 #lyricLines.synced > div {
-  padding: .14em .1em .14em .65em;
+  font-size: 1.12em;
+  line-height: 1.35;
+  padding-block: .25em;
   position: relative;
-  transition: color .16s;
+  transform-origin: left center;
+  transition: color .25s, scale .32s var(--ease);
 }
+#lyricLines.synced > div:dir(rtl) { transform-origin: right center; --sweep: to left }
 #lyricLines.synced > div:empty { height: .65em }
-#lyricLines.synced > div[aria-current] { color: var(--highlight) }
+#lyricLines.synced > div:not([aria-current]) { scale: .89 }
+#lyricLines.synced > div[aria-current] { color: var(--lit) }
 #lyricLines.synced > div[aria-current]::before {
   content: '';
   position: absolute;
-  inset-block: .35em;
-  inset-inline-start: 0;
+  inset-block: .38em;
+  inset-inline-start: -.55em;
   width: 3px;
   border-radius: 3px;
   background: var(--accent);
 }
-#lyricLines.synced > div[aria-current] span { color: #fff }
 #lyricLines.synced > div[aria-current] .sung {
-  color: var(--highlight);
   text-decoration: underline;
   text-decoration-thickness: .1em;
   text-underline-offset: .17em;
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  @supports (background-clip: text) and (color: color-mix(in srgb, red, white)) {
+    #lyricLines.synced > div[aria-current] .sung ~ span { color: var(--waiting) }
+    /* Un fondo continuo sobre texto en línea recorre también los versos que se parten. */
+    #lyricLines.synced > div[aria-current] :is(.sung, span:only-child) {
+      background-image: linear-gradient(var(--sweep, to right),
+        var(--lit) calc(var(--lyric-fill) - .9em), var(--shine) var(--lyric-fill),
+        var(--waiting) calc(var(--lyric-fill) + .9em));
+      background-clip: text;
+      color: transparent;
+      text-decoration: none;
+    }
+    #lyricLines.synced > div[aria-current] .sung {
+      text-shadow: 0 0 .45em color-mix(in srgb, var(--accent) 36%, transparent);
+    }
+  }
+}
+@media (max-height: 625px) {
+  #lyricLines.synced > div { line-height: 1.25; padding-block: .16em }
 }
 #lyricSource a { min-height: 40px; color: var(--accent); font-size: .85rem }
 @media (max-width: 680px) {

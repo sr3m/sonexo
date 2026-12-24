@@ -61,3 +61,15 @@ test('El halo de la canción y del planeta activo hereda la paleta de las conexi
   assert.doesNotMatch(rule,/#[\da-f]{3,8}\b|rgba?\(/i);
  }
 });
+
+test('La letra sincronizada usa el acento de la app y amplía sin cambiar los saltos de línea',()=>{
+ const styles=file('features/player/lyric-reader.css');
+ for(const shade of ['lit','waiting','shine']){
+  assert.match(styles,new RegExp('--'+shade+':[^;]*var\\(--accent\\)'));
+ }
+ const line=styles.match(/#lyricLines\.synced > div\[aria-current\]\s*\{([^}]+)\}/)?.[1];
+ assert.match(line,/color:\s*var\(--lit\)/);
+ assert.doesNotMatch(line,/font-size/);
+ assert.match(styles,/> div:not\(\[aria-current\]\)\s*\{[^}]*scale:\s*0?\.\d+/);
+ assert.match(styles,/prefers-reduced-motion: no-preference[\s\S]*forced-colors: none[\s\S]*linear-gradient\([^;]*var\(--lyric-fill\)[^;]*;\s*background-clip: text/);
+});

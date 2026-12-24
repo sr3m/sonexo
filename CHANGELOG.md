@@ -23,6 +23,7 @@
 - **Minor** Show song sharing options above the web player’s Share button on large screens.
 - **Minor** Show Play and Pause beside a moon on hover or keyboard focus in an open My Orbit planet.
 - **Important** Highlight the current lyric line and timed words during playback, with automatic scrolling and a Follow button after manual scrolling.
+- **Minor** Enlarge the current lyric line and sweep the app’s accent color across it, following word timestamps when available.
 
 ## 1.1.8 · 2026-12-21
 
