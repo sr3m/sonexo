@@ -17,8 +17,11 @@
 - **Important** Add an iPhone CarPlay audio scene with Sonexo affinity maps, My Orbit, a MusicKit queue and Now Playing.
 - **Important** Offer a YouTube Music link or search from the Sonexo CarPlay song list and let listeners choose a default player.
 - **Important** Highlight the current lyric line and timed words during playback, with automatic scrolling and a Follow button after manual scrolling.
-- **Minor** Keep the lyrics window still on click and restore its default position and size when it reopens.
 - **Important** Speed up startup, search and map rotation across screen sizes, and keep damaged library records from blocking the home page.
+
+## 1.1.10 · 2026-12-24
+
+- **Minor** Keep the lyrics window still on click and restore its default position and size when it reopens.
 - **Minor** Show lyrics directly below the reader heading and keep track details and playback controls in the main player.
 - **Minor** Center lyrics above the entire desktop player when a video is docked.
 - **Minor** Match the desktop player width and center the active lyric in a compact three- or five-line reader.
@@ -27,6 +30,7 @@
 - **Minor** Resume lyric tracking after an interrupted seek, rotation or native sheet and pace animation updates in Low Power Mode.
 - **Minor** Keep Expand and Picture in Picture reachable together on small phones and in landscape.
 - **Minor** Show the Lyrics button beside Affinity Loop on mobile and keep the controls round when the queue appears.
+- **Minor** Start each karaoke line in a light tint and fill it with the color of the galaxy connections as the song advances.
 
 ## 1.1.9 · 2026-12-24
 
