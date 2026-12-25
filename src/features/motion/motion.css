@@ -276,9 +276,20 @@ main.orbitLite #stage #plane .band .node .art { filter: none !important; transit
    No iniciar otra transición entre cada par de cuadros. */
 main.orbitMoving #plane .wire .route,
 main.orbitMoving #stage #plane .band .node .art { transition: none !important }
-main.orbitMoving + #transportDock {
-  --player-blur: none;
-  --player-glass: #151620ed;
+@media (width > 680px) and (not (pointer:coarse)) {
+  main.orbitMoving + #transportDock {
+    --player-blur: none;
+    --player-glass: #151620ed;
+  }
+}
+/* En pantallas táctiles no componer capas de desenfoque hasta que el
+   reloj de la galaxia confirme la cadencia. Mantener color y escala. */
+@media (max-width:680px), (pointer:coarse) {
+  body:not(.smoothOrbit) :is(
+    #plane .band .node .art,
+    #orbitPlanets .outOfFocus > :is(.art,.ic),
+    #lyricLines.synced > div
+  ) { filter: none !important }
 }
 
 /* En 2D, la malla completa y las conexiones giran en el mismo plano.

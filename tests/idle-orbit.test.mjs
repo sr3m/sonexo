@@ -8,9 +8,10 @@ function setup(space=false,sample={id:'song',t:'A'},project=null,PerformanceObse
  const events={},timers=new Map(),frames=new Map(),camera={ms:0,pitch:0,shear:0};
  let now=0,next=0,angle=0,requests=0;
  const listen={addEventListener:(name,callback)=>events[name]=callback};
- const classes=new Set();
+ const classes=new Set(),bodyClasses=new Set();
+ const body={classList:{toggle:(k,on)=>on?bodyClasses.add(k):bodyClasses.delete(k),contains:k=>bodyClasses.has(k)}};
  const env={
-  PerformanceObserver,trace:{hidden:true},$:(id)=>id==="trace"?env.trace:{hidden:true},window:listen,document:{...listen,hidden:false},
+  PerformanceObserver,trace:{hidden:true},$:(id)=>id==="trace"?env.trace:{hidden:true},window:listen,document:{...listen,hidden:false,body},
   app:{...listen,classList:{toggle:(k,on)=>on?classes.add(k):classes.delete(k)}},
   performance:{now:()=>now},MutationObserver:class{constructor(fn){events.changed=fn}observe(){}},
   setTimeout:(fn,delay)=>{timers.set(++next,{fn,due:now+delay});return next},
@@ -848,6 +849,59 @@ for(const space of [false,true])test('El mapa '+(space?'3D':'2D')+' supera el l�
  assert.equal(pixels(),12000000);
  events.drag(true);
  assert.equal(env.motion.orbitDetail,null);
+});
+
+test('Los filtros móviles exigen 60 Hz sostenidos aunque la resolución ya sea máxima',()=>{
+ const create=Function(source.split('const idleOrbit=')[0]+';return orbitBudget')();
+ for(const hz of [30,50,58,59,59.94,60,90,120]){
+  const budget=create(true,false);
+  const frames=n=>{for(let i=0;i<n;i++)budget.sample(1000/hz,false)};
+  const count=Math.ceil(.75*hz);
+  frames(2*count-1);
+  assert.equal(budget.blur,false);
+  frames(1);
+  assert.equal(budget.blur,hz>=59.94);
+  frames(6*count);
+  assert.equal(budget.blur,hz>=59.94);
+  budget.sample(100,false);
+  assert.equal(budget.blur,false);
+  frames(4*count);
+  assert.equal(budget.blur,false);
+  frames(8*count);
+  assert.equal(budget.blur,hz>=59.94);
+  budget.slowInteraction();
+  assert.equal(budget.blur,false);
+ }
+});
+
+test('El desenfoque usa el reloj existente y se apaga con caídas, gestos, ahorro y suspensión',()=>{
+ const {env,orbit,events,step,pending}=setup(true);
+ env.motion.lightweight=true;
+ const on=()=>env.document.body.classList.contains('smoothOrbit');
+ const frames=(n,hz=60)=>{for(let i=0;i<n;i++)step(1000/hz)};
+ orbit.sync();step(5000);
+ assert(!on());
+ frames(90);
+ assert(on());
+ assert.equal(pending(),1);
+ frames(44,58);
+ assert(!on());
+ frames(600);
+ assert(on());
+ events.drag(true);
+ assert(!on());
+ events.drag(false);step(5000);frames(90);
+ assert(on());
+ orbit.visibility(true);
+ assert(!on());
+ orbit.visibility(false);
+ assert(!on());
+ frames(90);
+ assert(on());
+ env.motion.saving=true;frames(1);
+ assert(!on());
+ frames(180);
+ assert(!on());
 });
 
 test('El detalle cede ante caídas sostenidas y se recalibra al cambiar de pantalla',()=>{

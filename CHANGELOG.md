@@ -26,6 +26,7 @@
 - **Minor** Give the sung red text a subtle glow on the current line in Classic.
 - **Minor** Give Lyrics a translucent background that softly blurs the map behind the words.
 - **Minor** Start loading the first chart cover or signed-in profile without a separate script download.
+- **Minor** Keep mobile covers and controls clear until the map sustains 60 fps and isolate the player background from video.
 
 ## 1.1.10 · 2026-12-24
 
