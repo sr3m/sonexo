@@ -98,12 +98,21 @@
   gap: 3px 14px;
   align-items: center;
   padding: 8px 12px 8px 8px;
-  background: var(--player-glass);
-  -webkit-backdrop-filter: var(--player-blur);
-  backdrop-filter: var(--player-blur);
   border: 1px solid #ffffff24;
   box-shadow: 0 8px 32px #0007;
   border-radius: 22px;
+  /* Un filtro sobre el contenedor impediría a Letras ver el mapa detrás. */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    border-radius: inherit;
+    background: var(--player-glass);
+    -webkit-backdrop-filter: var(--player-blur);
+    backdrop-filter: var(--player-blur);
+  }
   & #mediaDock, & #mediaDock > #youtubeDock, & #player {
     display: contents;
     container-type: normal;

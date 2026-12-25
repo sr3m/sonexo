@@ -10,7 +10,7 @@ function setup(language='es',mode='style',store={}){
  const atlas=['genres','artists'].includes(mode)?{kind:mode,key:'rock'}:null;
  const state={draws:[],errors:[],store,trail:[{atlas}],options:[],inputs:[]};
  const els={};
- const env={mode,refreshLoopAffinity:()=>state.refreshed=true,appearance:{controls:()=>'',bind:()=>{}},graph:{atlas},trail:state.trail,at:0,renderId:1,suggestionCache:null,
+ const env={mode,refreshLoopAffinity:()=>state.refreshed=true,appearance:{controls:key=>'<div data-look="'+key+'"></div>',bind:()=>{}},graph:{atlas},trail:state.trail,at:0,renderId:1,suggestionCache:null,
   cur:atlas?null:{t:mode==='tracks'?'':'Song',a:{tracks:['Song']}},active:atlas?null:[],
   read:(k,def)=>store[k]??def,save:(k,val)=>store[k]=val,
   $:k=>els[k],panel:{querySelectorAll:q=>q==='input[data-w]'?state.inputs:q==='[data-preset]'?state.options:[]},
@@ -37,6 +37,8 @@ function setup(language='es',mode='style',store={}){
 test('Los cinco perfiles ajustan los ocho controles sin guardar hasta confirmar, en ambos idiomas',()=>{
  for(const lang of ['en','es']){
   const {state,defaultWeights,selected,select,vals,weights,els}=setup(lang);
+  assert.match(state.html,/data-look="covers"/);
+  assert.doesNotMatch(state.html,/data-look="theme"/);
   assert.deepEqual(selected(),['original']);assert.deepEqual(vals(),defaultWeights);
   assert.deepEqual(state.options.map(o=>o.name),lang==='es'?['Original','Ritmo','Armonía','Letra','Estilo','Manual']:
    ['Original','Rhythm','Harmony','Lyrics','Style','Manual']);

@@ -10,6 +10,14 @@
   z-index: 13;
   overflow: hidden;
   background: #15151d;
+  /* Desenfocar solo la escena detrás del lector, nunca el texto ni sus controles. */
+  @supports (color: color-mix(in srgb, black, white)) and ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    @media (prefers-contrast: no-preference) {
+      background: color-mix(in srgb, var(--player-glass) 80%, var(--neon-surface, #15151d));
+      -webkit-backdrop-filter: var(--player-blur);
+      backdrop-filter: var(--player-blur);
+    }
+  }
   border: 1px solid #ffffff29;
   border-radius: 17px;
   box-shadow: 0 12px 42px #0003;
@@ -94,7 +102,6 @@
       width: var(--player-width, calc(100% - 12px));
       margin: var(--map-top) 0 4px;
       border-radius: var(--mobile-radius,16px);
-      background: #14151d;
     }
     #mediaDock #youtubeDock:not(.floating):has(~ #lyricDock:not([hidden])) {
       align-self: center;
@@ -109,7 +116,7 @@
 }
 @media (max-width:680px) and (orientation:portrait) {
   body:has(#lyricDock:not([hidden])) #youtubeDock #youtubeOptions { display: none }
-  #mediaDock #lyricDock:not([hidden]) { background: #14151d; box-shadow: none }
+  #mediaDock #lyricDock:not([hidden]) { box-shadow: none }
   #mediaDock > #youtubeDock:is([hidden],.floating) ~ #lyricDock:not([hidden]) { margin-bottom: 8px }
   #lyricDock .lyricHead { flex: none; height: var(--lyric-head); padding: 0 5px 0 14px; gap: 7px }
   #lyricDock #closeLyrics { width: 44px; height: 100% }

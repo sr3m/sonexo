@@ -196,7 +196,7 @@
 @media (max-width: 680px) and (orientation: portrait) {
   #bestMatch { padding: 0 12px }
   .mobileMenu { padding-inline: 0 }
-  .mobileMenu button { font-size: 15px }
+  .mobileMenu > button { font-size: 15px }
   .mobileMenu button[data-action="saved"] {
     border-radius: 0;
     border-top: 1px solid #ffffff14;

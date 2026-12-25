@@ -41,6 +41,13 @@ async function checkLyrics(page) {
   assert.match(await line.evaluate(el => getComputedStyle(el).filter), /#lyricGlow/);
   assert.equal(await page.locator('filter#lyricGlow feGaussianBlur').count(), 1);
   const {width,height} = page.viewportSize();
+  const backdrop = () => page.locator('#lyricDock').evaluate(el => {
+    const style = getComputedStyle(el);
+    return style.backdropFilter || style.webkitBackdropFilter;
+  });
+  assert.equal(await backdrop(), width <= 680 ? 'blur(6px)' : 'blur(10px)');
+  // A filter on the video container would hide the map from the reader.
+  assert.equal(await page.locator('main + #transportDock').evaluate(el => getComputedStyle(el).backdropFilter), 'none');
   const centered = async () => {
     await page.waitForFunction(() => {
       const reader = document.querySelector('.lyricReader').getBoundingClientRect();
@@ -105,6 +112,9 @@ async function checkLyrics(page) {
   assert.equal(await lyrics.getAttribute('aria-pressed'), 'false');
   await lyrics.tap();
   await line.waitFor();
+  await page.emulateMedia({contrast:'more'});
+  assert.equal(await backdrop(), 'none');
+  await page.emulateMedia({contrast:'no-preference'});
   await page.locator('#closeLyrics').tap();
   assert.equal(await lyrics.getAttribute('aria-pressed'), 'false');
   await page.evaluate(() => {
@@ -424,6 +434,14 @@ async function check(device, width, height, locale) {
     assert.equal(state, undefined);
   }
   await page.evaluate(() => document.getElementById('mobileMore').click());
+  const theme = page.locator('.mobileMenu [data-look="theme"]');
+  assert.deepEqual(await theme.allTextContents(), locale === 'es-DO' ? ['Clásico','Neón'] : ['Classic','Neon']);
+  for (const pick of ['neon','classic']) {
+    const button = page.locator('.mobileMenu [data-pick="' + pick + '"]');
+    await button.tap();
+    assert.equal(await button.getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('html').getAttribute('data-theme'), pick);
+  }
   const car = page.locator('#panel [data-action="iosCarPlay"]');
   if (device === 'iPhone') {
     assert.equal(await car.locator('span').textContent(), 'CarPlay');

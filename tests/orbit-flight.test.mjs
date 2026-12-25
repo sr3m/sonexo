@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
 const source=readFileSync(new URL('../src/features/share/orbit-flight.js',import.meta.url),'utf8');
+const skySource=readFileSync(new URL('../src/features/share/flight-sky.js',import.meta.url),'utf8');
 function fixture({enabled=true,saving=false,hidden=false,launch=false,enter=false,exit=false}={}){
  const classes=new Set(),events=new Map(),calls=[],crossings=[],jets=[],bursts=[],disks=[];
  const classList={add:name=>classes.add(name),contains:name=>classes.has(name),
@@ -33,6 +34,42 @@ test('Compact flight follows the display refresh rate and honors data saver',()=
   const trip=fixture({enter:true,saving});
   for(let i=0;i<hz;i++)trip.step(i*1000/hz);
   assert.equal(trip.draws(),saving?30:hz);
+ }
+});
+
+test('The ignition halo expands evenly and fades before either destination mounts',()=>{
+ const sky=Function(skySource+';return flightSky')();
+ for(const enter of [true,false])for(const hz of [30,60,120]){
+  const trip=fixture({enter,launch:!enter,saving:hz===30});
+  const frames=[],stack=[];
+  const ctx={
+   globalAlpha:1,save(){stack.push(this.globalAlpha)},restore(){this.globalAlpha=stack.pop()},
+   translate(){},scale(){},
+   createRadialGradient(x,y,inner,cx,cy,r){
+    return {addColorStop(at){if(at===.89)this.rim=r*at}};
+   },
+   fillRect(){
+    if(this.fillStyle.rim)frames.push({r:this.fillStyle.rim,alpha:this.globalAlpha});
+   }
+  };
+  const {impulse}=sky(ctx,390,844,true);
+  const destination=enter?'home':'destination';
+  for(let i=0;i<2*hz;i++){
+   trip.step(i*1000/hz);
+   const burst=trip.bursts.at(-1);
+   if(!burst)continue;
+   const {x,y,power,phase}=burst;
+   if(phase===1)break;
+   assert.ok(!trip.calls.includes(destination));
+   impulse(x,y,power,phase);
+  }
+  assert.ok(trip.calls.includes(destination));
+  assert.ok(frames.length>=hz*.4);
+  const step=frames[1].r-frames[0].r;
+  assert.ok(step>0&&frames.at(-1).r>844*.715);
+  for(let i=1;i<frames.length;i++)assert.ok(Math.abs(frames[i].r-frames[i-1].r-step)<.01);
+  assert.ok(frames[0].alpha<.06&&frames.at(-1).alpha<.02);
+  assert.ok(frames.some(frame=>frame.alpha>.4));
  }
 });
 
@@ -196,6 +233,8 @@ test('Map launch moves the stage aside, fires the ship and lands without waiting
  assert.ok(trip.jets.length>0);
  assert.match(trip.stage.style.translate,/^-/);
  trip.step(780);
+ assert.deepEqual(trip.calls,['open']);
+ trip.step(900);
  assert.deepEqual(trip.calls,['open','home']);
  assert(!trip.stage.style.scale&&!trip.stage.style.translate&&!trip.stage.style.opacity);
  trip.step(1720);trip.step(2190);
@@ -250,13 +289,12 @@ test('The outward disk loads independently, once, and is absent on a return-only
 });
 
 test('Launch and dive draw through missing and late disk artwork without rebuilding the spiral',()=>{
- const code=readFileSync(new URL('../src/features/share/flight-sky.js',import.meta.url),'utf8');
  const disk={image:{},ready:false};
  let tiles=0,draws=0;
  const ctx={globalAlpha:1,save(){},restore(){},scale(){},translate(){},rotate(){},
   createRadialGradient(){return {addColorStop(){}}},fillRect(){},
   drawImage(image){if(image===disk.image)draws++}};
- const sky=Function('flightBackdrop','solarCanvas',code+';return flightSky')(disk,()=>{
+ const sky=Function('flightBackdrop','solarCanvas',skySource+';return flightSky')(disk,()=>{
   tiles++;return {getContext:()=>ctx};
  })(ctx,390,844,true);
  sky.galaxy(195,240,100,0,0,.5);
@@ -268,8 +306,7 @@ test('Launch and dive draw through missing and late disk artwork without rebuild
 });
 
 test('A star field skips distant trails while retaining visible points and curves',()=>{
- const code=readFileSync(new URL('../src/features/share/flight-sky.js',import.meta.url),'utf8');
- const sky=Function(code+';return flightSky')();
+ const sky=Function(skySource+';return flightSky')();
  let strokes=0,points=0;
  const ctx={globalAlpha:1,save(){},restore(){},translate(){},beginPath(){},moveTo(){},
   quadraticCurveTo(){},stroke(){strokes++},fillRect(){points++}};

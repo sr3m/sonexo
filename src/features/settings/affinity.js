@@ -70,7 +70,7 @@ function settings(){
   const rows=active.map(({v,reasons},i)=>'<button class="result detailRow" data-num="'+i+'">'+picture(v.a)+'<span class="desc"><b>'+esc(v.title)+'</b><small>'+esc(v.artist)+'</small><small class="whyText">'+esc(reasons.slice(0,3).map(musicTerm).map(cap).join(' · '))+'</small></span></button>').join('');
   results='<div class="meta"><strong>'+count+' '+countLabel+'</strong><span>'+(mode==='sound'?'AcousticBrainz':mode==='community'?'ListenBrainz':title)+'</span></div>'+rows;
  }
- showPanel(orbit?tr('Ajustar afinidad','Adjust affinity'):tr('Conexiones','Connections'),'tune','<div class="instructions prefs">'+appearance.controls()+'<h3>'+title+'</h3><p>'+intro+'</p>'+artistControl+
+ showPanel(orbit?tr('Ajustar afinidad','Adjust affinity'):tr('Conexiones','Connections'),'tune','<div class="instructions prefs">'+appearance.controls('covers')+'<h3>'+title+'</h3><p>'+intro+'</p>'+artistControl+
   '<div class="affinityPresets" role="group" aria-label="'+tr('Modos de afinidad','Affinity modes')+'">'+buttons+'</div>'+
   '<p id="presetHint" aria-live="polite"></p>'+languageControl+'<div class="weightGrid">'+sliders+'</div>'+
   '<div class="actions"><button id="apply" class="primary">'+(orbit?tr('Aplicar','Apply'):tr('Aplicar al mapa','Apply to map'))+'</button><button id="defaults">'+tr('Restablecer','Reset')+'</button></div>'+

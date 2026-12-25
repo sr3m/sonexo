@@ -78,6 +78,8 @@ The guides work without JavaScript. Examples open the corresponding song, artist
 
 Press **/** to search. In Artists or Genres, search for a performer or genre. In Songs and Albums, enter a title, an artist or both. Hover or focus a control to see its name. The transparent [header](src/styles/header.css) moves actions into **More options** as space runs out. **Map type** groups the four views on compact layouts. Phones put Albums, Songs, Genres and Artists in the bottom bar, with Search in its own circle and More at the top.
 
+Open **More options → Theme** just below your profile to switch between **Classic** and **Neon**. The colors change immediately. To change the shape of the covers, use **Adjust affinity → Covers**.
+
 Choose English, Spanish or **Device language** in the header or More options. Automatic mode tries device preferences in order, falling back to Spanish. Switching languages keeps playback and scores intact. Titles and artist credits retain their original spelling. The [song language filter](src/core/song-language.js) operates independently.
 
 ## Run with Node.js
@@ -210,7 +212,7 @@ The Sun keeps moving in **Discover** and when you open a planet. You can rotate 
 
 > *Your gravity. Your journey. Your music.*
 
-Select the gold person beside the 3D cube on desktop or the three-dot menu on mobile. A short spacecraft flight takes you to your Sun while Sonexo prepares the moons in small batches. Tap the Sun to recenter. Close My Orbit to return through a black hole to the same map and zoom. Choose **Skip** or press Escape during either trip to arrive immediately. Reduced motion skips both trips. Exploring a song opens its map directly.
+Select the gold person beside the 3D cube on desktop or the three-dot menu on mobile. As the spacecraft takes off, a halo expands smoothly across the stars. Sonexo then prepares the moons in small batches as you approach your Sun. Tap the Sun to recenter. Close My Orbit to return through a black hole to the same map and zoom. Choose **Skip** or press Escape during either trip to arrive immediately. Reduced motion skips both trips. Exploring a song opens its map directly.
 
 On large displays and devices that struggle to draw the map, the nebula and distant stars stay still while the planets and beams keep moving. Search keeps the covers in place when online results match the local list. Playback controls reuse their icons until the playback state changes.
  Like a search result or save a track to add it immediately. When signed in, starting play **21** adds a track automatically without liking or saving it. Pausing and resuming count as a single play. Search selections influence ranking.
@@ -420,7 +422,7 @@ Each field accepts 2–48 elements or an empty value. Clear both and save to res
 
 ### Lyrics
 
-Open **Lyrics** while listening on YouTube, Apple Music or SoundCloud. The words appear directly below the **Lyrics** heading. The player shows the song title and playback controls.
+Open **Lyrics** while listening on YouTube, Apple Music or SoundCloud. The words appear directly below the **Lyrics** heading. A lightly tinted panel blurs the galaxy behind the text. The player shows the song title and playback controls.
 
 When [LRCLIB](https://lrclib.net/) provides timestamps, the current line appears 25% larger than the surrounding lines and starts in a light tint. A soft highlight follows the words. In Classic, the sung text turns red and keeps a faint glow until the line changes. In Neon, it turns blue. Surrounding lines soften with distance. The highlight follows word timings when available. With line timings alone, the color moves across the text at an estimated pace based on the time until the next line. Pause to hold your place or seek to jump to another verse. Scroll to bring all lines into focus, then select **Follow** to return to the current line.
 
@@ -713,7 +715,7 @@ Count each improvement once across commits, implementation, tests and documentat
 
 Sonexo targets a [Vercel Real Experience Score](https://vercel.com/docs/speed-insights/metrics) **above 95** at P75 for desktop and mobile separately. Before release, run `npx playwright install chromium` once and `npm run perf` to check local loading, layout and interaction budgets on desktop, phone and tablet layouts. Verify the field score in Speed Insights after deployment. [Performance checks](docs/README.md#speed-insights)
 
-The first page includes the toolbar icons. A new guest can load the selected cover while the map downloads. Returning listeners keep their own selection and history. Help and the story editor load on demand. Search reuses matching rows and requests smaller thumbnails. The rotating map can keep the sky on a separate layer while it redraws the links.
+The first page includes the toolbar icons and starts loading one chart cover for a new guest or the profile for a signed-in listener without an extra script download. Returning listeners keep their own selection and history. Help and the story editor load on demand. Search reuses matching rows and requests smaller thumbnails. The rotating map can keep the sky on a separate layer while it redraws the links.
 
 Enable [Web Analytics](https://vercel.com/docs/analytics/quickstart) on Vercel and deploy. [Speed Insights](https://vercel.com/docs/speed-insights/quickstart) also loads from the app's domain. The framework-free integration in [main.js](src/main.js) uses no custom events or keys.
 

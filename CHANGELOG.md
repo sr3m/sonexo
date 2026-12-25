@@ -18,10 +18,14 @@
 - **Important** Offer a YouTube Music link or search from the Sonexo CarPlay song list and let listeners choose a default player.
 - **Important** Highlight the current lyric line and timed words during playback, with automatic scrolling and a Follow button after manual scrolling.
 - **Important** Speed up startup, search and map rotation across screen sizes, and keep damaged library records from blocking the home page.
+- **Minor** Keep the launch halo moving smoothly while entering My Orbit or visiting a shared orbit.
+- **Minor** Move the Classic and Neon theme selector from Adjust affinity to More options, just below the profile.
 - **Minor** Make the active karaoke line 25% larger than the surrounding lines while keeping the reader compact.
 - **Minor** Keep desktop lyrics at three rows by default, even with docked video, to leave more of the galaxy visible.
 - **Minor** Soften the karaoke colors and add a gentle glow that follows the current word or line.
 - **Minor** Give the sung red text a subtle glow on the current line in Classic.
+- **Minor** Give Lyrics a translucent background that softly blurs the map behind the words.
+- **Minor** Start loading the first chart cover or signed-in profile without a separate script download.
 
 ## 1.1.10 · 2026-12-24
 

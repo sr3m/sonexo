@@ -164,6 +164,7 @@ function orbitFlight(arrive,route='return'){
  const interval=motion.saving?1000/30:0;
  const duration=entering?1980:leaving?2400:returning?4100:3540;
  const settleTime=local?420:660;
+ const ignitionAt=.205,waveEnd=.43,focusAt=.47;
  let nextFrame=0;
  let frame,start,done=false,landed=false,destination,target,points,readyAt;
  function transfer(){
@@ -207,8 +208,8 @@ function orbitFlight(arrive,route='return'){
  }
  function outbound(t){
   // Clear the center before ignition. Keep the ship on the optical axis.
-  const away=ease(t,0,.225),fade=ease(t,.03,.205);
-  const kick=ease(t,.205,.325),boost=kick*(1-ease(t,.445,.635));
+  const away=ease(t,0,.225),fade=ease(t,.03,ignitionAt);
+  const kick=ease(t,ignitionAt,.325),boost=kick*(1-ease(t,.445,.635));
   if(!landed){
    if(departure.style.opacity!=='0'){
     departure.style.translate=(-w*.56*away)+'px '+(h*.49*away)+'px';
@@ -216,12 +217,12 @@ function orbitFlight(arrive,route='return'){
     departure.style.opacity=String(1-fade);
    }
   }
-  const focus=ease(t,.47,.695),dive=ease(t,.49,.795);
+  const focus=ease(t,focusAt,.695),dive=ease(t,.49,.795);
   const x=mix(w*.5,target?.x??w*.5,focus);
   const y=mix(h*.285,target?.y??h*.285,focus);
   ctx.globalAlpha=fade;
   ctx.fillStyle='#050612';ctx.fillRect(0,0,w,h);
-  const wave=span(t,.225,.415);
+  const wave=span(t,ignitionAt,waveEnd);
   if(fade>0)field(x,y,t*.18+1.65*ease(t,.235,.625)+dive*.36,boost,.055*boost,wave);
   const radius=size*(.215+.09*ease(t,.14,.375)+.22*ease(t,.31,.52))/(1-.82*dive);
   ctx.globalAlpha=ease(t,.115,.245)*(1-ease(t,.595,.755));
@@ -229,11 +230,11 @@ function orbitFlight(arrive,route='return'){
   ctx.globalAlpha=1;
   if(boost>.001)impulse(x,y,boost,wave);
   if(t>.152&&t<.695){
-   const approach=ease(t,.47,.695),ignition=ease(t,.152,.256);
-   const k=Math.min(2.96,size/198,h/310)*(.55+.46*ignition)*(1-approach);
+   const ignition=ease(t,.152,.256);
+   const k=Math.min(2.96,size/198,h/310)*(.55+.46*ignition)*(1-focus);
    const ry=h*(.562-.056*ignition);
    ctx.globalAlpha=ignition;
-   chaseRocket(ctx,glow,x,mix(ry,y,approach),0,k,.65-.08*ignition-.16*approach,boost,t);
+   chaseRocket(ctx,glow,x,mix(ry,y,focus),0,k,.65-.08*ignition-.16*focus,boost,t);
    ctx.globalAlpha=1;
   }
  }
@@ -311,11 +312,11 @@ function orbitFlight(arrive,route='return'){
   if(interval)nextFrame=(!nextFrame||now-nextFrame>interval?now:nextFrame)+interval;
   start??=now;
   const t=Math.min(1,(now-start)/duration);
-  // Separate the collection swap from reading the newly laid out covers.
-  // Check both milestones before settling, even after a long frame.
-  if(!returning&&t>=.31){
+  // Let the halo clear the screen before mounting the destination. Give
+  // layout a few frames before the camera needs the Sun and cover positions.
+  if(!returning&&t>=waveEnd){
    transfer();
-   if(!target&&t>=.41)measureArrival();
+   if(!target&&t>=focusAt)measureArrival();
   }
   if(t>=.85&&readyAt===undefined&&points){
    const waiting=!local&&points.some(p=>p.el.querySelector('img:not(.ready)'));
@@ -326,7 +327,7 @@ function orbitFlight(arrive,route='return'){
   }
   if(readyAt!==undefined&&now-readyAt>=settleTime)return finish();
   // Outbound frames paint the whole sky opaquely once the map fades.
-  if(returning||t<.205)ctx.clearRect(0,0,w,h);
+  if(returning||t<ignitionAt)ctx.clearRect(0,0,w,h);
   if(!returning&&t<.84)outbound(t);
   else if(returning&&t<.60)inward(t);
   else{
