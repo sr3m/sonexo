@@ -36,12 +36,19 @@ async function checkLyrics(page) {
   const fill = () => line.locator('span').evaluate(el => parseFloat(el.style.getPropertyValue('--lyric-fill')));
   const progress = await fill();
   assert.ok(progress > 0 && progress < 100);
+  const highlight = await line.locator('span').evaluate(el => getComputedStyle(el).backgroundImage);
+  assert.match(highlight, /linear-gradient\(.*radial-gradient\(/);
   const {width,height} = page.viewportSize();
   const centered = async () => {
     await page.waitForFunction(() => {
       const reader = document.querySelector('.lyricReader').getBoundingClientRect();
-      const active = document.querySelector('#lyricLines > [aria-current]').getBoundingClientRect();
-      return Math.abs((active.top + active.bottom - reader.top - reader.bottom) / 2) < 2;
+      const row = document.querySelector('#lyricLines > [aria-current]');
+      const active = row.getBoundingClientRect();
+      // Compare one rendered line fragment even when the text wraps.
+      const textHeight = el => el.firstElementChild.getClientRects()[0].height;
+      const ratio = textHeight(row) / textHeight(row.previousElementSibling);
+      return Math.abs(ratio - 1.25) < .03 &&
+        Math.abs((active.top + active.bottom - reader.top - reader.bottom) / 2) < 2;
     });
   };
   await centered();

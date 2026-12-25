@@ -39,21 +39,22 @@
   font-weight: 650;
   --lyric-fill: 100%;
   --waiting: color-mix(in srgb, var(--accent) 46%, white);
+  --sung: color-mix(in srgb, var(--red) 74%, var(--waiting));
   --shine: color-mix(in srgb, var(--accent) 8%, white);
 }
-/* Reservar el tamaño del verso activo para que no cambien los saltos
-   de línea ni la posición de los demás versos al avanzar. */
+/* Reservar el tamaño activo para que los saltos de línea sean estables.
+   La escala de las demás filas devuelve el texto a su tamaño base. */
 #lyricLines.synced > div {
-  font-size: 1.12em;
+  font-size: 1.25em;
   line-height: 1.35;
-  padding-block: .25em;
+  padding-block: .15em;
   position: relative;
   transform-origin: left center;
   transition: color .18s, scale .25s var(--ease), filter .22s, opacity .22s;
 }
 #lyricLines.synced > div:dir(rtl) { transform-origin: right center; --sweep: to left }
 #lyricLines.synced > div:empty { height: .65em }
-#lyricLines.synced > div:not([aria-current]) { scale: .89 }
+#lyricLines.synced > div:not([aria-current]) { scale: .8 }
 #lyricLines.synced > div[aria-current] { color: var(--waiting); transition-duration: .12s, .25s, .1s, .1s }
 /* Al explorar la letra o durante una pausa instrumental, todo queda legible. */
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
@@ -80,31 +81,38 @@
   text-underline-offset: .17em;
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  @supports (background-clip: text) and (color: color-mix(in srgb, red, white)) {
-    /* Las palabras anteriores heredan el color de las conexiones de la galaxia. */
+  @supports (background-clip: text, border-box) and (color: color-mix(in srgb, red, white)) {
+    /* Las palabras anteriores conservan el tono suave del tema. */
     #lyricLines.synced > div[aria-current] {
-      color: var(--red);
+      color: var(--sung);
       & .sung ~ span { color: var(--waiting) }
     }
-    /* Un fondo continuo sobre texto en línea recorre también los versos que se parten. */
+    /* El trazo y su halo comparten el avance incluso al partirse el verso.
+       Solo el primer fondo se recorta al texto para dejar el halo detrás. */
     #lyricLines.synced > div[aria-current] :is(.sung, span:only-child) {
-      /* Al inicio y al final, el brillo se estrecha hasta desaparecer. */
-      --edge: min(.35em, var(--lyric-fill), 100% - var(--lyric-fill));
+      --front: var(--lyric-fill);
+      --room: min(var(--lyric-fill), 100% - var(--lyric-fill));
+      --edge: min(.85em, var(--room));
+      --fade: min(100%, var(--room) * 10);
+      &:dir(rtl) { --front: calc(100% - var(--lyric-fill)) }
+      /* El halo cabe dentro de la palabra aunque sea muy corta. */
+      &.sung { --glow-width: min(38%, var(--room)) }
       background-image: linear-gradient(var(--sweep, to right),
-        var(--red) calc(var(--lyric-fill) - var(--edge)),
+        var(--sung) calc(var(--lyric-fill) - var(--edge)),
         var(--shine) var(--lyric-fill),
-        var(--waiting) calc(var(--lyric-fill) + var(--edge)));
-      background-clip: text;
+        var(--waiting) calc(var(--lyric-fill) + var(--edge))),
+        radial-gradient(ellipse var(--glow-width, 1.55em) .6em at var(--front) 50%,
+          color-mix(in srgb, var(--waiting) 40%, transparent),
+          color-mix(in srgb, var(--accent) 14%, transparent) calc(var(--fade) * .4),
+          transparent var(--fade));
+      background-clip: text, border-box;
       color: transparent;
       text-decoration: none;
-    }
-    #lyricLines.synced > div[aria-current] .sung {
-      text-shadow: 0 0 .35em color-mix(in srgb, var(--accent) 26%, transparent);
     }
   }
 }
 @media (max-height: 625px) {
-  #lyricLines.synced > div { line-height: 1.25; padding-block: .16em }
+  #lyricLines.synced > div { line-height: 1.25; padding-block: .08em }
 }
 #lyricSource a { min-height: 40px; color: var(--accent); font-size: .85rem }
 @media (max-width: 680px) {

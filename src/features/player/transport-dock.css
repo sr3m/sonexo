@@ -108,10 +108,7 @@
     display: contents;
     container-type: normal;
   }
-  & #mediaDock #lyricDock.freeLyrics {
-    position: absolute;
-    @media (min-height:560px) { --lyric-rows: 5 }
-  }
+  & #mediaDock #lyricDock.freeLyrics { position: absolute }
   & #youtubeFrame { grid-area: 1 / 1 / 5 / 2; width: 200px; background: black; border-radius: 14px; overflow: hidden }
   & #youtubeFrame iframe { width: 200px; height: 200px }
   & #playerArt, & #youtubeDrag, & #youtubeMove, & #youtubeClose { display: none }
@@ -187,12 +184,12 @@ body:has(#transportDock #youtubeFrame iframe):has(#youtubeDock:not(.floating,.de
   }
   #mediaDock:has(> #youtubeDock.detached):has(> #lyricDock:not([hidden])) #youtubeOptions { display: none }
 }
-/* La cabecera y un número impar de versos dejan la línea activa en el centro. */
+/* Tres filas con o sin video dejan la línea activa en el centro. */
 #transportDock #mediaDock #lyricDock.freeLyrics {
   position: fixed; inset: 0 auto auto 0; margin: 0; z-index: 19;
   --lyric-row: clamp(35px,2.5vw,40px);
   width: min(650px,100vw - 24px);
-  height: calc(46px + var(--lyric-rows,3) * var(--lyric-row));
+  height: calc(46px + 3 * var(--lyric-row));
   box-shadow: 0 12px 42px #0006;
   border-radius: 17px;
   & .lyricReader:has(#lyricLines:not([hidden])) { padding: 0 22px }

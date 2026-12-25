@@ -70,22 +70,30 @@ test('La letra sincronizada usa el acento de la app y amplía sin cambiar los sa
  const line=styles.match(/#lyricLines\.synced > div\[aria-current\]\s*\{([^}]+)\}/)?.[1];
  assert.match(line,/color:\s*var\(--waiting\)/);
  assert.doesNotMatch(line,/font-size/);
- assert.match(styles,/> div:not\(\[aria-current\]\)\s*\{[^}]*scale:\s*0?\.\d+/);
+ const size=Number(styles.match(/#lyricLines\.synced > div\s*\{[^}]*font-size:\s*([\d.]+)em/)?.[1]);
+ const scale=Number(styles.match(/> div:not\(\[aria-current\]\)\s*\{[^}]*scale:\s*([\d.]+)/)?.[1]);
+ assert.equal(size,1.25);
+ assert.equal(size*scale,1);
  assert.match(styles,/prefers-reduced-motion: no-preference[\s\S]*forced-colors: none[\s\S]*linear-gradient\([^;]*var\(--lyric-fill\)[^;]*;\s*background-clip: text/);
 });
 
-test('El karaoke pasa del tono claro al color de las conexiones por verso y por palabra',()=>{
+test('El brillo del karaoke acompaña el avance y deja un tono suave del tema',()=>{
  const styles=file('features/player/lyric-reader.css');
  const effect=styles.slice(styles.indexOf('@media (prefers-reduced-motion: no-preference)'));
- assert.match(effect,/> div\[aria-current\]\s*\{\s*color: var\(--red\);\s*& \.sung ~ span \{ color: var\(--waiting\)/);
- const sweep=effect.match(/:is\(\.sung, span:only-child\)\s*\{[^}]*background-image: linear-gradient\(([^;]+)\);/)?.[1];
- assert.match(sweep,/var\(--red\).*?var\(--shine\) var\(--lyric-fill\).*?var\(--waiting\)/s);
+ assert.match(styles,/--sung: color-mix\(in srgb, var\(--red\) \d{1,2}%, var\(--waiting\)\)/);
+ assert.match(effect,/> div\[aria-current\]\s*\{\s*color: var\(--sung\);\s*& \.sung ~ span \{ color: var\(--waiting\)/);
+ const sweep=effect.slice(effect.indexOf(':is(.sung, span:only-child)'));
+ assert.match(sweep,/linear-gradient\([^;]*var\(--sung\)[^;]*var\(--shine\) var\(--lyric-fill\)[^;]*var\(--waiting\)/);
+ assert.match(sweep,/--front: var\(--lyric-fill\)/);
+ assert.match(sweep,/:dir\(rtl\) \{ --front: calc\(100% - var\(--lyric-fill\)\)/);
+ assert.match(sweep,/radial-gradient\(ellipse [^;]*at var\(--front\) 50%[^;]*transparent var\(--fade\)/);
+ assert.match(sweep,/background-clip: text, border-box/);
 });
 
-test('El lector compacto reserva tres filas o cinco con video y mantiene el control del centrado',()=>{
+test('El lector de escritorio reserva tres filas con y sin video acoplado',()=>{
  const dock=file('features/player/transport-dock.css');
- assert.match(dock,/min-height:560px\)\s*\{\s*--lyric-rows:\s*5/);
- assert.match(dock,/height: calc\([^;]*var\(--lyric-rows,3\) \* var\(--lyric-row\)\)/);
+ assert.match(dock,/#lyricDock\.freeLyrics\s*\{[^}]*height: calc\(46px \+ 3 \* var\(--lyric-row\)\)/);
+ assert.doesNotMatch(dock,/--lyric-rows:|5 \* var\(--lyric-row\)/);
  assert.match(file('features/player/lyric-reader.css'),/\.lyricReader:has\(#lyricLines\.synced\)\s*\{[^}]*overflow-anchor: none/);
 });
 
