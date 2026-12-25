@@ -158,6 +158,21 @@ function orbitBearing(i,total){
 // Al desplazar colecciones grandes, priorizar las portadas cercanas al
 // centro de la ventana y conservar siempre la que tiene el foco.
 const orbitWindowSize=24;
+// La vista lejana conserva los centros, la intermedia agrupa las lunas
+// en puntos y la cercana recupera las portadas. Una colección grande
+// necesita más separación antes de mostrar las mismas recomendaciones.
+function orbitMoonDetail(zoom,total){
+ const crowd=Math.min(1,Math.max(0,(total-8)/(2*orbitWindowSize)));
+ const cutoff=.40+.18*crowd;
+ return zoom<=cutoff?0:zoom<=cutoff+.18?1:2;
+}
+
+function orbitMoonVisible(spot,scene,inspecting,current,next){
+ const {row}=spot;
+ return scene.moonDetail>0||inspecting||(!spot.local&&!row.satellite)||
+  row.key===current||row.key===next||spot===scene.target||row===scene.activeElement?.orbitItem;
+}
+
 function orbitWindow(slots,x,y,w,h,focus){
  const rank=slots.map(({x:px,y:py},i)=>({i,d:i===focus?-1:((px+x)/w)**2+((py+y)/h)**2}));
  return rank.sort((a,b)=>a.d-b.d).slice(0,orbitWindowSize).map(r=>r.i).sort((a,b)=>a-b);
@@ -308,6 +323,7 @@ function orbitDust(compact){
 // cabe en ese margen, el pellizco puede reutilizar la proyección anterior.
 function orbitPreviewFits(scene,zoom,x,y,w,h){
  if(!scene)return false;
+ if(scene.songCount&&orbitMoonDetail(zoom,scene.songCount)!==scene.moonDetail)return false;
  // En la apertura también cambia el radio de las órbitas interiores.
  // Limitar la reutilización para que el despliegue siga al pellizco.
  if(scene.opening){
@@ -391,10 +407,10 @@ function orbitAtmosphere(sky,planets,zoom,motion,simple=false){
 
 // Una sola ruta para las lunas pequeñas. Los centros conservan el
 // acceso por teclado a sus ramas y la reproducción tiene prioridad.
-function orbitAsDot(spot,zoom,lean,inspecting,current,next){
+function orbitAsDot(spot,zoom,lean,inspecting,current,next,simplified=false){
  const {row,local,width}=spot;
- return zoom<=(lean?.68:.52)&&!inspecting&&!row.best&&
-  row.key!==current&&row.key!==next&&(local||!!row.satellite)&&width<=(lean?16:13);
+ return !inspecting&&!row.best&&row.key!==current&&row.key!==next&&(local||!!row.satellite)&&
+  (simplified||zoom<=(lean?.68:.52)&&width<=(lean?16:13));
 }
 
 function orbitNearestDot(points,x,y){

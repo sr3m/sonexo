@@ -45,7 +45,7 @@ function menu(visualViewport,phone=false,orbit=false,locale='en'){
  const env={
   $,view,myOrbit:{active:orbit},ic:id=>'['+id+']',esc:s=>s.replaceAll('<','&lt;'),tr:(es,en)=>locale==='es'?es:en,
   displayMode:{open:()=>calls.push('displayMode')},
-  appearance:{controls:key=>'<div data-look="'+key+'"></div>',bind:()=>view.bound=true},
+  appearance:{title:()=>locale==='es'?'Personalización':'Customization',open:()=>calls.push('customization')},
   collection:which=>calls.push('collection:'+which),showPlaylistImport:()=>calls.push('importPlaylist'),
   limit:(n,lo,hi)=>Math.max(lo,Math.min(n,hi)),setLanguage:mode=>calls.push(mode),
   MutationObserver:class{constructor(fn){view.update=fn}observe(){}disconnect(){}},
@@ -93,17 +93,19 @@ test('El selector móvil muestra las cuatro vistas y respeta el idioma y la pest
  assert.deepEqual(calls,['close','artists']);
 });
 
-test('Tema se puede cambiar directamente en Más opciones del mapa y de Mi Órbita',()=>{
+test('Más opciones abre Personalización desde el mapa y Mi Órbita sin cerrar el menú',()=>{
  for(const phone of [false,true])for(const orbit of [false,true]){
-  const {$,view}=menu(undefined,phone,orbit);
+  const {$,view,actions,calls}=menu(undefined,phone,orbit,phone?'es':'en');
   $('language').visible=!phone;
   $('mobileMap').onclick();
-  assert.doesNotMatch(view.content,/data-look/);
-  assert.ok(!view.bound);
+  assert.ok(!actions().includes('customization'));
   $('mobileMore').onclick();
-  assert.equal(view.bound,true);
-  assert.equal(view.content.match(/data-look="theme"/g)?.length,1);
-  assert.doesNotMatch(view.content,/data-look="covers"/);
+  assert.equal(actions().filter(id=>id==='customization').length,1);
+  const label=phone?'Personalización':'Customization';
+  assert.ok(view.content.includes('data-action="customization">[palette]<span>'+label+'</span>'));
+  assert.doesNotMatch(view.content,/data-look/);
+  view.buttons[actions().indexOf('customization')].onclick();
+  assert.deepEqual(calls,['customization']);
  }
 });
 
@@ -112,18 +114,18 @@ test('Más opciones recupera la navegación y la cuenta sin ofrecer controles de
  $('next').disabled=true;
  $('shuffleAffinity').hidden=$('mix').hidden=true;
  $('mobileMore').onclick();
- assert.deepEqual(actions(),['bookmarks','tune','saved','importPlaylist','prev','history','compare','restoreAffinity','lucky','explore3d','displayMode','musicAccount','help']);
+ assert.deepEqual(actions(),['customization','bookmarks','tune','saved','importPlaylist','prev','history','compare','restoreAffinity','lucky','explore3d','displayMode','musicAccount','help']);
  view.buttons[actions().indexOf('prev')].onclick();
  assert.deepEqual(calls,['close','prev']);
  $('saved').visible=$('musicAccount').visible=$('prev').visible=$('explore3d').visible=$('language').visible=true;
  $('shuffleAffinity').hidden=$('mix').hidden=false;
  $('restoreAffinity').hidden=true;
  $('mobileMore').onclick();
- assert.deepEqual(actions(),['bookmarks','tune','mix','importPlaylist','history','compare','shuffleAffinity','lucky','displayMode','help']);
+ assert.deepEqual(actions(),['customization','bookmarks','tune','mix','importPlaylist','history','compare','shuffleAffinity','lucky','displayMode','help']);
  assert.doesNotMatch(view.content,/mobileLanguage/);
  for(const id of ['compare','mix','saved','tune','shuffleAffinity','lucky'])$(id).visible=true;
  $('mobileMore').onclick();
- assert.deepEqual(actions(),['bookmarks','importPlaylist','history','displayMode','help']);
+ assert.deepEqual(actions(),['customization','bookmarks','importPlaylist','history','displayMode','help']);
  view.buttons[actions().indexOf('importPlaylist')].onclick();
  assert.deepEqual(calls,['close','prev','importPlaylist']);
 });
@@ -161,7 +163,7 @@ test('Más abre Guardados desde Tu música sin exigir cuenta ni activar Mi Órbi
   assert.ok(!actions().includes('saved'));
   const group=phone?'Tu música':'Your music',label=phone?'Guardados':'Saved';
   assert.ok(view.content.includes('<h3 class="menuSection">'+group+'</h3><button data-action="bookmarks">'));
-  assert.deepEqual(actions().slice(0,2),['bookmarks','tune']);
+  assert.deepEqual(actions().slice(0,3),['customization','bookmarks','tune']);
   view.buttons[actions().indexOf('tune')].onclick();
   assert.equal(calls.pop(),'tune');
   assert.ok(view.content.includes('<button data-action="bookmarks">[bookmark]<span>'+label+'</span>'));

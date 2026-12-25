@@ -44,6 +44,20 @@ test('La TV conserva los vecinos y reescala la cámara sin reconstruir la red al
  assert.equal(tv.stats().frames,2);
  assert.equal(tv.stats().renderId,1);
 });
+test('La TV recibe Carina y Trífida y cambia de tema sin reconstruir el mapa',()=>{
+ const src=setup(),tv=setup();
+ src.select(src.item(src.SEED[0]));
+ const {map,...camera}=src.tvMap.snapshot();
+ assert.ok(tv.tvMap.apply({map,...camera,theme:'carina'}));
+ assert.equal(tv.tvMap.snapshot().theme,'carina');
+ for(const theme of ['trifid','classic','neon','carina']){
+  assert.ok(tv.tvMap.move({...camera,theme}));
+  assert.equal(tv.tvMap.snapshot().theme,theme);
+ }
+ assert.equal(tv.tvMap.move({...camera,theme:'unknown'}),false);
+ assert.equal(tv.tvMap.snapshot().theme,'carina');
+ assert.equal(tv.stats().renderId,1);
+});
 test('Los álbumes y sus listas se muestran sin modificar el catálogo',()=>{
  const src=setup(),tv=setup(),album=src.item(src.SEED[0]);
  src.select(album);

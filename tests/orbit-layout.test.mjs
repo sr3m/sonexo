@@ -384,6 +384,43 @@ test('Discover animates the shared layer and adds drift to the projected dust on
  assert.equal(drift(surface,{parentNode:null}).length,1);
 });
 
+test('La densidad adelanta la reducción de detalle sin dejar un pellizco en la escala anterior',()=>{
+ const {orbitMoonDetail:detail,orbitPreviewFits:fits}=Function(source+';return {orbitMoonDetail,orbitPreviewFits}')();
+ for(const total of [1,8,24,56,1000]){
+  assert.equal(detail(.36,total),0);
+  assert.equal(detail(1,total),2);
+  const levels=Array.from({length:101},(_,i)=>detail(i/100,total));
+  assert.deepEqual([...new Set(levels)],[0,1,2]);
+  assert.deepEqual(levels,levels.toSorted());
+ }
+ assert.equal(detail(.5,8),1);
+ assert.equal(detail(.5,56),0);
+ assert.equal(detail(.73,8),2);
+ assert.equal(detail(.73,56),1);
+ const preview=(zoom,to)=>fits({zoom,x:0,y:0,overview:true,songCount:160,moonDetail:detail(zoom,160)},to,0,0,390,600);
+ for(const boundary of [.58,.76]){
+  assert.equal(preview(boundary-.001,boundary+.001),false);
+  assert.equal(preview(boundary+.001,boundary-.001),false);
+  assert.equal(preview(boundary+.001,boundary+.002),true);
+ }
+});
+
+test('La vista lejana mantiene centros, inspección, foco, reproducción y siguiente canción',()=>{
+ const visible=Function(source+';return orbitMoonVisible')();
+ const scene={moonDetail:0};
+ assert.equal(visible({local:false,row:{key:'center'}},scene,false),true);
+ for(const local of [true,false]){
+  const row={key:'song',satellite:!local,best:local},spot={local,row};
+  assert.equal(visible(spot,scene,false),false);
+  assert.equal(visible(spot,scene,true),true);
+  assert.equal(visible(spot,scene,false,'song'),true);
+  assert.equal(visible(spot,scene,false,'other','song'),true);
+  assert.equal(visible(spot,{...scene,activeElement:{orbitItem:row}},false),true);
+  assert.equal(visible(spot,{...scene,target:spot},false),true);
+  for(const moonDetail of [1,2])assert.equal(visible(spot,{moonDetail},false),true);
+ }
+});
+
 test('Descubrir conserva controles destacados y recupera el detalle al acercar',()=>{
  const dot=Function(source+';return orbitAsDot')();
  const moon={local:true,width:10,row:{key:'song'}};
@@ -400,6 +437,9 @@ test('Descubrir conserva controles destacados y recupera el detalle al acercar',
  assert.equal(render(moon,.36,true,true),false);
  assert.equal(render(moon,.36,true,false,'song'),false);
  assert.equal(render(moon,.36,true,false,'a','song'),false);
+ assert.equal(dot(moon,.73,false,false,'a','b',true),true);
+ assert.equal(dot(moon,.73,false,true,'a','b',true),false);
+ assert.equal(dot({...moon,row:{key:'best',best:true}},.73,false,false,'a','b',true),false);
 });
 
 test('Un toque elige el punto más cercano en el plano de la órbita',()=>{

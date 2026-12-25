@@ -197,7 +197,7 @@ const accountSource=['settings/appearance','account/account'].map(path=>
 function accountUI({advanced=false,spotifyId="",configured=false,server=false,id='11',spotifyPlayback={},preference=''}={}){
  const shown=[],calls=[],nodes=new Map();
  const brand={src:'./assets/sonexo-header.svg?v=red',dataset:{spotify:'./assets/sonexo-header-green.svg?v=green'}};
- const icon={href:brand.src};
+ const icon={href:brand.src,dataset:{}};
  const make=()=>({setAttribute(){},removeAttribute(){},toggleAttribute(){},classList:{toggle(){}}});
  const $=name=>nodes.get(name);
  nodes.set('musicAccount',make());nodes.set('prevAudio',make());

@@ -10,10 +10,11 @@ import {compile} from '../build.mjs';
 const files=compile({minify:true}),origin='https://www.sonexo.app';
 files['index.html']=files['index.html'].replace(/<link rel="preconnect"[^>]*>/g,'');
 const types={html:'text/html',js:'text/javascript',css:'text/css',webp:'image/webp',svg:'image/svg+xml',json:'application/json',png:'image/png'};
-const songs=JSON.parse(readFileSync(new URL('../src/data/catalog.json',import.meta.url)))
- .slice(0,8).map(v=>({a:v.url.split('/').pop(),t:v.tracks[0]}));
+const albums=JSON.parse(readFileSync(new URL('../src/data/catalog.json',import.meta.url)));
+const songs=Array.from({length:Math.max(...albums.map(a=>a.tracks.length))},(_,i)=>
+ albums.filter(a=>a.tracks[i]).map(a=>({a:a.url.split('/').pop(),t:a.tracks[i]}))).flat();
 
-async function check(browser,width,height,touch,count=songs.length){
+async function check(browser,width,height,touch,count=8){
  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:touch?2:1,
   isMobile:touch,hasTouch:touch,reducedMotion:'no-preference',serviceWorkers:'block'});
  page.setDefaultTimeout(8000);
@@ -54,7 +55,7 @@ async function check(browser,width,height,touch,count=songs.length){
    });
   },{selector,clocks:a.clocks});
  }
- if(!touch)await press('#explore3d');
+ if(!touch&&count<=8)await press('#explore3d');
  await page.dispatchEvent('#stage','gesturestart');
  assert.equal(await page.locator('#stage').evaluate(el=>el.matches('.gesturing')),true);
  await cover(true);await cover(false);
@@ -88,6 +89,62 @@ async function check(browser,width,height,touch,count=songs.length){
  await press('#orbitDiscover');
  await page.waitForFunction(()=>document.querySelector('#orbitWorld').getAnimations().length>0);
  await advancing('#orbitWorld');
+ if(count>8){
+  const planets=page.locator('#orbitPlanets > button');
+  const marker=await page.locator('#orbitPlanets > .orbitMarker').first().elementHandle();
+  assert.equal(await planets.count(),count);
+  assert.ok(await marker.evaluate(el=>el.getAttribute('aria-label')&&!el.children.length));
+  // Sample the gesture in the next frame, before the wheel timeout.
+  const batched=await page.evaluate(async()=>{
+   const sky=document.querySelector('#orbitSky');
+   sky.dispatchEvent(new WheelEvent('wheel',{altKey:true,deltaX:5,cancelable:true}));
+   await new Promise(requestAnimationFrame);
+   return document.querySelector('.planetDots').pointsList.length;
+  });
+  assert.ok(batched>count/2);
+  await page.waitForFunction(()=>!document.querySelector('#orbitPlanets.batching'));
+  assert.equal(await planets.count(),count);
+  assert.equal(await page.locator('.planetDots').evaluate(el=>el.pointsList.length),0);
+  await page.keyboard.press('Tab');
+  await marker.focus();
+  await page.waitForFunction(el=>el===document.activeElement&&el.querySelector('.art'),marker);
+  await page.focus('#orbitSun');
+  await press('#orbitDiscover');
+  await page.waitForFunction(()=>!document.querySelector('.orbitMarker')&&document.querySelector('.orbitMoons .moonSlot:not([data-layer])'));
+  assert.deepEqual(errors,[]);
+  await page.close();
+  console.log(browser.browserType().name(),count,'song overview OK');
+  return;
+ }
+ if(count===8){
+  // The overview keeps branch centers but drops moons and their hit targets.
+  const systems=page.locator('.orbitMoons:has(.moonSlot:not([data-layer]))');
+  const planet=page.locator('#orbitPlanets > button').first();
+  assert.ok(await page.locator('#orbitSky').evaluate(el=>el.scene.zoom<=.36));
+  assert.ok(await page.locator('.orbitMoons .systemCenter').count());
+  assert.equal(await systems.count(),0);
+  assert.equal(await page.locator('.orbitMoons .satellite').count(),0);
+  assert.equal(await page.locator('.orbitMoons .orbitEllipse:visible').count(),0);
+  assert.ok(await page.locator('#orbitWires .orbitDots').evaluate(el=>!el.getAttribute('d')&&!el.pointsList?.length));
+  const finger={pointerType:'touch',pointerId:78};
+  if(touch)await planet.dispatchEvent('pointerdown',{...finger,buttons:1});
+  else{
+   await page.focus('#orbitSun');
+   await page.keyboard.press('Tab');
+  }
+  await systems.first().waitFor({state:'attached'});
+  assert.equal(await systems.count(),1);
+  assert.ok(await systems.locator('> .orbitEllipse').isVisible());
+  if(touch)await planet.dispatchEvent('pointerup',finger);
+  else await page.keyboard.press('Shift+Tab');
+  await systems.first().waitFor({state:'detached'});
+  await press('#orbitDiscover');
+  await systems.nth(1).waitFor({state:'attached'});
+  assert.equal(await page.locator('#orbitSky').evaluate(el=>el.scene.zoom),1);
+  await press('#orbitDiscover');
+  await systems.first().waitFor({state:'detached'});
+  await advancing('#orbitWorld');
+ }
  await interrupt();
  await cover(true);
  await page.waitForFunction(()=>document.querySelector('main.backgrounded'));
@@ -166,8 +223,8 @@ async function check(browser,width,height,touch,count=songs.length){
 
 for(const [engine,sizes] of [
  [firefox,[[1280,800,false]]],
- [webkit,[[1032,1376,true],[820,961,true,2],[390,844,true]]],
- [chromium,[[412,915,true],[1440,900,false]]]
+ [webkit,[[1032,1376,true],[820,961,true,2],[390,844,true],[390,844,true,160]]],
+ [chromium,[[412,915,true],[1440,900,false],[1440,900,false,160]]]
 ]){
  // Firefox also asks macOS for the user's profile directory, even when
  // Playwright supplies a fresh profile. Keep it inside this test run.

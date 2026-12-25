@@ -18,6 +18,11 @@
 - **Important** Offer a YouTube Music link or search from the Sonexo CarPlay song list and let listeners choose a default player.
 - **Important** Highlight the current lyric line and timed words during playback, with automatic scrolling and a Follow button after manual scrolling.
 - **Important** Speed up startup, search and map rotation across screen sizes, and keep damaged library records from blocking the home page.
+- **Important** Scale My Orbit detail with zoom and collection size, hide distant moons and group peripheral planets during gestures.
+- **Minor** Add the Carina and Trifid themes with orange and pink connections, nebula skies and matching icons.
+
+## 1.1.11 · 2026-12-24
+
 - **Minor** Keep the launch halo moving smoothly while entering My Orbit or visiting a shared orbit.
 - **Minor** Move the Classic and Neon theme selector from Adjust affinity to More options, just below the profile.
 - **Minor** Make the active karaoke line 25% larger than the surrounding lines while keeping the reader compact.
@@ -27,6 +32,7 @@
 - **Minor** Give Lyrics a translucent background that softly blurs the map behind the words.
 - **Minor** Start loading the first chart cover or signed-in profile without a separate script download.
 - **Minor** Keep mobile covers and controls clear until the map sustains 60 fps and isolate the player background from video.
+- **Minor** Group Theme and Covers under More options → Customization so listeners can choose colors and cover shape independently.
 
 ## 1.1.10 · 2026-12-24
 

@@ -110,10 +110,9 @@ main:not(:has(#plane.spaceView)) #rotateMap { display: none }
 #plane.spaceView .movingRoutes {
   fill: none;
   pointer-events: none;
-  stroke: var(--red);
+  stroke: var(--indirect, var(--red));
   stroke-width: calc(1.36 * var(--wireScale, 1));
   stroke-opacity: calc(.40 * var(--wireLight, 1) * var(--bandLight, 1));
   vector-effect: non-scaling-stroke;
 }
-[data-theme="neon"] #plane.spaceView .movingRoutes { stroke: #a79aff }
 #plane.spaceView .movingRoutes ~ .wire.indirect { display: none }

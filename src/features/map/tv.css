@@ -15,7 +15,7 @@
 .tvCard input::placeholder { color: #9596a5 }
 .tvCard .connected { color: #84e6b7 }
 .tvCard small { line-height: 1.4; font-size: 13px }
-.tvCard #tvConnect,.tvCard #tvShare { background: var(--fill); color: white }
+.tvCard #tvConnect,.tvCard #tvShare { background: var(--fill); color: var(--on-fill,var(--spotify-ink,white)) }
 #tvStatus { font-size: 14px; color: #ffacb5 }
 #tvStatus:empty { display: none }
 .tvReceiver #player :is(#closeAudio,#listenMore,#volumeButton,#storeLink) { display: none }

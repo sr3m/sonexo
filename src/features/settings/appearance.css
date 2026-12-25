@@ -1,63 +1,62 @@
-.prefs > .lookRow {
-  padding: 2px 0 16px;
-  margin-bottom: 18px;
-  border-bottom: 1px solid #ffffff17;
+.customization {
+  display: grid;
+  gap: 20px;
+  padding: 6px 5px;
 }
-.mobileMenu > .lookRow {
-  padding: 8px 12px 0;
-  font-size: 15px;
+@media (max-width: 359px) {
+  #panel:has(.customization) .panelHead { padding-inline: 12px; gap: 6px }
 }
-.mobileMenu .lookRow button { min-height: 44px }
-.lookRow small { grid-column: 1 / -1; color: var(--muted) }
+.lookRow small { color: var(--muted) }
 .lookRow small:empty { display: none }
 .lookRow, .lookRow > div {
   display: grid;
   align-items: center;
-  gap: 4px;
 }
 .lookRow {
-  grid-template-columns: minmax(68px,1fr) minmax(200px,2.5fr);
+  gap: 8px;
   color: var(--ink);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 550;
 }
 .lookRow > div {
   padding: 3px;
+  gap: 4px;
   grid-template-columns: repeat(2,minmax(0,1fr));
   background: #08091475;
   border: 1px solid #ffffff13;
   border-radius: 14px;
 }
 .lookRow button {
-  height: 35px;
-  gap: 7px;
+  min-height: 44px;
+  gap: 8px;
   border-radius: 10px;
   color: #bbbcc7;
-  font-size: 13px;
+  font-size: 14px;
   letter-spacing: -.15px;
   white-space: nowrap;
 }
 .lookRow button:hover { background: #ffffff0c }
 .lookRow button[aria-pressed="true"] {
   color: #fff;
-  background: #ffffff16;
-  box-shadow: inset 0 0 0 1px #ffffff21, 0 1px 4px #0003;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 54%, transparent);
 }
 .lookRow i {
   flex: none;
   display: block;
-  width: 13px;
-  height: 13px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
   background: linear-gradient(145deg,#ff7558,#ef1745);
 }
 [data-music="spotify"] .lookRow [data-pick="classic"] i { background: #1ed760 }
 .lookRow [data-pick="neon"] i { background: linear-gradient(125deg,#48f9ed 10%,#84beff 53%,#ae87ff 86%) }
+.lookRow [data-pick="carina"] i { background: linear-gradient(145deg,#ae83ff 8%,#478fff 40%,#ffac58 78%) }
+.lookRow [data-pick="trifid"] i { background: linear-gradient(135deg,#588bff 8%,#aa62da 44%,#ff87b3 79%) }
+.lookRow [data-look="theme"] i {
+  width: 21px;
+  height: 21px;
+  box-shadow: inset 0 0 0 1px #ffffff2b;
+}
 .lookRow [data-look="covers"] i { background: none; border: 1.6px solid currentColor }
 .lookRow [data-pick="original"] i { border-radius: 3px }
-@media (max-width: 500px) {
-  .lookRow button { height: 39px; gap: 5px }
-}
-@media (max-width: 374px) {
-  .lookRow { grid-template-columns: 1fr }
-}

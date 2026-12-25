@@ -78,7 +78,7 @@ The guides work without JavaScript. Examples open the corresponding song, artist
 
 Press **/** to search. In Artists or Genres, search for a performer or genre. In Songs and Albums, enter a title, an artist or both. Hover or focus a control to see its name. The transparent [header](src/styles/header.css) moves actions into **More options** as space runs out. **Map type** groups the four views on compact layouts. Phones put Albums, Songs, Genres and Artists in the bottom bar, with Search in its own circle and More at the top.
 
-Open **More options → Theme** just below your profile to switch between **Classic** and **Neon**. The colors change immediately. To change the shape of the covers, use **Adjust affinity → Covers**.
+Open **More options → Customization** just below your profile. Under **Theme**, choose **Classic**, **Neon**, **Carina** or **Trifid**. Carina sets orange connections against a blue and violet sky. Trifid pairs pink connections with indigo and purple clouds. Under **Covers**, choose **Circle** or **Square**. Each choice takes effect immediately and leaves the other setting unchanged.
 
 Choose English, Spanish or **Device language** in the header or More options. Automatic mode tries device preferences in order, falling back to Spanish. Switching languages keeps playback and scores intact. Titles and artist credits retain their original spelling. The [song language filter](src/core/song-language.js) operates independently.
 
@@ -141,7 +141,7 @@ The current iPhone map, personal ranking and upcoming tracks require the matchin
 
 In Safari on iPhone or iPad, open [Sonexo](https://www.sonexo.app/), choose **Share → Add to Home Screen** and leave web app mode enabled if offered. On Android use **Add to Home screen** or **Install app** in Chrome. Shortcuts can cache old icons. Check the new one before removing the old one. Sonexo needs connectivity.
 
-The header and browser tab use the same orbital wave. Neon shifts the background from cyan to violet. Classic uses Sonexo red or Spotify green. The ICO fallback contains 16, 32, 48 and 64 px icons. On iPhone and iPad, the app and the web shortcut share the same large white wave on a coral gradient. The launch screen uses the [Sonexo squircle](src/assets/sonexo-squircle.svg) with transparent corners. The Android maskable icon keeps extra padding. The lowercase wordmark uses six vector letters and a text fallback. When updating the artwork, refresh the PNGs, ICO and both GitHub logo variants.
+The header and browser tab use the same orbital wave. Classic uses Sonexo red or Spotify green. Neon shifts from cyan to violet, Carina from violet through blue to orange and Trifid from blue through purple to pink. The ICO fallback contains 16, 32, 48 and 64 px icons. On iPhone and iPad, the app and the web shortcut share the same large white wave on a coral gradient. The launch screen uses the [Sonexo squircle](src/assets/sonexo-squircle.svg) with transparent corners. The Android maskable icon keeps extra padding. The lowercase wordmark uses six vector letters and a text fallback. When updating the artwork, refresh the PNGs, ICO and both GitHub logo variants.
 
 ## Explore the map
 
@@ -227,7 +227,9 @@ Songs have elliptical moon orbits. When enough candidates exist, each planet sta
 
 Open a song planet and hover over a moon or focus it with the keyboard. The moons hold still so you can choose **Play** or **Like**. Choose **Pause** to pause the song, or select the cover to see its details and explore its map.
 
-Zoom out or choose **Discover** for outer branches. Spiral clouds and stardust follow the map as you zoom. Phones reuse one compact image for the entire spiral and simplify the halos as the first branches appear. Small moons appear as points of light. Tap a point to inspect the song, or zoom in to see more covers. The current song, next track and best matches keep their individual controls. The renderer prioritizes up to 24 groups at once. Pan to visit other regions. Albums, Genres and Artists keep their own views. Saving an album preserves it as a unit. Switching tabs keeps the queue.
+Zoom out or choose **Discover** to see the outer branches. As you zoom out, most moons shrink to points of light and then disappear. Larger collections make this change sooner. Zoom in, hover over a planet or focus it with the keyboard to see its moons again. The current song and the next track keep their controls.
+
+In large collections, distant planets appear as selectable dots. Pink dots mark likes. Pan to bring another group into view. Sonexo prioritizes recommendations for up to 24 groups at a time. Albums, Genres and Artists keep their own views. Saving an album preserves it as a unit. Switching tabs keeps the queue.
 
 - **By affinity** gives higher personal scores a better chance of playing early.
 - **Affinity path** draws from the three strongest remaining links to the previous track. With no connections it uses the three highest personal scores. Each draw weights scores by their squares.
@@ -424,7 +426,7 @@ Each field accepts 2–48 elements or an empty value. Clear both and save to res
 
 Open **Lyrics** while listening on YouTube, Apple Music or SoundCloud. The words appear directly below the **Lyrics** heading. On phones and tablets, the panel starts with a solid background. A soft blur can appear once the rotating map sustains 60 fps. The karaoke highlight keeps moving even when blur is off. The player shows the song title and playback controls.
 
-When [LRCLIB](https://lrclib.net/) provides timestamps, the current line appears 25% larger than the surrounding lines and starts in a light tint. A soft highlight follows the words. In Classic, the sung text turns red and keeps a faint glow until the line changes. In Neon, it turns blue. Surrounding lines soften with distance. The highlight follows word timings when available. With line timings alone, the color moves across the text at an estimated pace based on the time until the next line. Pause to hold your place or seek to jump to another verse. Scroll to bring all lines into focus, then select **Follow** to return to the current line.
+When [LRCLIB](https://lrclib.net/) provides timestamps, the current line appears 25% larger than the surrounding lines and starts in a light tint. A soft highlight follows the words. In Classic, the sung text turns red and keeps a faint glow until the line changes. The sung text turns blue in Neon, orange in Carina and pink in Trifid. Surrounding lines soften with distance. The highlight follows word timings when available. With line timings alone, the color moves across the text at an estimated pace based on the time until the next line. Pause to hold your place or seek to jump to another verse. Scroll to bring all lines into focus, then select **Follow** to return to the current line.
 
 On phones and tablets, tap the **Lyrics** icon next to Affinity Loop to open or close the reader. The iPhone and iPad app and mobile browsers use the same reader. In portrait it fits three or five short lines above the compact player. If a verse takes more space than the reader has, it scrolls to keep the highlighted words visible. Swipe to read ahead and tap **Follow** to resume.
 

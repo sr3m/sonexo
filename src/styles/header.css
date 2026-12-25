@@ -460,7 +460,7 @@ header .barEnd .side-tools #restoreAffinity { color: var(--accent) }
 header .barEnd .side-tools:not(:has(> button:not([hidden]))) { display:none }
 body:has(main.orbitMode) header .barEnd .side-tools :is(#shuffleAffinity,#restoreAffinity) { display:none }
 body:has(main.orbitMode) header :is(.segmented,.pager,.side-tools) {
-  background-color: var(--neon-surface,#171820);
+  background-color: var(--theme-surface,#171820);
   pointer-events: auto;
 }
 body:has(main.orbitMode) :is(#mobileSearch,#cancelFind,#mobileMore) { background-color: #1a1b24 }

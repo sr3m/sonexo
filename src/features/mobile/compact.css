@@ -102,9 +102,7 @@
   header .segmented:has(#songs[aria-pressed=true])::before { transform: translateX(100%) }
   header .segmented:has(#genres[aria-pressed=true])::before { transform: translateX(200%) }
   header .segmented:has(#artists[aria-pressed=true])::before { transform: translateX(300%) }
-  header:not(.finding) .segmented button[aria-pressed=true] { color: white }
-  [data-music="spotify"] header:not(.finding) .segmented button[aria-pressed=true] { color: #07190f }
-  [data-theme="neon"] header:not(.finding) .segmented button[aria-pressed=true] { color: var(--on-neon) }
+  [data-theme] header:not(.finding) .segmented button[aria-pressed=true] { color: var(--on-fill,var(--spotify-ink,white)) }
   header:not(.finding) .segmented button:active, header:not(.finding) #mobileSearch:active { background: #ffffff22 }
   header button:focus-visible { outline-offset: -2px }
   @media (prefers-reduced-motion: reduce) {

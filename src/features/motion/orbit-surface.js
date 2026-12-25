@@ -8,6 +8,14 @@ function orbitResolution(w,h,dpr,detail){
 function orbitSurface(stars,cloud,mist){
  let sheet,ctx,failed=false,fade=1;
  let backdrop,sky,previous;
+ // Mismos tonos que el SVG, sin consultar estilos calculados durante el giro.
+ const palettes={
+  classic:{bg:'#08090d',red:'#fa2848',branch:'#cba7ae',lit:'#ff7284'},
+  spotify:{bg:'#08090d',red:'#1ed760',branch:'#a8d4b8',lit:'#84ffb3'},
+  neon:{bg:'#07081a',red:'#44d9ff',branch:'#b8a7ff',lit:'#a4fff9',indirect:'#a79aff'},
+  carina:{red:'#ff893e',branch:'#75b6ff',lit:'#ffdab0',indirect:'#ae92ff'},
+  trifid:{red:'#f56e9f',branch:'#c396fa',lit:'#ffd0df',indirect:'#879dff'}
+ };
  const styles=new WeakMap(),curves=new WeakMap();
  // Mientras el lienzo tapa el SVG, mantener solo la última geometría.
  // El bucle y los haces consultan esa misma curva sin pasar por el DOM.
@@ -119,20 +127,23 @@ function orbitSurface(stars,cloud,mist){
   ctx.stroke(curve.shape);
  }
  // La nebulosa y las estrellas se mueven mucho menos que las portadas.
- // El compositor conserva el fondo opaco detrás de los trazos. Así el mapa
+ // El compositor conserva el fondo detrás de los trazos. Así el mapa
  // no copia ni sincroniza un lienzo completo al actualizar las estrellas.
- function paintSky(w,h,width,height,pad,neon,t,x,y){
+ function paintSky(w,h,width,height,pad,bg,t,x,y){
   const cx=w*(-.09+.035*x+.012*Math.sin(t*.075)),cy=h*(-.09+.03*y);
   const sx=w*(.5+.05*x),sy=h*(.5+.04*y);
   const rotation=(10*x+3*y)*Math.PI/180,alpha=.82+.1*Math.sin(t*.12);
   const ready=cloud.naturalWidth;
   if(width*height<=1650000&&sheet.before){
+   // El canal alfa se elige al crear el contexto. Las nebulosas tienen
+   // su fondo en CSS, detrás de las estrellas y los trazos móviles.
+   if(sky&&Boolean(previous?.bg)!==Boolean(bg))releaseSky();
    if(backdrop==null){
     try{
      backdrop=document.createElement('canvas');
      backdrop.className='orbitSkyLayer';
      backdrop.setAttribute('aria-hidden','true');
-     sky=backdrop.getContext('2d',{alpha:false});
+     sky=backdrop.getContext('2d',{alpha:!bg});
      if(sky)sheet.before(backdrop);
     }catch{sky=null}
    }
@@ -143,14 +154,16 @@ function orbitSurface(stars,cloud,mist){
    if(sky&&fitLayer(backdrop,pad,h,width,height))previous=null;
   }else if(backdrop)releaseSky();
   const last=previous;
-  if(!sky||!last||last.neon!==neon||last.ready!==ready||last.w!==w||last.h!==h||
+  if(!sky||!last||last.bg!==bg||last.ready!==ready||last.w!==w||last.h!==h||
      Math.abs(cx-last.cx)+Math.abs(cy-last.cy)>.6||Math.abs(alpha-last.alpha)>.006||
      Math.abs(sx-last.sx)+Math.abs(sy-last.sy)+Math.abs(rotation-last.rotation)*Math.hypot(w,h)*.6>.6){
    const target=sky||ctx;
    target.setTransform(width/w,0,0,height/h,0,0);
    target.globalAlpha=1;
-   target.fillStyle=neon?'#07081a':'#08090d';
-   target.fillRect(0,0,w,h);
+   if(bg){
+    target.fillStyle=bg;
+    target.fillRect(0,0,w,h);
+   }else target.clearRect(0,0,w,h);
    if(ready){
     target.globalAlpha=.4;
     target.drawImage(cloud,cx,cy,w*1.18,h*1.18);
@@ -162,7 +175,7 @@ function orbitSurface(stars,cloud,mist){
    const span=Math.max(w,h/.6)*1.32;
    target.drawImage(stars,-span*.5,-span*.3,span,span*.6);
    target.restore();
-   if(sky)previous={neon,ready,w,h,sx,sy,cx,cy,alpha,rotation};
+   if(sky)previous={bg,ready,w,h,sx,sy,cx,cy,alpha,rotation};
   }
   if(sky){
    ctx.globalAlpha=1;
@@ -201,18 +214,16 @@ function orbitSurface(stars,cloud,mist){
   const total=h+2*pad;
   const [width,height]=orbitResolution(w,total,window.devicePixelRatio||1,detail);
   fitLayer(sheet,pad,total,width,height);
-  const {theme,music}=document.documentElement.dataset;
-  const neon=theme==='neon',spotify=music==='spotify';
+  const {theme='classic',music}=document.documentElement.dataset;
+  const palette=theme==='classic'&&music==='spotify'?palettes.spotify:palettes[theme]||palettes.classic;
+  const {bg,red,branch,lit:tint,indirect=red}=palette;
   const t=(graph.planetTime||0)/.36;
-  paintSky(w,total,width,height,pad,neon,t,Math.sin(yaw),Math.sin(pitch));
+  paintSky(w,total,width,height,pad,bg,t,Math.sin(yaw),Math.sin(pitch));
   ctx.translate(0,pad);
   if(zoom<.966&&mist.naturalWidth){
    ctx.globalAlpha=zoom<.66?.55:.38;
    ctx.drawImage(mist,w*(-.075+.085*Math.sin(t*.13)),h*(.1+.14*Math.cos(t*.13)),w*1.15,h*.8);
   }
-  // Leer únicamente atributos, nunca estilos calculados ni geometría DOM.
-  const red=neon?'#44d9ff':spotify?'#1ed760':'#fa2848';
-  const side=neon?'#b8a7ff':spotify?'#a8d4b8':'#cba7ae';
   const scale=.9+.1*zoom**.78,light=.79+.21*zoom**.82;
   const sceneFade=plane.classList.contains('loopFading')?Number(plane.style.getPropertyValue('--loop-out')):1;
   ctx.translate(tx,ty);
@@ -230,21 +241,20 @@ function orbitSurface(stars,cloud,mist){
    const z=flat?flatBand(depth):1;
    const weight=scale/z;
    const falloff=depth?(.74+.26*.5**depth)*(.93+.07*zoom):1.35-.35*light;
-   const color=depth&&neon?'#a79aff':red;
+   const color=depth?indirect:red;
    if(batch)stroke(guide,color,1.36*scale,.4*light);
    else if(!flat)stroke(guide,'#b9c7e4',1,level>.4?.125:.19);
    for(const wire of items){
     if(wire.side){
      const near=wire.path.classList.contains('near');
      ctx.setLineDash([3/z,6/z]);
-     stroke(wire.path,near?red:side,1.1*weight,near?.84:wire.path.classList.contains('muted')?.13:.23*light);
+     stroke(wire.path,near?red:branch,1.1*weight,near?.84:wire.path.classList.contains('muted')?.13:.23*light);
      ctx.setLineDash([]);
     }else if(!batch){
      const best=wire.i===graph.leader;
      const {width,alpha}=style(wire);
      const lit=wire.path.classList.contains('lit');
      const muted=wire.path.parentNode.classList.contains('muted');
-     const tint=neon?'#a4fff9':spotify?'#84ffb3':'#ff7284';
      const strength=muted?(best?.86:plane.classList.contains('far')?(depth?.67:.82):.14):1;
      const boost=lit?(best?1.5:.8):Number(best);
      stroke(wire.path,best?'#ffcc60':lit?tint:color,(width+boost)*weight,
