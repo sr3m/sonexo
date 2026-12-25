@@ -8,6 +8,7 @@ function orbitResolution(w,h,dpr,detail){
 function orbitSurface(stars,cloud,mist){
  let sheet,ctx,failed=false,fade=1;
  let backdrop,sky,previous;
+ const skyOpacity=.1; // Igual que .soundscape en motion.css.
  // Mismos tonos que el SVG, sin consultar estilos calculados durante el giro.
  const palettes={
   classic:{bg:'#08090d',red:'#fa2848',branch:'#cba7ae',lit:'#ff7284'},
@@ -135,15 +136,12 @@ function orbitSurface(stars,cloud,mist){
   const rotation=(10*x+3*y)*Math.PI/180,alpha=.82+.1*Math.sin(t*.12);
   const ready=cloud.naturalWidth;
   if(width*height<=1650000&&sheet.before){
-   // El canal alfa se elige al crear el contexto. Las nebulosas tienen
-   // su fondo en CSS, detrás de las estrellas y los trazos móviles.
-   if(sky&&Boolean(previous?.bg)!==Boolean(bg))releaseSky();
    if(backdrop==null){
     try{
      backdrop=document.createElement('canvas');
      backdrop.className='orbitSkyLayer';
      backdrop.setAttribute('aria-hidden','true');
-     sky=backdrop.getContext('2d',{alpha:!bg});
+     sky=backdrop.getContext('2d',{alpha:false});
      if(sky)sheet.before(backdrop);
     }catch{sky=null}
    }
@@ -160,28 +158,20 @@ function orbitSurface(stars,cloud,mist){
    const target=sky||ctx;
    target.setTransform(width/w,0,0,height/h,0,0);
    target.globalAlpha=1;
-   if(bg){
-    target.fillStyle=bg;
-    target.fillRect(0,0,w,h);
-   }else target.clearRect(0,0,w,h);
-   if(bg&&ready){
-    target.globalAlpha=.4;
+   target.fillStyle=bg;
+   target.fillRect(0,0,w,h);
+   if(ready){
+    target.globalAlpha=.4*skyOpacity;
     target.drawImage(cloud,cx,cy,w*1.18,h*1.18);
    }
    target.save();
-   target.globalAlpha=bg?alpha:alpha*.32;
+   target.globalAlpha=alpha*skyOpacity;
    target.translate(sx,sy);
    target.rotate(rotation);
    const span=Math.max(w,h/.6)*1.32;
    target.drawImage(stars,-span*.5,-span*.3,span,span*.6);
    target.restore();
    if(sky)previous={bg,ready,w,h,sx,sy,cx,cy,alpha,rotation};
-  }
-  if(sky){
-   ctx.globalAlpha=1;
-   ctx.setTransform(1,0,0,1,0,0);
-   ctx.clearRect(0,0,width,height);
-   ctx.setTransform(width/w,0,0,height/h,0,0);
   }
  }
  // En 2D el giro usa el centro de la portada y cada anillo escala desde
@@ -218,10 +208,18 @@ function orbitSurface(stars,cloud,mist){
   const palette=theme==='classic'&&music==='spotify'?palettes.spotify:palettes[theme]||palettes.classic;
   const {bg,red,branch,lit:tint,indirect=red}=palette;
   const t=(graph.planetTime||0)/.36;
-  paintSky(w,total,width,height,pad,bg,t,Math.sin(yaw),Math.sin(pitch));
+  // En los temas fotográficos el cielo ya está completo detrás del lienzo.
+  if(bg)paintSky(w,total,width,height,pad,bg,t,Math.sin(yaw),Math.sin(pitch));
+  else if(backdrop)releaseSky();
+  if(!bg||sky){
+   ctx.globalAlpha=1;
+   ctx.setTransform(1,0,0,1,0,0);
+   ctx.clearRect(0,0,width,height);
+   ctx.setTransform(width/w,0,0,height/total,0,0);
+  }
   ctx.translate(0,pad);
-  if(zoom<.966&&mist.naturalWidth){
-   ctx.globalAlpha=(zoom<.66?.55:.38)*(bg?1:.4);
+  if(bg&&zoom<.966&&mist.naturalWidth){
+   ctx.globalAlpha=(zoom<.66?.55:.38)*skyOpacity;
    ctx.drawImage(mist,w*(-.075+.085*Math.sin(t*.13)),h*(.1+.14*Math.cos(t*.13)),w*1.15,h*.8);
   }
   const scale=.9+.1*zoom**.78,light=.79+.21*zoom**.82;

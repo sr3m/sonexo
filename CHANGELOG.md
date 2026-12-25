@@ -24,6 +24,7 @@
 - **Minor** Give genres distinct icons across the map, search, My Orbit, shared artwork and CarPlay.
 - **Minor** Use high-resolution Webb and Hubble photographs with separate portrait framing for Carina and Trifid.
 - **Important** Improve song affinity with genre aliases, independent evidence for stars, half-time and double-time pulses, recurring progressions and lyrics that resist repetition.
+- **Minor** Dim all four map backgrounds and remove animated sky effects over the Carina and Trifid photographs.
 
 ## 1.1.11 · 2026-12-24
 

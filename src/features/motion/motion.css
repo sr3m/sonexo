@@ -9,6 +9,8 @@
   z-index: -1;
   contain: strict;
   color: #cedaff;
+  /* Misma atenuación para el cielo y la bruma que en orbit-surface.js. */
+  opacity: .1;
   --starlight: .95;
   overflow: hidden;
 }
@@ -196,9 +198,9 @@ main:is(.sleeping,.orbitGesture,:has(> #stage:is(.drag,.gesturing,.quickMap))) .
   opacity: 0;
 }
 .galacticMist.textured { background: none }
-#plane.wide ~ .galacticMist { opacity: .38 }
-#plane.distant ~ .galacticMist { opacity: .55 }
-#plane.deep ~ .galacticMist { opacity: .72 }
+#plane.wide ~ .galacticMist { opacity: .038 }
+#plane.distant ~ .galacticMist { opacity: .055 }
+#plane.deep ~ .galacticMist { opacity: .072 }
 @media (prefers-reduced-motion: no-preference) {
   .drifting .galacticMist { transition: opacity .48s ease }
   .drifting #plane.wide ~ .galacticMist > img {

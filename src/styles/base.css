@@ -342,7 +342,7 @@ main {
   overflow: hidden;
   overflow: clip;
   min-height: 0;
-  background: radial-gradient(ellipse at 50% 48%, var(--ambient, #48243825), transparent 58%), var(--bg);
+  background: var(--bg);
   touch-action: none;
   user-select: none;
 }
