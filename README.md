@@ -78,7 +78,7 @@ The guides work without JavaScript. Examples open the corresponding song, artist
 
 Press **/** to search. In Artists or Genres, search for a performer or genre. In Songs and Albums, enter a title, an artist or both. Hover or focus a control to see its name. The transparent [header](src/styles/header.css) moves actions into **More options** as space runs out. **Map type** groups the four views on compact layouts. Phones put Albums, Songs, Genres and Artists in the bottom bar, with Search in its own circle and More at the top.
 
-Open **More options → Customization** just below your profile. Under **Theme**, choose **Classic**, **Neon**, **Carina** or **Trifid**. Carina sets orange connections against a blue and violet sky. Trifid pairs pink connections with indigo and purple clouds. Under **Covers**, choose **Circle** or **Square**. Each choice takes effect immediately and leaves the other setting unchanged.
+Open **More options → Customization** just below your profile. Under **Theme**, choose **Classic**, **Neon**, **Carina** or **Trifid**. Carina and Trifid have near-black skies with faint clouds. Carina highlights connections in orange and Trifid in pink. Under **Covers**, choose **Circle** or **Square**. Each choice takes effect immediately and leaves the other setting unchanged.
 
 Choose English, Spanish or **Device language** in the header or More options. Automatic mode tries device preferences in order, falling back to Spanish. Switching languages keeps playback and scores intact. Titles and artist credits retain their original spelling. The [song language filter](src/core/song-language.js) operates independently.
 

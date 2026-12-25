@@ -38,27 +38,23 @@
 
 /* Carina: gas azul sobre las crestas iluminadas en naranja. */
 :root[data-theme="carina"] {
-  --bg: #070d21;
-  --top: #101a37;
+  --bg: #050810;
+  --top: #0d1222;
   --line: #38476b;
-  --raised: #222e50;
+  --raised: #1a223c;
   --accent: #ffb46e;
   --red: #ff893e;
   --indirect: #ae92ff;
   --branch: #75b6ff;
   --lit: #ffdab0;
   --fill: linear-gradient(125deg, #b89aff, #84baff 42%, #ffb261 88%);
-  --theme-surface: #141e3b;
-  --selected: #442b2b;
-  --nebula:
-    radial-gradient(ellipse 64% 42% at 72% 21%, #1969da61, transparent),
-    radial-gradient(ellipse 54% 34% at 18% 59%, #7848de48, transparent),
-    radial-gradient(ellipse 53% 31% at 80% 73%, #ff812b40, transparent);
+  --theme-surface: #101629;
+  --selected: #352424;
 }
 [data-theme="carina"] .soundscape::before {
   background-image:
-    radial-gradient(ellipse 83% 71% at 52% -11%, #de6138 26%, #ffa961 68%, #b679aa 78%,
-      #388bdf 91%, #5083f0 110%, #9459de 135%),
+    radial-gradient(ellipse 83% 71% at 52% -11%, #b9715b 26%, #e5ae84 68%, #ac83a4 78%,
+      #628cb8 91%, #768dce 110%, #9676c3 135%),
     url("./orbit-sky.webp");
   background-blend-mode: color;
   transform: scaleY(-1);
@@ -66,23 +62,18 @@
 
 /* Trífida: luz rosa, franjas índigo y polvo violeta. */
 :root[data-theme="trifid"] {
-  --bg: #0b0c22;
-  --top: #171631;
+  --bg: #080812;
+  --top: #100f21;
   --line: #422d53;
-  --raised: #32264c;
+  --raised: #241d39;
   --accent: #ff9fbe;
   --red: #f56e9f;
   --indirect: #879dff;
   --branch: #c396fa;
   --lit: #ffd0df;
   --fill: linear-gradient(125deg, #839fff, #c498f6 44%, #ff98ba 90%);
-  --theme-surface: #201f41;
-  --selected: #512742;
-  --nebula:
-    radial-gradient(ellipse 48% 33% at 24% 66%, #912e5485, transparent),
-    radial-gradient(ellipse 45% 50% at 70% 31%, #713aab59, transparent),
-    radial-gradient(ellipse 53% 35% at 79% 78%, #284ec256, transparent),
-    linear-gradient(145deg, transparent 28%, #422d5375 46%, #d1788f1c 50%, transparent 63%);
+  --theme-surface: #15142a;
+  --selected: #3b2035;
 }
 [data-theme="trifid"] .soundscape::before { background-image: url("./orbit-sky.webp") }
 
@@ -90,15 +81,17 @@
    La mezcla de color permanece estática al girar la cámara. */
 :is([data-theme="carina"],[data-theme="trifid"]) {
   & main { --ambient: transparent }
-  & .soundscape { z-index: -3; background: var(--nebula), var(--bg) }
+  & .soundscape { z-index: -3; background: var(--bg) }
   & .soundscape::before {
     content: "";
     position: absolute;
     inset: 0;
     background-position: center;
     background-size: cover;
-    opacity: .74;
+    opacity: .2;
   }
+  & .sky::before, & .sky > img { opacity: .13 }
+  & .galacticMist > img { opacity: .4 }
   & .sky::after { content: none }
   & :is(.orbitBar, .bottom #mobileMore, .bottom #pager) { background-color: var(--theme-surface) }
   & #orbitWires .outerLink { stroke: color-mix(in srgb, var(--branch) 55%, transparent) }

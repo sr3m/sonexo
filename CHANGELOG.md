@@ -20,6 +20,7 @@
 - **Important** Speed up startup, search and map rotation across screen sizes, and keep damaged library records from blocking the home page.
 - **Important** Scale My Orbit detail with zoom and collection size, hide distant moons and group peripheral planets during gestures.
 - **Minor** Add the Carina and Trifid themes with orange and pink connections, nebula skies and matching icons.
+- **Minor** Darken Carina and Trifid skies and soften the clouds during rotation and zoom.
 
 ## 1.1.11 · 2026-12-24
 

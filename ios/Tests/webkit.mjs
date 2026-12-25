@@ -468,6 +468,14 @@ async function check(device, width, height, locale) {
     assert.equal(await button.getAttribute('aria-pressed'), 'true');
     assert.equal(await page.locator('html').getAttribute('data-theme'), color);
     assert.equal(await page.locator('html').getAttribute('data-covers'), shape);
+    if (color === 'carina' || color === 'trifid') {
+      const sky = await page.locator('.soundscape').evaluate(el => ({
+        base:getComputedStyle(el).backgroundColor,
+        opacity:Number(getComputedStyle(el, '::before').opacity)
+      }));
+      assert.equal(sky.base, color === 'carina' ? 'rgb(5, 8, 16)' : 'rgb(8, 8, 18)');
+      assert.ok(sky.opacity > 0 && sky.opacity <= .2);
+    }
     const logo = await page.locator('.logo img').evaluate(el => el.src);
     assert.equal(new URL(logo).pathname, '/assets/sonexo-header' + (color === 'classic' ? '' : '-' + color) + '.svg');
     assert.equal(await page.locator('link[rel="icon"][type="image/svg+xml"]').evaluate(el => el.href), logo);

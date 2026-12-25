@@ -536,7 +536,7 @@ The player reserves a key **when scheduling**. A track skipped during loading st
 
 Open **Customization** below the profile in [More options](../src/features/mobile/menu.js) on the map or in My Orbit. The [appearance panel](../src/features/settings/appearance.js) saves `theme` (`classic`, `neon`, `carina` or `trifid`) separately from `covers` (`round` for Circle or `original` for Square). Changes leave playback and affinity weights intact. **Back** restores focus to **Customization**.
 
-The [theme styles](../src/styles/appearance.css) reuse the My Orbit sky texture for Carina and Trifid. The [rotating map](../src/features/motion/orbit-surface.js) draws stars and links on transparent canvases over this background. Classic and Neon use an opaque sky. The renderer recreates the sky canvas only when switching between these two compositing modes or when the rendering budget requires it. Keep the canvas colors in sync with the SVG palette and the [TV receiver](../src/features/map/tv-map.js) in sync with the theme identifiers.
+The [theme styles](../src/styles/appearance.css) place the My Orbit sky texture at 20% opacity over a near-black base for Carina and Trifid. The [rotating map](../src/features/motion/orbit-surface.js) draws stars and links on transparent canvases over this background. Both renderers use 13% opacity for the drifting cloud and reduce zoom mist to 40% of its usual intensity. Classic and Neon use an opaque sky. Keep the canvas colors in sync with the SVG palette and the [TV receiver](../src/features/map/tv-map.js) in sync with the theme identifiers.
 
 On phones, **Adjust affinity** appears just below **Saved** under **More options → Your music**. Pinch to zoom on the map. Desktop users can still use the toolbar or mouse wheel.
 
