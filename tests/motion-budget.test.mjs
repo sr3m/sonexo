@@ -10,7 +10,7 @@ function fixture({mobile=false,depth=0,saveData=false,memory=8,clock={}}={}){
    style:{setProperty(k,v){this[k]=v}},dataset:{},
    classList:{toggle(k,on){if(on)classes.add(k);else classes.delete(k)},contains:k=>classes.has(k)},
    addEventListener(k,fn){handlers[k]=fn},emit(k='change',event){handlers[k](event)},
-   setAttribute(){},prepend(child){this.first=child},append(){},firstElementChild:{style:{}}
+   setAttribute(){},prepend(child){this.first=child},children:[],append(...nodes){this.children.push(...nodes)},firstElementChild:{style:{}}
   };
  };
  const app=element(),stage=element(),plane=element(),audio=element(),lights=new Set();
@@ -115,21 +115,62 @@ test('El mapa conserva el pulso dorado con menos capas, luces y polvo en móvil'
  for(const f of [small,fixture({memory:2}),fixture({depth:3})]){
   assert.equal(f.lights.size,f===small?4:3);
   assert.match([...f.lights][0].className,/goldenLight/);
-  assert(f.app.classList.contains('meteorEnabled'));
+  assert(f.app.classList.contains('skyMotion'));
  }
  assert(!small.app.classList.contains('drifting'));
  assert(small.background.innerHTML.length<full.background.innerHTML.length*.6);
 });
 
-test('La estrella fugaz se conserva en todos los temas sin iluminar el cielo entero',()=>{
+test('Las estrellas lejanas pulsan a ritmos distintos y se reutilizan al entrar en Mi Órbita',()=>{
+ for(const [options,count] of [[{},32],[{mobile:true},14],[{memory:2},14]]){
+  const {motion,background}=fixture(options);
+  const stars=()=>background.children.filter(node=>node.className==='twinkle');
+  const initial=stars();
+  assert.equal(initial.length,count);
+  const durations=initial.map(el=>parseFloat(el.style.animationDuration));
+  const delays=initial.map(el=>parseFloat(el.style.animationDelay));
+  assert(durations.every(s=>s>=4&&s<=9));
+  assert(delays.every(s=>s<=0));
+  assert(new Set(durations).size>1);
+  assert(new Set(delays).size>1);
+  motion.setOrbit(true);
+  motion.refresh();
+  assert.equal(stars().length,count);
+  stars().forEach((star,i)=>assert.equal(star,initial[i]));
+  assert.equal(background.children.filter(node=>node.className==='shootingStar').length,1);
+ }
+});
+
+test('La deriva lenta se suma al encuadre del mapa y a la proyección de Mi Órbita',()=>{
+ const css=readFileSync(new URL('../src/features/motion/motion.css',import.meta.url),'utf8');
+ for(const selector of ['main.skyMotion::before','.skyMotion .orbitDust']){
+  const rule=css.split(selector)[1]?.split('}')[0];
+  assert.match(rule,/animation-composition:\s*add/);
+  const seconds=Number(rule.match(/animation:\s*\w+\s+([\d.]+)s/)?.[1]);
+  assert(seconds>=30);
+ }
+ assert.match(css,/\.skyMotion\s+\.twinkle\s*\{[^}]*animation:\s*twinkle/);
+ const {motion,app,document}=fixture();
+ motion.setFlight(true);
+ assert(app.classList.contains('sleeping'));
+ motion.setFlight(false);
+ assert(!app.classList.contains('sleeping'));
+ for(const saving of [true,false]){
+  document.emit('sonexo:ios:display',{detail:{covered:false,saving}});
+  assert.equal(app.classList.contains('skyMotion'),!saving);
+ }
+});
+
+test('La estrella fugaz se conserva en todos los temas y en Descubrir sin iluminar el cielo entero',()=>{
  const css=readFileSync(new URL('../src/features/motion/motion.css',import.meta.url),'utf8');
  const themes=readFileSync(new URL('../src/styles/appearance.css',import.meta.url),'utf8');
- assert.doesNotMatch(themes,/\.shootingStar[^{]*\{[^}]*display:\s*none/);
+ const orbit=readFileSync(new URL('../src/features/account/orbit.css',import.meta.url),'utf8');
+ for(const sheet of [themes,orbit])assert.doesNotMatch(sheet,/\.shootingStar[^{]*\{[^}]*display:\s*none/);
  assert.doesNotMatch(css,/\.orbitLite[^{}]*\.shootingStar[^{}]*\{[^}]*animation-play-state:\s*paused/);
  const sky=css.match(/^\.soundscape\s*\{([^}]+)\}/m)[1];
  assert.doesNotMatch(sky,/^\s*opacity:/m);
  assert.match(sky,/--sky-opacity:\s*\.1;/);
- assert.match(css,/\.meteorEnabled \.shootingStar\s*\{\s*animation: meteorFlight/);
+ assert.match(css,/\.skyMotion \.shootingStar\s*\{\s*animation: meteorFlight/);
  const peak=Number(css.match(/2\.8%\s*\{\s*opacity:\s*([\d.]+)/)[1]);
  assert(peak>.1 && peak<=.3);
 });
@@ -187,7 +228,7 @@ test('La visibilidad aplaza el trabajo y las preferencias desactivan las animaci
   setting.matches=true;setting.emit();
   assert.equal(f.lights.size,0);
   assert(!f.app.classList.contains('drifting'));
-  assert(!f.app.classList.contains('meteorEnabled'));
+  assert(!f.app.classList.contains('skyMotion'));
   setting.matches=false;setting.emit();
   assert.equal(f.lights.size,6);
  }

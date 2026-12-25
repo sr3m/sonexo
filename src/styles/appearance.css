@@ -23,6 +23,7 @@
   --accent: #69f3f1;
   --red: #44d9ff;
   --indirect: #a79aff;
+  --dust-edge: #fa7bdd;
   --branch: #b8a7ff;
   --lit: #a4fff9;
   --fill: linear-gradient(125deg, #48f9ed, #84beff 53%, #b99bff);
@@ -39,6 +40,7 @@
   --accent: #ffb46e;
   --red: #ff893e;
   --indirect: #ae92ff;
+  --dust-edge: #509bff;
   --branch: #75b6ff;
   --lit: #ffdab0;
   --fill: linear-gradient(125deg, #b89aff, #84baff 42%, #ffb261 88%);
@@ -55,6 +57,7 @@
   --accent: #ff9fbe;
   --red: #f56e9f;
   --indirect: #879dff;
+  --dust-edge: #ff70ab;
   --branch: #c396fa;
   --lit: #ffd0df;
   --fill: linear-gradient(125deg, #839fff, #c498f6 44%, #ff98ba 90%);

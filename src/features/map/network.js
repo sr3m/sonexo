@@ -292,6 +292,10 @@ function extendChart(net){
   const recent=net.bands.slice(Math.max(1,depth-windowSize+1));
   const used=recent.reduce((total,band)=>total+band.length,0);
   budget=Math.max(1,Math.floor((available+used)/windowSize));
+  // Mostrar más opciones en el primer alejamiento sin consumir las
+  // grabaciones necesarias hasta que salgan de la ventana de repetición.
+  if(depth===1)budget=Math.max(budget,Math.min(8,available-windowSize+1));
+  else if(depth<windowSize)budget=Math.min(budget,Math.max(1,Math.floor(available/(windowSize-depth+1))));
  }
  const spots=branchSlots(w,h,depth,budget);
  // En la última posición ya se tomaron, a lo sumo, spots.length−1

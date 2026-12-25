@@ -1,5 +1,61 @@
 const discoveredArtists=new Set();
 let discoveryTimer,discoveryQueue=Promise.resolve(),discoveryAfter=0;
+// Volver a puntuar al terminar el gesto, con el historial y los filtros
+// actuales. Agrupar respuestas que llegaron mientras el mapa estaba ocupado.
+let expansionTimer;
+function expandSongMap(id=renderId){
+ if(renderId!==id||mode!=='style'||trail[at]?.selection||graph.atlas||document.hidden||myOrbit.active)return;
+ clearTimeout(expansionTimer);
+ if(quickMap||mapFrame||stage.classList.contains('drag')||duringMix()||!results.hidden||
+    !overlay.hidden||nodes.contains(document.activeElement)){
+  expansionTimer=setTimeout(()=>expandSongMap(id),500);return;
+ }
+ const rows=keepOrigin(cur,mapMatches(cur),trail[at]?.origin);
+ if(rows.length<=active.length)return;
+ active=rows;
+ draw(false,visibleDepth);
+}
+async function discoverGenre(v,dead){
+ if(!weights.genre&&!weights.style)return;
+ const net=musicNetwork('genres',v),profile=genreProfile(v);
+ // Algunas ediciones de metal o rock latino solo publican Rock o
+ // Latin. Pedir la familia que realmente admite el filtro de afinidad.
+ const find=key=>net.list.find(n=>n.key===key);
+ const node=profile?find(profile==='metal'?'metal':'rock latino'):net.focus;
+ if(!node)return;
+ try{
+  const songs=await directoryTracks(node,dead,false,48);
+  // Una etiqueta muy específica puede no tener lista propia. Probar
+  // solo el padre musical inmediato, nunca un género vecino o la región.
+  if(!dead()&&!songs.length){
+   const parent=find(parentGenres.get(node.key));
+   if(parent)await directoryTracks(parent,dead,false,48);
+  }
+ }catch{} // El catálogo local sigue disponible sin el directorio.
+}
+let expandedMap,chartIndexed=false;
+function scheduleSongDiscovery(){
+ if(!cur.t||mode!=='style'||active.length>=8||trail[at]?.selection||graph.atlas||
+    expandedMap===renderId||location.pathname==='/tv')return;
+ const id=expandedMap=renderId,v=cur;
+ const dead=()=>id!==renderId||cur!==v||mode!=='style'||active.length>=8||
+  document.hidden||myOrbit.active||!!trail[at]?.selection;
+ // Esperar a que se asiente la navegación. Un redibujo, un cambio de
+ // tamaño o la llegada de la letra no deben repetir la misma consulta.
+ setTimeout(async()=>{
+  if(dead())return;
+  if(!chartIndexed){
+   chartIndexed=true;
+   for(const a of chartArtists)addAlbum(a);
+   for(const row of chartSnapshot.tracks)chartTrack(row);
+   expandSongMap();
+  }
+  if(dead()||navigator.onLine===false||navigator.connection?.saveData)return;
+  await discoverGenre(v,dead);
+  if(!dead())expandSongMap();
+  if(!dead()&&active.length<5&&v.a.i==null)await listen(id,false);
+ },350);
+}
 async function discoverArtist(artist,dead){
  let found=false;
  try{
@@ -45,6 +101,10 @@ function discoverMore(net,depth,needed=false){
  async function load(){
   try{
    if(dead()||advance()||navigator.onLine===false)return;
+   if(needed&&net.root.t&&!net.disc&&mode==='style'&&!trail[at]?.selection&&!navigator.connection?.saveData){
+    await discoverGenre(net.root,dead);
+    if(dead()||advance())return;
+   }
    let attempts=0;
    for(const artist of artists){
     if(dead()||needed&&(net.awaiting!==ticket||level<depth))return;

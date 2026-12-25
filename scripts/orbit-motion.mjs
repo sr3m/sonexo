@@ -28,10 +28,32 @@ async function check(browser,width,height,touch,count=8){
  await page.addInitScript(saved=>localStorage.setItem('sonexo.v1.saved',JSON.stringify(saved)),songs.slice(0,count));
  await page.goto(origin+'/#ejemplo=blinding-lights');
  await page.waitForFunction(()=>!!document.querySelector('#saved').onclick);
+ if(count===8){
+  const palettes=await page.evaluate(()=>{
+   const root=document.documentElement,initial=root.dataset.theme;
+   const colors=['classic','neon','carina','trifid'].map(theme=>{
+    root.dataset.theme=theme;
+    const dust=getComputedStyle(document.querySelector('main'),'::before');
+    return dust.backgroundImage.split('linear-gradient')[0];
+   });
+   root.dataset.theme=initial;
+   return colors;
+  });
+  assert.ok(palettes.every(colors=>colors.includes('radial-gradient')));
+  assert.equal(new Set(palettes).size,4,'Each theme needs its own dust accents');
+ }
  const press=selector=>page.locator(selector).first().evaluate(el=>el.click());
  const cover=covered=>page.evaluate(covered=>document.dispatchEvent(
   new CustomEvent('sonexo:ios:display',{detail:{covered,saving:false}})),covered);
  const interrupt=()=>page.dispatchEvent('#orbitWorld','pointerdown',{pointerType:'touch',pointerId:77,buttons:1});
+ const skyMotion=()=>page.evaluate(()=>{
+  const styles=[getComputedStyle(document.querySelector('main'),'::before')];
+  for(const selector of ['.twinkle','.shootingStar','.orbitDust']){
+   const layer=document.querySelector(selector);
+   if(layer)styles.push(getComputedStyle(layer));
+  }
+  return styles.map(style=>[style.animationName,style.animationPlayState,style.display]);
+ });
  const sample=selector=>page.evaluate(selector=>{
   const sun=document.querySelector('#orbitSun');
   const {width,height}=sun.getBoundingClientRect();
@@ -89,6 +111,25 @@ async function check(browser,width,height,touch,count=8){
  await press('#orbitDiscover');
  await page.waitForFunction(()=>document.querySelector('#orbitWorld').getAnimations().length>0);
  await advancing('#orbitWorld');
+ const ambient=await skyMotion();
+ assert.deepEqual(ambient.map(([name])=>name),['skyDrift','twinkle','meteorFlight','dustDrift']);
+ assert.ok(ambient.every(([,state,display])=>state==='running'&&display!=='none'));
+ const moving=await page.evaluate(async()=>{
+  const dust=document.querySelector('.orbitDust'),stars=document.querySelectorAll('.twinkle');
+  const sky=()=>getComputedStyle(document.querySelector('main'),'::before').transform;
+  const light=()=>Array.from(stars,star=>getComputedStyle(star).opacity);
+  const mask=sky(),projection=getComputedStyle(dust).transform,opacity=light();
+  await new Promise(resolve=>setTimeout(resolve,180));
+  const center=el=>{
+   const r=el.getBoundingClientRect();
+   return [r.x+r.width/2,r.y+r.height/2];
+  };
+  const [x,y]=center(dust),[sx,sy]=center(document.querySelector('#orbitSun'));
+  return {clouds:sky()!==mask,dust:getComputedStyle(dust).transform!==projection,
+   twinkle:new Set(opacity).size>1&&light().some((value,i)=>value!==opacity[i]),
+   centered:Math.hypot(x-sx,y-sy)<1};
+ });
+ assert.deepEqual(moving,{clouds:true,dust:true,twinkle:true,centered:true});
  if(count>8){
   const planets=page.locator('#orbitPlanets > button');
   const marker=await page.locator('#orbitPlanets > .orbitMarker').first().elementHandle();
@@ -149,8 +190,10 @@ async function check(browser,width,height,touch,count=8){
  await cover(true);
  await page.waitForFunction(()=>document.querySelector('main.backgrounded'));
  assert.ok((await sample('#orbitWorld')).clocks.every(([state])=>state==='paused'));
+ assert.ok((await skyMotion()).every(([,state])=>state==='paused'));
  await cover(false);
  await advancing('#orbitWorld');
+ assert.deepEqual(await skyMotion(),ambient);
  await interrupt();
  await page.setViewportSize({width:height,height:width});
  await advancing('#orbitWorld');
@@ -207,6 +250,7 @@ async function check(browser,width,height,touch,count=8){
  await page.emulateMedia({reducedMotion:'reduce'});
  await page.waitForFunction(()=>!document.querySelector('main.flowing'));
  assert.ok((await sample()).clocks.every(([state])=>!state));
+ assert.ok((await skyMotion()).every(([name])=>name==='none'));
  await page.emulateMedia({reducedMotion:'no-preference'});
  await page.waitForFunction(()=>document.querySelector('main.flowing'));
  await advancing();

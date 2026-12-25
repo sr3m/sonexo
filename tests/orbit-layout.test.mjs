@@ -364,24 +364,21 @@ test('Discover reuses a pinch only while the projected covers fill the viewport'
  assert.equal(fits({...view,overview:false},.41,100,-50,390,580),false);
 });
 
-test('Discover animates the shared layer and adds drift to the projected dust only when allowed',()=>{
+test('Discover gives the camera clock one paused rotation for the shared world',()=>{
  const drift=Function(source+';return orbitDrift')();
- const surface={parentNode:{},animate(frames,options){
+ const world={animate(frames,options){
   return {frames,options,pause(){this.paused=true}};
  }};
- for(const limited of [true,false]){
-  const layers=drift(surface,limited?null:surface);
-  assert.equal(layers.length,limited?1:2);
-  for(const a of layers){
-   assert(a.paused);
-   assert.equal(a.options.iterations,Infinity);
-   assert.deepEqual(a.frames[0],a.frames.at(-1));
-   assert.notDeepEqual(a.frames[0],a.frames[1]);
-  }
-  assert.equal(layers[0].frames[0].rotate,'0deg');
-  if(!limited)assert.equal(layers[1].options.composite,'add');
- }
- assert.equal(drift(surface,{parentNode:null}).length,1);
+ const layers=drift(world);
+ assert.equal(layers.length,1);
+ const [{frames,options,paused}]=layers;
+ assert(paused);
+ assert.equal(options.iterations,Infinity);
+ assert.equal(options.duration,40000);
+ assert.equal(frames[0].rotate,'0deg');
+ assert.deepEqual(frames[0],frames.at(-1));
+ assert(frames.some(frame=>parseFloat(frame.rotate)<0));
+ assert(frames.some(frame=>parseFloat(frame.rotate)>0));
 });
 
 test('La densidad adelanta la reducción de detalle sin dejar un pellizco en la escala anterior',()=>{

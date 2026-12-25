@@ -7,7 +7,11 @@
     inset: 0;
     z-index: -2;
     pointer-events: none;
-    background: linear-gradient(40deg, var(--red) 18%, var(--accent) 55%, var(--indirect,var(--red)) 88%);
+    /* El contraste sigue las crestas de la máscara sin aumentar su brillo. */
+    background:
+      radial-gradient(13% 16% at 8% 68%, var(--indirect,#808aff) 20%, transparent),
+      radial-gradient(14% 16% at 87% 35%, var(--dust-edge,#ffb56f) 20%, transparent),
+      linear-gradient(40deg, var(--red) 18%, var(--accent) 55%, var(--indirect,var(--red)) 88%);
     mask: url("/assets/map-dust.webp") center / 100% 100% no-repeat;
     opacity: .4;
   }

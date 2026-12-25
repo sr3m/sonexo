@@ -133,6 +133,18 @@ const motion=(()=>{
  }
  nextMeteor();
  meteor.addEventListener('animationiteration',nextMeteor);
+ // Solo unos pocos puntos cambian de brillo. El campo denso se conserva
+ // como una sola textura, sin un reloj de JavaScript por estrella.
+ const count=compact()?14:32;
+ for(let i=0;i<count;i++){
+  const star=document.createElement('i');
+  star.className='twinkle';
+  star.style.left=(8+84*(i+random())/count)+'%';
+  star.style.top=(13+72*random())+'%';
+  star.style.animationDuration=(4+random()*5)+'s';
+  star.style.animationDelay=-9*random()+'s';
+  background.append(star);
+ }
  background.append(meteor);
  app.prepend(background);
  const mist=document.createElement('div');
@@ -232,7 +244,7 @@ const motion=(()=>{
   illuminate(lightweight);
   app.classList.toggle('flowing',active());
   app.classList.toggle('songPulse',animate&&!limited);
-  app.classList.toggle('meteorEnabled',animate);
+  app.classList.toggle('skyMotion',animate);
   app.classList.toggle('drifting',animate&&!lightweight);
   const area=(window.innerWidth||0)*(window.innerHeight||0);
   if(area!==skyArea||limited){

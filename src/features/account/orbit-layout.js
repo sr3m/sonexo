@@ -354,23 +354,13 @@ function orbitOpeningFrame(scene,zoom,time,yaw,pitch){
   Math.abs(yaw-scene.yaw)+Math.abs(pitch-scene.pitch)<.004;
 }
 
-// El navegador mueve los controles junto con sus curvas. El polvo deriva
-// más despacio sobre su matriz original, sin rasterizar otra galaxia.
-function orbitDrift(world,dust){
- const sweep=(element,frames,duration,composite='replace')=>{
-  const animation=element.animate(frames.map(value=>({...value,easing:'ease-in-out'})),
-   {duration,iterations:Infinity,composite});
-  animation.pause();
-  return animation;
- };
- const angles=[0,-2.2,0,2.2,0];
- const layers=[sweep(world,angles.map(a=>({rotate:a+'deg'})),40000)];
- if(dust?.parentNode){
-  layers.push(sweep(dust,[0,1,0,-1,0].map(a=>({
-   transform:'rotate('+(-a*3)+'deg) scale('+(1+a*.045)+')'
-  })),56000,'add'));
- }
- return layers;
+// El reloj de la cámara mueve los controles y sus curvas juntos.
+// El polvo tiene su propia deriva lenta en CSS, independiente del tempo.
+function orbitDrift(world){
+ const frames=[0,-2.2,0,2.2,0].map(a=>({rotate:a+'deg',easing:'ease-in-out'}));
+ const animation=world.animate(frames,{duration:40000,iterations:Infinity});
+ animation.pause();
+ return [animation];
 }
 
 // El polvo 3D gira dentro de orbitWorld, en las mismas coordenadas que

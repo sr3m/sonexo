@@ -98,12 +98,14 @@ test('ListenBrainz sin datos comparables respeta la afinidad local salvo al pedi
  assert.equal(app.state().active[0].v,v);
 });
 
-test('ListenBrainz automático conserva los resultados medibles de la canción actual',async()=>{
+test('Una respuesta automática de una sola canción no acorta la lista de afinidades',async()=>{
  const app=session();
  app.go(app.song('Yellow'));
  const {active}=app.state();
  app.responses.push([{v:active[0].v,score:3000,reasons:['ListenBrainz']}]);
  await app.listen(undefined,false);
- assert.equal(app.state().mode,'community');
+ assert.equal(app.state().mode,'style');
+ assert.equal(app.state().active,active);
+ assert.equal(active.length,8);
  assert.equal(app.state().graph.records[0].score,active[0].score);
 });

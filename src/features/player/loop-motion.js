@@ -435,7 +435,7 @@ const loopMotion=(()=>{
     if(net!==graph)return;
     if(restore)return draw(false,visibleDepth);
     if(!loopOn||next!==loopCandidate()||currentSample?.id!==cur.id)return;
-    const capacity=geometry(net.w,net.h,8,displayMode.tvScale).spots.length;
+    const capacity=geometry(net.w,net.h,8,displayMode.tvScale,true).spots.length;
     const rows=loopProjection(net,active,next,capacity);
     if(rows)draw(false,visibleDepth,null,rows);
    });
