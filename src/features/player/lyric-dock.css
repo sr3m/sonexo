@@ -13,7 +13,7 @@
   /* Desenfocar solo la escena detrás del lector, nunca el texto ni sus controles. */
   @supports (color: color-mix(in srgb, black, white)) and ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     @media (prefers-contrast: no-preference) {
-      background: color-mix(in srgb, var(--player-glass) 80%, var(--neon-surface, #15151d));
+      background: color-mix(in srgb, var(--player-glass) 80%, var(--theme-surface, #15151d));
       -webkit-backdrop-filter: var(--player-blur);
       backdrop-filter: var(--player-blur);
     }

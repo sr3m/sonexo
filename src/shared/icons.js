@@ -21,6 +21,7 @@ const glyphs={
  youtube:'<rect x="2" y="5" width="20" height="14" rx="4"/><path d="m10 9 5 3-5 3Z" fill="currentColor"/>',
  sparkles:'<path d="M10 4c.9 6.2 2.6 8 8 9-5.4 1-7.1 2.8-8 9-.9-6.2-2.6-8-8-9 5.4-1 7.1-2.8 8-9ZM18 2v6m-3-3h6"/>',
  more:'<g fill="currentColor" stroke="none"><circle cx="4.5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19.5" cy="12" r="2"/></g>',
+ palette:'<path d="M12 2a10 10 0 1 0 0 20c1.8 0 2.6-1.9 1.6-3.3-1-1.5 0-3.7 2-3.7H18a4 4 0 0 0 4-4c0-5-4.8-9-10-9Z"/><g fill="currentColor" stroke="none"><circle cx="6.5" cy="12" r="1.3"/><circle cx="9" cy="7.5" r="1.3"/><circle cx="14" cy="6.8" r="1.3"/><circle cx="17.8" cy="10.2" r="1.3"/></g>',
  rotate:'<ellipse cx="12" cy="12" rx="10" ry="4.6"/><ellipse cx="12" cy="12" rx="4.6" ry="10" transform="rotate(25 12 12)"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>',
  account:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a7 6 0 0 1 7-6h2a7 6 0 0 1 7 6v1"/>',
  infinity:'<path d="M12 12c-2.4-3.5-3.8-5.4-6-5.4-5.85 0-5.85 10.8 0 10.8 4 0 8-10.8 12-10.8 5.85 0 5.85 10.8 0 10.8-2.2 0-3.6-1.9-6-5.4Z" stroke-width="2"/>',

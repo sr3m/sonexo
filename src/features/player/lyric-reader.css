@@ -89,7 +89,7 @@
       & .sung ~ span { color: var(--waiting) }
     }
     @media (prefers-contrast: no-preference) {
-      :root:not([data-theme="neon"]) #lyricLines.synced > div[aria-current] {
+      :root[data-theme="classic"] #lyricLines.synced > div[aria-current] {
         filter: url(#lyricGlow);
       }
     }

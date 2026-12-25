@@ -29,7 +29,7 @@ main.orbitMode + #transportDock, body:has(main.orbitMode) .mapSwitcher {
   --player-glass: #151620;
   --player-blur: none;
 }
-.orbitMode .bottom :is(.zoom,#rotateMap,#full) { background-color: var(--neon-surface,#201f22) }
+.orbitMode .bottom :is(.zoom,#rotateMap,#full) { background-color: var(--theme-surface,#201f22) }
 .orbitMode .bottom :is(#rotateMap,#full):hover { background-color: #292a2f }
 .orbitMode .bottom #pager { background-color: #181920 }
 #orbitReturn {
@@ -154,7 +154,15 @@ main.orbitMode + #transportDock, body:has(main.orbitMode) .mapSwitcher {
   .drifting #orbitPlanets .art { transition: filter .2s ease }
 }
 #orbitPlanets { --moon-scale: .65 }
-#orbitPlanets.galactic > .orbitSong.liked { box-shadow: 0 0 0 1.75px #ff8997,0 0 9px #ff687b55 }
+#orbitPlanets.galactic > .orbitSong.liked:not(.orbitMarker) { box-shadow: 0 0 0 1.75px #ff8997,0 0 9px #ff687b55 }
+#orbitPlanets > button.orbitMarker, #orbitWires .planetDots { color: #a8d9ff }
+#orbitPlanets > button.orbitMarker.liked, #orbitWires .planetDots .liked { color: #ff8997 }
+#orbitPlanets > button.orbitMarker {
+  width: 14px; border: 4px solid transparent; z-index: 20 !important; box-shadow: none;
+  background: currentColor padding-box; transition: none;
+}
+#orbitPlanets.batching > .orbitMarker { display: none }
+#orbitWires .planetDots path { stroke: currentColor; stroke-width: 6; stroke-linecap: round; pointer-events: stroke; cursor: pointer }
 #orbitPlanets .moonSlot[data-layer] { --moon-scale: 1 }
 #orbitPlanets .systemCenter::before {
   content: ""; position: absolute; inset: -270%; pointer-events: none;
@@ -238,7 +246,7 @@ main:is(.sleeping,.backgrounded,.orbitGesture) #orbitWorld .signalLight { animat
   opacity: 0; pointer-events: none;
 }
 #orbitSystem .moonPlay {
-  width: 32px; color: var(--on-neon,white); background: var(--fill);
+  width: 32px; color: var(--on-fill,white); background: var(--fill);
   box-shadow: 0 0 0 1px #ffffff75,0 3px 10px #0009;
 }
 #orbitSystem .moonPlay .ic { width: 17px; height: 17px }

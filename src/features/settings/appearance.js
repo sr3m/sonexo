@@ -1,6 +1,6 @@
 // La apariencia es independiente del servicio de música y de los pesos.
 const appearance=(()=>{
- const choices={theme:['classic','neon'],covers:['round','original']};
+ const choices={theme:['classic','neon','carina','trifid'],covers:['round','original']};
  const value=(key,id)=>choices[key].includes(id)?id:choices[key][0];
  const preference=key=>value(key,read(key,choices[key][0]));
  const prefs={theme:preference('theme'),covers:preference('covers')};
@@ -10,7 +10,7 @@ const appearance=(()=>{
  let currentLogo=original;
  function syncBrand(){
   const spotify=document.documentElement.dataset.music==='spotify';
-  const logo=prefs.theme==='neon'?tabIcon.dataset.neon:spotify?brand.dataset.spotify:original;
+  const logo=prefs.theme==='classic'?(spotify?brand.dataset.spotify:original):tabIcon.dataset[prefs.theme];
   if(currentLogo===logo)return;
   currentLogo=logo;
   brand.src=logo;
@@ -21,26 +21,28 @@ const appearance=(()=>{
   syncBrand();
  }
  apply();
+ const title=()=>tr('Personalización','Customization');
  function controls(key){
   const [label,...items]=key==='theme'
-   ?[tr('Tema','Theme'),tr('Clásico','Classic'),tr('Neón','Neon')]
-   :[tr('Portadas','Covers'),tr('Circulares','Round'),tr('Cuadradas','Square')];
+   ?[tr('Tema','Theme'),tr('Clásico','Classic'),tr('Neón','Neon'),'Carina',tr('Trífida','Trifid')]
+   :[tr('Portadas','Covers'),tr('Circulares','Circle'),tr('Cuadradas','Square')];
   return '<div class="lookRow" role="group" aria-label="'+label+'"><span>'+label+'</span><div>'+
    choices[key].map((id,i)=>'<button type="button" data-look="'+key+'" data-pick="'+id+
     '" aria-pressed="'+(prefs[key]===id)+'"><i aria-hidden="true"></i>'+items[i]+'</button>').join('')+
    '</div><small role="status"></small></div>';
  }
- function bind(){
-  const buttons=panel.querySelectorAll('[data-look]'),status=panel.querySelector('.lookRow small');
+ function open(){
+  showPanel(title(),'palette','<div class="customization">'+controls('theme')+controls('covers')+'</div>');
+  const buttons=panel.querySelectorAll('[data-look]');
   for(const btn of buttons)btn.onclick=()=>{
    const {look:key,pick:id}=btn.dataset;
    if(!Object.hasOwn(choices,key)||id!==value(key,id)||prefs[key]===id)return;
    prefs[key]=id;
    apply();
    for(const option of buttons)if(option.dataset.look===key)option.setAttribute('aria-pressed',String(option===btn));
-   // En el móvil, Más opciones oculta las notificaciones del mapa.
+   const status=btn.closest('.lookRow').querySelector('small');
    status.textContent=save(key,id)?'':tr('El cambio solo durará esta sesión.','This change will last for this session only.');
   };
  }
- return {controls,bind,syncBrand};
+ return {title,open,syncBrand};
 })();

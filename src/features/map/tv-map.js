@@ -127,7 +127,7 @@ const tvMap=(()=>{
  }
  function update(data,key){
   const {theme,covers,camera}=data;
-  if(!['neon','classic'].includes(theme)||!['round','original'].includes(covers))return false;
+  if(!['classic','neon','carina','trifid'].includes(theme)||!['round','original'].includes(covers))return false;
   const look=document.documentElement.dataset;
   if(look.theme!==theme)look.theme=theme;
   if(look.covers!==covers)look.covers=covers;

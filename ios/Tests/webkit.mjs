@@ -448,14 +448,32 @@ async function check(device, width, height, locale) {
     assert.equal(state, undefined);
   }
   await page.evaluate(() => document.getElementById('mobileMore').click());
-  const theme = page.locator('.mobileMenu [data-look="theme"]');
-  assert.deepEqual(await theme.allTextContents(), locale === 'es-DO' ? ['Clásico','Neón'] : ['Classic','Neon']);
-  for (const pick of ['neon','classic']) {
-    const button = page.locator('.mobileMenu [data-pick="' + pick + '"]');
+  const customization = page.locator('#panel [data-action="customization"]');
+  const title = locale === 'es-DO' ? 'Personalización' : 'Customization';
+  assert.equal(await customization.locator('span').textContent(), title);
+  await customization.tap();
+  assert.equal(await page.locator('#panelTitle').textContent(), title);
+  const theme = page.locator('#panel [data-look="theme"]');
+  const covers = page.locator('#panel [data-look="covers"]');
+  assert.deepEqual(await theme.allTextContents(), locale === 'es-DO' ?
+    ['Clásico','Neón','Carina','Trífida'] : ['Classic','Neon','Carina','Trifid']);
+  assert.deepEqual(await covers.allTextContents(), locale === 'es-DO' ? ['Circulares','Cuadradas'] : ['Circle','Square']);
+  for (const [pick, color, shape] of [
+    ['neon','neon','round'], ['original','neon','original'],
+    ['carina','carina','original'], ['trifid','trifid','original'],
+    ['classic','classic','original'], ['round','classic','round']
+  ]) {
+    const button = page.locator('#panel [data-pick="' + pick + '"]');
     await button.tap();
     assert.equal(await button.getAttribute('aria-pressed'), 'true');
-    assert.equal(await page.locator('html').getAttribute('data-theme'), pick);
+    assert.equal(await page.locator('html').getAttribute('data-theme'), color);
+    assert.equal(await page.locator('html').getAttribute('data-covers'), shape);
+    const logo = await page.locator('.logo img').evaluate(el => el.src);
+    assert.equal(new URL(logo).pathname, '/assets/sonexo-header' + (color === 'classic' ? '' : '-' + color) + '.svg');
+    assert.equal(await page.locator('link[rel="icon"][type="image/svg+xml"]').evaluate(el => el.href), logo);
   }
+  await page.locator('#panelBack').tap();
+  assert.equal(await customization.evaluate(el => document.activeElement === el), true);
   const car = page.locator('#panel [data-action="iosCarPlay"]');
   if (device === 'iPhone') {
     assert.equal(await car.locator('span').textContent(), 'CarPlay');

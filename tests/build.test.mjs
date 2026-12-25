@@ -82,11 +82,12 @@ test('La página carga su CSS, JS y logo por separado', () => {
   const output = compile();
   const html = output['index.html'];
   assert.doesNotMatch(html, /<style\b|\sstyle=|<script>|__\w+__/i);
-  const assets = [...html.matchAll(/(?:src|href|data-spotify|data-neon)="(\.\/[^"]+)"/g)]
+  const assets = [...html.matchAll(/(?:src|href|data-(?:spotify|neon|carina|trifid))="(\.\/[^"]+)"/g)]
     .map(m => checkedPath(m[1], output));
   assert.deepEqual(new Set(assets), new Set([
     'assets/sonexo.css', 'assets/sonexo.js', 'favicon.ico',
     'assets/sonexo-header.svg', 'assets/sonexo-header-green.svg', 'assets/sonexo-header-neon.svg',
+    'assets/sonexo-header-carina.svg', 'assets/sonexo-header-trifid.svg',
     'manifest.webmanifest', 'assets/apple-touch-icon.png',
   ]));
   const icons=[...html.matchAll(/data-ic="(\w+)"[^>]*>/g)];
@@ -214,7 +215,8 @@ test('La portada y las guías ofrecen el mismo favicon PNG con una URL estable',
 test('La pestaña usa la onda blanca de la cabecera y conserva un ICO versionado de respaldo', () => {
   const files = compile();
   const html = files['index.html'];
-  const icon = html.match(/<link rel="icon" type="image\/svg\+xml"[^>]*href="([^"]+)"/)[1];
+  const link = html.match(/<link rel="icon" type="image\/svg\+xml"[^>]*>/)[0];
+  const icon = link.match(/href="([^"]+)"/)[1];
   const fallback = html.match(/<link rel="icon" type="image\/x-icon"[^>]*href="([^"]+)"/)[1];
   assert.ok(html.indexOf(fallback) < html.indexOf(icon));
   const [,logo,spotify] = html.match(/id="home"[^>]*>\s*<img src="([^"]+)" data-spotify="([^"]+)"/);
@@ -235,10 +237,17 @@ test('La pestaña usa la onda blanca de la cabecera y conserva un ICO versionado
   assert.equal(geometry(green),geometry(header));
   assert.equal(geometry(files['assets/sonexo-green.svg']),geometry(original));
   assert.match(green,/#1ed760/);
-  const neon=files[checkedPath(html.match(/data-neon="([^"]+)"/)[1],files)];
-  assert.equal(geometry(neon),geometry(header));
-  assert.match(neon,/xlink:href="#wave" color="#ffffff"/);
-  assert.match(neon,/#29e5de[\s\S]+#4787fb[\s\S]+#aa79ff/);
+  for (const [theme, colors] of Object.entries({
+    neon: ['#29e5de', '#4787fb', '#aa79ff'],
+    carina: ['#8056ed', '#367ef5', '#ff923e'],
+    trifid: ['#415be0', '#9147c9', '#ef7299'],
+  })) {
+    const url = link.match(new RegExp('data-' + theme + '="([^"]+)"'))[1];
+    const mark = files[checkedPath(url, files)];
+    assert.equal(geometry(mark),geometry(header));
+    assert.match(mark,/xlink:href="#wave" color="#ffffff"/);
+    assert.deepEqual([...mark.matchAll(/stop-color="([^"]+)"/g)].map(m => m[1]), colors);
+  }
   assert.doesNotMatch(files['assets/sonexo.css'], /content:\s*url\([^)]*sonexo/);
   const ico = files[checkedPath(fallback, files)];
   assert.equal(ico.readUInt16LE(2),1);

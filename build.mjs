@@ -282,9 +282,10 @@ self.postMessage(textures,textures);`);
       .replace(' mask="url(#network)"', '')
       .replace('</svg>', '  <use xlink:href="#wave" color="#ffffff"/>\n</svg>');
   }
-  const green = logo.replace('#ff714f', '#73f6a1').replace('#ff354b', '#1ed760').replace('#ed0b45', '#06ab50');
-  // Un azul más profundo en el centro mantiene nítida la onda blanca a 16 px.
-  const neon = logo.replace('#ff714f', '#29e5de').replace('#ff354b', '#4787fb').replace('#ed0b45', '#aa79ff');
+  function recolorLogo(start, middle, end) {
+    return logo.replace('#ff714f', start).replace('#ff354b', middle).replace('#ed0b45', end);
+  }
+  const green = recolorLogo('#73f6a1', '#1ed760', '#06ab50');
   const files = {
     'robots.txt': source('robots.txt'),
     'confirm-name.html': readFileSync(new URL('./scripts/identity/confirm.html', import.meta.url), 'utf8'),
@@ -297,7 +298,10 @@ self.postMessage(textures,textures);`);
     'assets/sonexo-green.svg': green,
     'assets/sonexo-header.svg': headerMark(logo),
     'assets/sonexo-header-green.svg': headerMark(green),
-    'assets/sonexo-header-neon.svg': headerMark(neon),
+    // Un tono más profundo en el centro mantiene nítida la onda blanca a 16 px.
+    'assets/sonexo-header-neon.svg': headerMark(recolorLogo('#29e5de', '#4787fb', '#aa79ff')),
+    'assets/sonexo-header-carina.svg': headerMark(recolorLogo('#8056ed', '#367ef5', '#ff923e')),
+    'assets/sonexo-header-trifid.svg': headerMark(recolorLogo('#415be0', '#9147c9', '#ef7299')),
     'assets/sonexo-wordmark.svg': source('assets/sonexo-wordmark.svg'),
     ...Object.fromEntries([
       'apple-touch-icon.png', 'sonexo-192.png', 'sonexo-512.png', 'sonexo-maskable.png',

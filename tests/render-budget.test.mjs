@@ -284,13 +284,43 @@ test('Los haces y el lienzo consumen la misma cúbica sin analizar SVG y restitu
  assert.equal(light.style.offsetDistance,'50.00%');
 });
 
+test('Los temas espaciales conservan los colores del SVG durante el giro incluso con Spotify',()=>{
+ const css=readFileSync(new URL('../src/styles/appearance.css',import.meta.url),'utf8');
+ const colors=[],dataset={music:'spotify'};
+ const ctx={setTransform(){},save(){},restore(){},clearRect(){},rotate(){},translate(){},drawImage(){},setLineDash(){},
+  stroke(){colors.push(this.strokeStyle)}};
+ const classes={contains:key=>key==='orbitMoving',add(){},remove(){}};
+ const env={graph:{w:390,h:720,mounted:new Map([[0,{}],[1,{}]]),leader:1},window:{},Path2D:class{},
+  document:{documentElement:{dataset},createElement:()=>({style:{},setAttribute(){},addEventListener(){},remove(){},getContext:()=>ctx})},
+  app:{classList:classes},stage:{prepend(){}},plane:{classList:classes},level:0,zoom:1,tx:0,ty:0,quickMap:false};
+ const surface=Function(...Object.keys(env),surfaceSource+';return orbitSurface')(...Object.values(env))({getContext(){}},{},{});
+ const wire=(i,lit=false,side=false)=>{
+  const path={getAttribute:()=>'M0 0L1 1',classList:{contains:key=>lit&&key==='lit'},parentNode:{style:{getPropertyValue:()=>1},classList:classes}};
+  return {i,path,side};
+ };
+ const items=[wire(0),wire(1),wire(2,true),wire(3,false,true)];
+ const paths=()=>({guide:{getAttribute:()=>''},items});
+ for(const theme of ['carina','trifid']){
+  dataset.theme=theme;
+  const block=css.split(':root[data-theme="'+theme+'"] {')[1].split('}')[0];
+  const token=name=>block.split('--'+name+': ')[1].split(';')[0];
+  colors.length=0;
+  surface.paint(paths,0,0);
+  const common=['#ffcc60',token('lit'),token('branch')];
+  assert.deepEqual(colors,[token('red'),...common,token('indirect'),...common]);
+ }
+});
+
 test('El cielo permanece bajo los trazos sin copiarse y se libera al subir la resolución o perder el contexto',()=>{
  const stars={getContext(){}},cloud={},layers=[],dataset={};
  let renders=0,clears=0,lost=false;
  const ctx={setTransform(){},save(){},restore(){},fillRect(){},rotate(){},translate(){},
   drawImage(image){if(image===stars)renders++;else assert.equal(image,cloud)},clearRect(){clears++}};
  const canvas=()=>({style:{},setAttribute(){},addEventListener(){},remove(){layers.splice(layers.indexOf(this),1)},
-  before(layer){layers.splice(layers.indexOf(this),0,layer)},getContext(){return {...ctx,isContextLost:()=>lost}}});
+  before(layer){layers.splice(layers.indexOf(this),0,layer)},getContext(type,options){
+   this.alpha=options?.alpha;
+   return {...ctx,isContextLost:()=>lost};
+  }});
  const env={graph:{w:390,h:720,mounted:new Map()},window:{devicePixelRatio:2,innerHeight:844},
   document:{documentElement:{dataset},createElement:canvas},
   app:{classList:{contains:name=>['orbitMoving','orbitLite'].includes(name),add(){},remove(){}}},
@@ -320,6 +350,16 @@ test('El cielo permanece bajo los trazos sin copiarse y se libera al subir la re
  assert.deepEqual(layers,[]);
  lost=false;paint();
  const next=layers[0];
+ assert.equal(next.alpha,false);
+ dataset.theme='carina';paint();
+ const nebula=layers[0];
+ assert.equal(next.width,0);
+ assert.equal(nebula.alpha,true);
+ dataset.theme='trifid';paint();
+ assert.equal(layers[0],nebula);
+ dataset.theme='classic';paint();
+ assert.equal(nebula.width,0);
+ assert.equal(layers[0].alpha,false);
  surface.clear();
  assert.deepEqual([next.width,next.height,layers.length],[0,0,0]);
 });

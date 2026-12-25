@@ -4,16 +4,19 @@ import {readFileSync} from 'node:fs';
 import {localizedModule} from './localized-module.mjs';
 const file=f=>readFileSync(new URL('../src/'+f,import.meta.url),'utf8');
 function settings(language='es',storage={}){
- const dataset={},buttons=[],status={},panel={querySelectorAll:q=>q==='[data-look]'?buttons:[],querySelector:()=>status};
- const factory=localizedModule({language},'document','panel','read','save',file('features/settings/appearance.js')+'\nreturn appearance');
- const brand={src:'red',dataset:{spotify:'green'}},icon={href:brand.src,dataset:{neon:'cyan'}};
- const look=factory({documentElement:{dataset},querySelector:q=>q==='.logo img'?brand:icon},panel,(k,def)=>storage[k]||def,(k,v)=>Reflect.set(storage,k,v));
- const theme=look.controls('theme'),covers=look.controls('covers');
- const html=theme+covers;
- for(const [,look,pick,value] of html.matchAll(/data-look="(\w+)" data-pick="(\w+)" aria-pressed="(\w+)"/g))
-  buttons.push({dataset:{look,pick},pressed:value,setAttribute(name,x){assert.equal(name,'aria-pressed');this.pressed=x}});
- look.bind();
- return {dataset,storage,theme,covers,brand,icon,status,select:id=>buttons.find(el=>el.dataset.pick===id).onclick(),
+ const dataset={},buttons=[],status={theme:{},covers:{}},panel={querySelectorAll:q=>q==='[data-look]'?buttons:[]};
+ const factory=localizedModule({language},'document','panel','read','save','showPanel',file('features/settings/appearance.js')+'\nreturn appearance');
+ const brand={src:'red',dataset:{spotify:'green'}},icon={href:brand.src,dataset:{neon:'cyan',carina:'orange',trifid:'pink'}};
+ function showPanel(title,glyph,html){
+  panel.title=title;
+  panel.html=html;
+  for(const [,look,pick,value] of html.matchAll(/data-look="(\w+)" data-pick="(\w+)" aria-pressed="(\w+)"/g))
+   buttons.push({dataset:{look,pick},pressed:value,closest:()=>({querySelector:()=>status[look]}),
+    setAttribute(name,x){assert.equal(name,'aria-pressed');this.pressed=x}});
+ }
+ const look=factory({documentElement:{dataset},querySelector:q=>q==='.logo img'?brand:icon},panel,(k,def)=>storage[k]||def,(k,v)=>Reflect.set(storage,k,v),showPanel);
+ look.open();
+ return {dataset,storage,panel,brand,icon,status,select:id=>buttons.find(el=>el.dataset.pick===id).onclick(),
   service:name=>{dataset.music=name;look.syncBrand()},
   active:()=>buttons.filter(el=>el.pressed==='true').map(el=>el.dataset.pick)};
 }
@@ -22,18 +25,16 @@ test('Tema y portadas se ajustan por separado, se recuerdan y se revierten sin c
  assert.deepEqual(s.active(),['classic','round']);
  assert.deepEqual(s.dataset,{theme:'classic',covers:'round'});
  assert.deepEqual(s.storage,{});
- assert.match(s.covers,/data-pick="round"[^<]*<i[^>]*><\/i>Circulares/);
- assert.match(s.covers,/data-pick="original"[^<]*<i[^>]*><\/i>Cuadradas/);
- assert.doesNotMatch(s.covers,/data-look="theme"/);
- assert.doesNotMatch(s.theme,/data-look="covers"/);
- assert.match(s.theme,/Clásico.*Neón/);
+ assert.equal(s.panel.title,'Personalización');
+ assert.match(s.panel.html,/aria-label="Tema".*Clásico.*Neón.*Carina.*Trífida/);
+ assert.match(s.panel.html,/aria-label="Portadas".*Circulares.*Cuadradas/);
  s.select('neon');assert.deepEqual(s.dataset,{theme:'neon',covers:'round'});
  s.select('original');assert.deepEqual(s.active(),['neon','original']);
  assert.deepEqual(s.storage,{theme:'neon',covers:'original'});
  const t=settings('en',s.storage);
- assert.match(t.covers,/Square/);
- assert.match(t.covers,/Round/);
- assert.match(t.theme,/Classic.*Neon/);
+ assert.equal(t.panel.title,'Customization');
+ assert.match(t.panel.html,/aria-label="Covers".*Circle.*Square/);
+ assert.match(t.panel.html,/aria-label="Theme".*Classic.*Neon.*Carina.*Trifid/);
  assert.deepEqual(t.active(),s.active());
  assert.equal(t.dataset.covers,'original');
  t.select('classic');assert.deepEqual(t.active(),['classic','original']);
@@ -42,11 +43,32 @@ test('Tema y portadas se ajustan por separado, se recuerdan y se revierten sin c
  assert.deepEqual(settings('es',{theme:'bad',covers:123}).active(),['classic','round']);
 });
 
-test('El selector avisa en el propio menú si no se puede guardar el tema',()=>{
+test('Carina y Trífida conservan la forma y el isotipo al cambiar de servicio o recargar',()=>{
+ for(const [theme,logo] of [['carina','orange'],['trifid','pink']]){
+  const s=settings('es',{covers:'original'});
+  s.service('spotify');
+  s.select(theme);
+  assert.deepEqual(s.active(),[theme,'original']);
+  assert.deepEqual(s.storage,{covers:'original',theme});
+  assert.deepEqual([s.brand.src,s.icon.href],[logo,logo]);
+  const restored=settings('en',s.storage);
+  restored.service('youtube');
+  assert.deepEqual(restored.active(),s.active());
+  assert.deepEqual([restored.brand.src,restored.icon.href],[logo,logo]);
+  restored.select('classic');
+  assert.equal(restored.icon.href,'red');
+ }
+});
+
+test('Cada selector avisa en su propia fila si no se puede guardar la preferencia',()=>{
  const s=settings('es',Object.freeze({}));
+ s.select('original');
+ assert.equal(s.dataset.covers,'original');
+ assert.match(s.status.covers.textContent,/solo durará esta sesión/);
+ assert.equal(s.status.theme.textContent,undefined);
  s.select('neon');
  assert.equal(s.dataset.theme,'neon');
- assert.match(s.status.textContent,/solo durará esta sesión/);
+ assert.match(s.status.theme.textContent,/solo durará esta sesión/);
 });
 
 test('El isotipo y la pestaña respetan el tema guardado antes y después de conectar Spotify',()=>{
