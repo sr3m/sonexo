@@ -42,8 +42,13 @@ button.sample[aria-busy="true"]::after {
 #transportDock, .mapSwitcher, :root:not(.tvView) #lyricDock {
   --player-glass: rgb(21 22 32 / 71%);
   --player-blur: blur(10px);
-  @media (max-width:680px), (pointer:coarse) and (max-height:500px) {
+  @media (max-width:680px), (pointer:coarse) {
+    --player-glass: rgb(21 22 32 / 86%);
     --player-blur: blur(6px);
+    body:not(.smoothOrbit) & {
+      --player-glass: #151620;
+      --player-blur: none;
+    }
   }
   @media (prefers-reduced-transparency:reduce), (forced-colors:active) {
     --player-glass: #191a22;
@@ -233,7 +238,24 @@ button.sample[aria-busy="true"]::after {
   }
 }
 @media (max-width:680px), (pointer:coarse) and (max-height:500px) {
-  #player { padding: 6px 7px; gap: 2px; width: var(--player-width, min(570px, 100% - 10px)); min-height: 0 }
+  #player {
+    padding: 6px 7px; gap: 2px; width: var(--player-width, min(570px, 100% - 10px)); min-height: 0;
+    /* Aislar el fondo del video y las filas de controles en WebKit. */
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      border-radius: inherit;
+      background: var(--player-glass);
+      -webkit-backdrop-filter: var(--player-blur);
+      backdrop-filter: var(--player-blur);
+    }
+  }
 }
 @container transport (min-width: 506px) {
   #playerMain #playerArt { display: block; width: 48px; flex: none; margin: 0 7px 0 0 }

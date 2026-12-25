@@ -24,11 +24,20 @@ function orbitBudget(compact,saving){
  // ni la geometría mínima sea sostenible. El ahorro arranca a 30 Hz.
  let level=saving?-1:compact?0:1;
  let elapsed=0,frames=0,stable=0,stalls=0,longest=0,trial=false,cooldown=0;
+ // El detalle puede subir a 51 fps. Los filtros necesitan dos ventanas
+ // completas a 60 Hz y una espera si al activarlos se pierden cuadros.
+ let smooth=0,blurRetry=0;
+ function dropBlur(){
+  if(smooth===2)blurRetry=6000;
+  smooth=0;
+ }
  // Recordar el refresco que ya se ha sostenido, sin depender del modelo
  // del dispositivo. Caduca al cambiar de pantalla o entrar en ahorro.
  let target=50,remaining=0;
  const retry=new Map();
  function sample(ms,saver){
+  blurRetry=Math.max(0,blurRetry-ms);
+  if(saver||ms>=32)dropBlur();
   const ceiling=saver?-1:orbitDetails.length-1;
   if(level>ceiling){
    level=ceiling;target=50;remaining=0;
@@ -45,6 +54,10 @@ function orbitBudget(compact,saving){
   const skip=longest>65;
   const span=skip?elapsed-longest:elapsed;
   if(stalls<3&&span<750-1e-6)return;
+  // Contar también el peor cuadro y admitir el refresco nominal de 59,94 Hz.
+  if(!saver&&level>=0&&!cooldown&&!blurRetry&&longest<32&&frames*1000>=59.94*elapsed-1e-6){
+   smooth=Math.min(2,smooth+1);
+  }else dropBlur();
   const fps=1000*(frames-Number(skip))/span;
   if(level>=0&&stalls<3){
    // A 60 Hz tolerar pequeñas variaciones. En paneles más rápidos,
@@ -79,8 +92,10 @@ function orbitBudget(compact,saving){
   elapsed=frames=stalls=longest=0;
  }
  return {
-  sample,
+  sample,dropBlur,
+  get blur(){return smooth===2},
   slowInteraction(){
+   dropBlur();
    // Un toque puede producir varios eventos lentos en el mismo cuadro.
    if(!cooldown&&level>0)level--;
    cooldown=3000;
@@ -98,13 +113,19 @@ const idleOrbit=(()=>{
  let personal=null;
  const held=new Set(),pipGuide=$('pipGuide');
  let timer=0,wake=0,frame=0,idleDue=0,playDue=0,last=0,started=0,phase=0,root,space;
- let budget,lite=false,nextFrame=0;
+ let budget,lite=false,nextFrame=0,blur=false;
+ function setBlur(on){
+  if(blur===on)return;
+  blur=on;
+  document.body.classList.toggle('smoothOrbit',on);
+ }
  // Incluso a 60 fps una interacción puede esperar demasiado para pintarse.
  // Consultar solo la duración local. No retener elementos, teclas ni eventos.
  if(typeof PerformanceObserver!=='undefined'&&PerformanceObserver.supportedEntryTypes?.includes('event')){
   const interactions=new PerformanceObserver(list=>{
    if((frame||wake)&&list.getEntries().some(e=>e.interactionId&&e.startTime>=started&&e.duration>=160)){
     budget.slowInteraction();
+    setBlur(false);
    }
   });
   interactions.observe({type:'event',durationThreshold:160});
@@ -175,6 +196,7 @@ const idleOrbit=(()=>{
   if(wake)clearTimeout(wake);
   if(frame)cancelAnimationFrame(frame);
   frame=wake=timer=playDue=0;
+  setBlur(false);
   setIdlePlayback(false);
   motion.setOrbit?.(false);
   applyDetail(null);
@@ -234,7 +256,9 @@ const idleOrbit=(()=>{
   let interval=budget.interval;
   if(pendingSeek||(now>last&&(!interval||now>=nextFrame-3))){
    const elapsed=Math.max(0,now-last);
-   if(!pendingSeek&&elapsed)budget.sample(elapsed,motion.saving);
+   if(pendingSeek)budget.dropBlur();
+   else if(elapsed)budget.sample(elapsed,motion.saving);
+   setBlur(!!(budget.blur&&motion.lightweight&&!motion.limited));
    applyDetail(budget.detail);
    const changed=interval!==budget.interval;
    interval=budget.interval;

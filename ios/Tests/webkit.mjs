@@ -38,14 +38,27 @@ async function checkLyrics(page) {
   assert.ok(progress > 0 && progress < 100);
   const highlight = await line.locator('span').evaluate(el => getComputedStyle(el).backgroundImage);
   assert.match(highlight, /linear-gradient\(.*radial-gradient\(/);
-  assert.match(await line.evaluate(el => getComputedStyle(el).filter), /#lyricGlow/);
+  const glow = () => line.evaluate(el => getComputedStyle(el).filter);
+  assert.equal(await glow(), 'none');
   assert.equal(await page.locator('filter#lyricGlow feGaussianBlur').count(), 1);
   const {width,height} = page.viewportSize();
   const backdrop = () => page.locator('#lyricDock').evaluate(el => {
     const style = getComputedStyle(el);
     return style.backdropFilter || style.webkitBackdropFilter;
   });
-  assert.equal(await backdrop(), width <= 680 ? 'blur(6px)' : 'blur(10px)');
+  assert.equal(await backdrop(), 'none');
+  const playerLayer = () => page.locator('#player').evaluate(el => {
+    const style = getComputedStyle(el, '::before');
+    return style.backdropFilter || style.webkitBackdropFilter;
+  });
+  if (width <= 680) assert.equal(await playerLayer(), 'none');
+  // Exercise both CSS states independently of the test machine's refresh rate.
+  await page.evaluate(() => document.body.classList.add('smoothOrbit'));
+  assert.equal(await backdrop(), 'blur(6px)');
+  assert.match(await glow(), /#lyricGlow/);
+  if (width <= 680) assert.equal(await playerLayer(), 'blur(6px)');
+  await page.evaluate(() => document.body.classList.remove('smoothOrbit'));
+  assert.equal(await backdrop(), 'none');
   // A filter on the video container would hide the map from the reader.
   assert.equal(await page.locator('main + #transportDock').evaluate(el => getComputedStyle(el).backdropFilter), 'none');
   const centered = async () => {
@@ -81,6 +94,7 @@ async function checkLyrics(page) {
   assert.equal(await fill(), frozen);
   await display(false);
   await page.waitForFunction(text => document.querySelector('#lyricLines > [aria-current]')?.textContent === text, cues[6].text);
+  assert.equal(await backdrop(), 'none');
   await centered();
   if (width <= 500) {
     // PiP and Expand share a narrow video tile in landscape.

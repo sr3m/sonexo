@@ -422,7 +422,7 @@ Each field accepts 2–48 elements or an empty value. Clear both and save to res
 
 ### Lyrics
 
-Open **Lyrics** while listening on YouTube, Apple Music or SoundCloud. The words appear directly below the **Lyrics** heading. A lightly tinted panel blurs the galaxy behind the text. The player shows the song title and playback controls.
+Open **Lyrics** while listening on YouTube, Apple Music or SoundCloud. The words appear directly below the **Lyrics** heading. On phones and tablets, the panel starts with a solid background. A soft blur can appear once the rotating map sustains 60 fps. The karaoke highlight keeps moving even when blur is off. The player shows the song title and playback controls.
 
 When [LRCLIB](https://lrclib.net/) provides timestamps, the current line appears 25% larger than the surrounding lines and starts in a light tint. A soft highlight follows the words. In Classic, the sung text turns red and keeps a faint glow until the line changes. In Neon, it turns blue. Surrounding lines soften with distance. The highlight follows word timings when available. With line timings alone, the color moves across the text at an estimated pace based on the time until the next line. Pause to hold your place or seek to jump to another verse. Scroll to bring all lines into focus, then select **Follow** to return to the current line.
 
