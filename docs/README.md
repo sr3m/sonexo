@@ -2,7 +2,7 @@
 
 # Inside Sonexo
 
-Why can a 90% match miss the star? What survives a shared link? What happens when two devices edit the same playlist? This guide traces interface actions to the functions that determine their outcomes. Numbered source links preserve the historical [98f81b7 snapshot](https://github.com/sr3m/sonexo/tree/98f81b7fa21a75f7f28b3fcda87704464f782b32). For later changes, compare the same path on [main](https://github.com/sr3m/sonexo).
+Why can the starred song differ from **Up next**? What survives a shared link? What happens when two devices edit the same playlist? This guide traces interface actions to the functions that determine their outcomes. Numbered source links preserve the historical [98f81b7 snapshot](https://github.com/sr3m/sonexo/tree/98f81b7fa21a75f7f28b3fcda87704464f782b32). For later changes, compare the same path on [main](https://github.com/sr3m/sonexo).
 
 | Task | Follow |
 |---|---|
@@ -72,7 +72,7 @@ The **Sonexo CarPlay** scheme builds the same iOS target and bundle ID using **C
 
 The [scene delegate](../ios/Sonexo/CarPlaySceneDelegate.swift) installs a tab bar immediately. Each tab uses a list. The deepest path is tabs → collection → songs → Now Playing → queue. [Apple's audio templates](https://developer.apple.com/documentation/carplay/building-your-apps-initial-carplay-interface) allow static images in lists. The highlighted point marks a song in a schematic thumbnail. Supported builds on iOS 26.4 and later can show larger headers. Keep the full moving map, video and account management on the phone.
 
-**Offline browsing.** Run `node scripts/ios-carplay.mjs` after catalog, video reference or affinity changes. It regenerates [12 maps](../ios/Sonexo/AffinityMaps.json) using eight neighbors per seed and the [public song lookup](../ios/Sonexo/CarMusicLinks.json) using the local YouTube ranking. The other categories use the bundled catalog. No audio files ship with the app.
+**Offline browsing.** Run `node scripts/ios-carplay.mjs` after catalog, genre, video reference or affinity changes. It regenerates [12 maps](../ios/Sonexo/AffinityMaps.json) using eight neighbors per seed, the [genre index](../ios/Sonexo/CarGenres.json) by recording and the [public song lookup](../ios/Sonexo/CarMusicLinks.json) using the local YouTube ranking. Funk, Disco and Metalcore use explicit editorial genres in the offline index. No audio files ship with the app.
 
 **Personal content.** Deploy the matching [web bridge](../src/features/map/carplay.js) to www.sonexo.app. The iPhone requests a snapshot when the map opens or resigns activity, when CarPlay connects and when switching tabs. Each of the three arrays contains up to 40 songs with title, artist, optional album and optional decimal song ID. No cookies, tokens, play counts, video IDs or playback URLs cross the bridge. The ranking comes from the owner's saved and liked songs and frequent plays. Visiting another orbit cannot replace it. New navigations and account changes invalidate the copy. **Remember on this iPhone** opts into a protected, purgeable cache. Disable it to remove that file. Without the web update the bundled maps remain available.
 
@@ -258,10 +258,13 @@ Test a song with the map open first. If progress appears without controls, check
 
 The [settings panel](../src/features/settings/affinity.js) shares presets, language, weights and `affinityOtherArtist` between the map and My Orbit. The boolean defaults to false and Reset restores that value. Apply persists it locally or to the synchronized profile.
 
-- The map uses the last confirmed recording. With filtering on, it takes the best valid direct match by another main artist and checks candidates excluded by the initial per-album cut if needed.
-- My Orbit compares the current song with planets and moons, including outer branches. It selects the highest positive eligible score by a different artist. Turning the filter off restores link traversal. Language restrictions affect playback eligibility while saved planets stay visible.
+- The [affinity engine](../src/core/affinity.js) keeps the ten most recent distinct main artists in an ordered set. Each confirmed play moves its artist to the newest position. After ten other distinct artists play, the first artist becomes eligible again. Browsing, preloading and failed attempts leave the set unchanged.
+- On load, Sonexo rebuilds the set from ordered `heardKeys` when available. It stores no extra artist list. Spotify Loop plays update the set in memory only.
+- New song maps and Shuffle Affinity exclude the reference artist and recent artists. Each recommends at most one track per main artist. A separate set derived from the current navigation path excludes the last ten distinct song centers by artist, even during silent browsing. The origin link remains available for manual navigation.
+- Affinity Loop and automatic YouTube PiP suggestions use the best eligible direct match. If needed, the selector checks the wider catalog, including tracks excluded by the first pass over each album.
+- My Orbit applies the same exclusions when comparing the current song with planets and moons, including outer branches. Turning the filter off restores link traversal. Saved planets stay visible.
 - Artist identity normalizes case, accents and recognized featured credits. Ambiguous group and collaboration names may remain ambiguous.
-- A changed destination invalidates preloading while keeping playback, history and manual choices. The filter applies only to automatic steps. Exhausting eligible matches stops the route.
+- A changed destination invalidates preloading while preserving playback and manual queue choices. A manually queued artist moves to the newest position once playback starts. If the route runs out of eligible tracks, the loop stops and suggests adjusting the filter.
 
 ### From data to a percentage
 
@@ -292,8 +295,8 @@ For two tracks with a strong enabled style, exact genre overlap or harmonic matc
 
 1. A link needs genre compatibility and a qualifying signal. Examples include sequence or progression ≥ 0.5, form ≥ 0.6, measured lyrics ≥ 0.4 or tempo difference ≤ 10 BPM. Era has a special case when style, lyrics and genre are disabled.
 2. A filled star needs at least 12 of 24 points, two musical criteria excluding era and a strong style, genre or harmonic signal. Track evidence may also be required. The `catalogOnly` exception for sparse, distinct external releases requires style and genre ≥ 0.75 each and a total of at least 80%. See [full thresholds](../README.md#links-and-stars).
-3. A **90% result based on genre alone** can form a link but lacks enough independent evidence for a filled star. An outline marks the best available fallback.
-4. Cache inputs include identity, language, weights, catalog size and lyrics revision. Ranking compares eligibility and unrounded score first, then the number of musical matches. For ties with at most one such criterion, a stable hash of the reference title and candidate recording key reduces catalog order bias. Each album nominates its best eligible recording. Distinct primary artists get first choice, and other covers with multiple signals get preference when filling vacancies. The first eight selected rows are ranked again before applying the viewport limit. Sibling tracks on eligible sparse releases are scored before the three-track cap.
+3. On a **Songs** map, compare valid direct links by unrounded score. Break exact ties by evidence strength, then preserve map order. A higher score based on a single criterion keeps the star with an outline. Playback history, queue choices and the next Loop destination leave this ranking intact.
+4. The neighbor cache key includes identity, language, weights, catalog size and lyrics revision. Each album nominates a recording. Distinct primary artists get first choice. For ties with at most one musical criterion, a stable hash of the reference title and candidate recording key reduces catalog order bias. Sonexo ranks the first eight selected rows again before applying the viewport limit. It scores sibling tracks on eligible sparse releases before applying the three-track cap.
 
 **Source references**
 
@@ -464,7 +467,9 @@ Hidden moons skip projection, buttons, artwork, orbit guides and hit testing. Th
 
 The overview prioritizes the first 48 ranked covers, or 24 below 600 CSS pixels of width. The intermediate view doubles that budget. Systems in the active window and selected songs keep their covers as well. Other planets use labeled buttons with a dot in place of artwork. During a gesture, two SVG paths draw those dots by like status. Taps use the inverse screen transform to find the closest song. Individual buttons return when the gesture ends. On zoom in, returning covers share the moon rendering budget across frames. Run `node scripts/orbit-motion.mjs` to check focus, touch, zoom, a 160-song gesture and the return to individual controls.
 
-Outside automatic rotation, narrow views under 600 CSS pixels, lightweight or limited devices and screens above 2.2 million physical pixels reuse a 384 × 384 spiral texture with 1,050 dust particles and no independent drift. Other screens use a 640 × 640 texture with 2,100 particles and animate it separately up to 1.6 million CSS pixels. During automatic rotation the lowest detail level uses the compact texture. Lightweight and limited devices keep the compact texture. Run `node scripts/orbit-dust.mjs` offline to bake both transparent WebP files. Only the selected size loads when dust first becomes visible. Zooming back out reuses the texture. The star field stays fixed and the foreground dust replaces the full-screen nebula. The [idle controller](../src/features/motion/idle-orbit.js) suspends its camera loop while the browser animates these layers. Opening a track pauses the drift. The regular camera still handles playback transitions and zoom cycles that start in the close view.
+In 3D, **Discover** loads the [dust renderer](../src/features/account/orbit-dust.js) when the dust first appears. The renderer assigns each cloud and star a depth from the distance between orbital bands. It projects them with the same camera as the planets. The spiral keeps its shape when viewed edge-on or from behind. The canvas shares the Sun’s pan, pinch preview and idle rotation. Changing the viewing angle or the spacing of the bands redraws it.
+
+The compact layer uses 384 × 384 pixels and 1,050 stars. The larger layer uses 640 × 640 pixels and 2,100 stars. Outside automatic rotation, lightweight devices, limited devices, views narrower than 600 CSS pixels and screens above 2.2 million physical pixels use the compact layer. The lowest rotation detail level uses it too. In 2D, the app loads one WebP baked from the same spiral with `node scripts/orbit-dust.mjs`. The larger 2D texture can drift independently on screens up to 1.6 million CSS pixels. The star field stays fixed and the foreground dust replaces the full-screen nebula. The [idle controller](../src/features/motion/idle-orbit.js) suspends its camera loop while the browser animates these layers. Opening a track pauses the drift. The regular camera still handles playback transitions and zoom cycles that start in the close view.
 
 Between 91% and 80% zoom, mobile and lightweight views reduce outer halos and skip cover blur. Small pinches reuse the current projection for up to 1.2 percentage points of zoom, within the mounted margin. The playback camera also checks elapsed orbital motion and tilt before reuse. Track centering, release and boundary crossings request exact positions. The song clock and zoom curve are unchanged.
 
@@ -510,31 +515,27 @@ The selection is without replacement. Fresh titles come first, then seen ones an
 
 ~~~js
   while(rows.length&&selected.length<limit){
-   let best=Infinity,index=0;
+   let best=Infinity,index=-1;
    for(let i=0;i<rows.length;i++){
     const {score,artist}=rows[i],uses=artists.get(artist)||0;
+    if(affinityOtherArtist&&uses)continue;
     const rank=-Math.log1p(-random())*(1+2*uses)**2/score**3;
     if(rank<best){index=i;best=rank}
    }
+   if(index<0)break;
    const [next]=rows.splice(index,1);
    artists.set(next.artist,(artists.get(next.artist)||0)+1);
    selected.push(next);
   }
 ~~~
 
-For the same random draw, doubling the score divides the rank by eight. One prior use of the artist multiplies it by nine. The minimum wins. The original map stays recoverable across successive shuffles.
+For the same random draw, doubling the score divides the rank by eight. With the artist filter off, one prior use of an artist multiplies the rank by nine. With it on, the draw skips that artist for the remaining slots. The minimum wins. The original map stays recoverable across successive shuffles.
 
 ### Advance without repeats
 
-~~~js
- // Never recycle a song to extend an exhausted branch.
- const local=strongest(direct);
- if(local)return local;
- const visibleFallback=fallback;
- return strongest(related(seed,Math.max(32,albums.length)))??visibleFallback?.v??fallback?.v;
-~~~
+The [session controller](../src/features/player/affinity-loop.js) honors an explicit queue choice first. Otherwise [nextInLoop](../src/features/player/next-in-loop.js) scans the visible direct links once, keeping the highest unrounded score that passes the language and [artist](#different-artist-in-affinity-loop) filters. It skips the reference, origin, recently heard and scheduled recordings, and failed attempts. This takes linear time in the visible links and requires no sort or pairwise matrix. Only an empty eligible set triggers a catalog search.
 
-The standard selector tries a qualifying direct link, a qualifying expanded-catalog match, the best visible fallback and finally the catalog fallback. The first available result wins. An outlined visible option can yield to a qualified candidate. [Different artist](#different-artist-in-affinity-loop) further restricts eligibility when enabled.
+Before Loop starts, the [star panel](../src/features/settings/affinity.js) runs the same eligibility check on direct links without reserving a track. It previews the starred song when eligible, explains any exclusion and shows the alternative. If no direct link qualifies, it announces a catalog search and leaves that work to Loop. Turning Loop on or off preserves the direct winner and its percentage, including when the selector finds a track in the wider catalog.
 
 The player reserves a key **when scheduling**. A track skipped during loading stays excluded. Navigation keeps up to 80 items. Dropping an old queue entry leaves its visited key intact. Exhaustion ends the route and consecutive failures are bounded.
 
@@ -550,7 +551,7 @@ The [theme styles](../src/styles/appearance.css) select one [nebula photograph](
 
 All four themes share a [dust mask](../src/features/motion/map-dust.css) behind the map. CSS colors the two outer clouds with the current palette and rotates the mask for portrait screens. The center stays dark. Run `node scripts/map-dust.mjs` to regenerate the 1600 × 1000 WebP from its fixed seed.
 
-Carina and Trifid use a static photo at 3.5% opacity and 45% saturation under the dust. The [rotating map](../src/features/motion/orbit-surface.js) skips the sky canvas and draws only connections and beams above these layers. Classic and Neon keep the animated stars and mist at 10% of their original intensity. Keep the canvas colors in sync with the SVG palette and the [TV receiver](../src/features/map/tv-map.js) in sync with the theme identifiers.
+Carina and Trifid use a static photo at 3.5% opacity and 45% saturation under the dust. The [rotating map](../src/features/motion/orbit-surface.js) skips the sky canvas and draws only connections and beams above these layers. Classic and Neon keep the animated stars and mist at 10% of their original intensity. All four themes share one [shooting star](../src/features/motion/motion.css). Its trail fades over 1.2 seconds every 13 seconds. The CSS animation runs independently of the sky opacity and respects reduced motion and data saving. Keep the canvas colors in sync with the SVG palette and the [TV receiver](../src/features/map/tv-map.js) in sync with the theme identifiers.
 
 On phones, **Adjust affinity** appears just below **Saved** under **More options → Your music**. Pinch to zoom on the map. Desktop users can still use the toolbar or mouse wheel.
 
@@ -780,6 +781,14 @@ Test an anonymous startup, a guide deep link and a shared galaxy. Verify both UI
 ## Map expansion
 
 Zoom out to reveal more songs. In smaller catalogs, Sonexo spreads tracks across layers so the same recording never appears twice in view. If a branch runs out, Sonexo waits for pending results and tries other artists without changing your affinity settings. A manual zoom rechecks the pool after pending work finishes and can request up to three artists in sequence. New results move the camera only if the same request is still active.
+
+## Song genres
+
+The [bundled albums](../src/data/catalog.json) use US Apple Music categories from the iTunes lookup for each collection ID. When refreshing metadata, match songs by track ID or by title within the same edition. Keep the common category in `storeGenre` and record any differences in `storeGenres` by normalized title. Never match by position alone. The album and track lists can differ between editions. The chart position and Spotify stream totals play no role in genre membership.
+
+The [genre map](../src/core/musical-network.js) and My Orbit share the same grouping rules. Track-specific editorial labels distinguish rhythms on mixed releases. Otherwise a published category limits which subgenres the album profile can add. Alternative spans several branches, so Sonexo keeps the category and follows the first documented branch. The broader profile remains available for affinity scoring. New wave and Post-punk are related styles, as are Disco and R&B. Following these links keeps the song lists separate.
+
+The [directory](../server/genre-catalog.js) checks RSS entries against the requested category and preserves the row label. The browser also checks known recordings before adding tags from other editions. Run `node --test tests/catalog-classification.test.mjs tests/genre-catalog.test.mjs tests/genre-lookup.test.mjs` for the bundled catalog, mixed albums, conflicting remote results and saved songs.
 
 ## Genre icons
 

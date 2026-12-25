@@ -16,6 +16,15 @@ const tags=new Map(Object.entries({
  'drum and bass':['drum & bass'],'rock and roll':["rock 'n' roll"],
  'latin urban':['urbano latino'],'art rock':['art-rock'],'neo soul':['neo-soul']
 }));
+// Los nombres de la tienda pueden diferir del título de la lista. No
+// ampliar la consulta de ListenBrainz con estas categorías de Apple.
+const storeLabels=new Map(Object.entries({
+ 'r&b':['R&B/Soul','RnB','Rhythm & blues'],'hip hop':['Hip-Hop/Rap'],'rock and roll':['Rock & Roll'],
+ 'latin music':['Latin','Latino'],'latin pop':['Pop Latino','Pop in Spanish','Pop en español'],
+ 'latin rock':['Rock y Alternativo','Rock en español'],
+ 'tropical music':['Música tropical','Salsa and Tropical','Salsa y Tropical','Salsa & Tropical','Tropical'],
+ 'christmas music':['Christmas','Holiday','Christmas: Classic','Christmas: Pop']
+}));
 const uuid=s=>typeof s==='string'&&/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(s);
 const text=s=>typeof s==='string'&&s.length<=512&&s.trim()&&!/[\x00-\x1f\x7f]/.test(s);
 const number=s=>/^[1-9]\d{0,14}$/.test(s)?Number(s):0;
@@ -72,13 +81,21 @@ function chartTrack(row,genre){
 }
 async function apple(tag,signal,metadata){
  const id=charts.get(tag);
+ const allowed=new Set([tag,...(tags.get(tag)||[]),...(storeLabels.get(tag)||[])].map(norm));
  if(id){
   try{
    const {feed}=await get('https://itunes.apple.com/us/rss/topsongs/limit=100/genre='+id+'/json',signal);
-   const category=String(feed?.id?.label||'').match(/\/genre=(\d+)(?:\/|$)/)?.[1];
+   const feedId=String(feed?.id?.label||'').match(/\/genre=(\d+)(?:\/|$)/)?.[1];
    if(Array.isArray(feed?.entry)){
-    const rows=feed.entry.slice(0,100).filter(r=>Number(category)===id||Number(r?.category?.attributes?.['im:id'])===id)
-     .map(r=>chartTrack(r,tag)).filter(Boolean);
+    const rows=feed.entry.slice(0,100).map(row=>{
+     // La lista solo suple una categoría ausente. No debe cambiar el
+     // género publicado de una pista ni asignarle una familia distinta.
+     const attrs=row?.category?.attributes,category=attrs?.['im:id'],label=attrs?.label||attrs?.term;
+     if(category!=null&&number(category)!==id)return;
+     if(label!=null&&(!text(label)||!allowed.has(norm(label))))return;
+     if(category==null&&label==null&&Number(feedId)!==id)return;
+     return chartTrack(row,label?.trim()||tag);
+    }).filter(Boolean);
     if(rows.length)return rows;
    }
   }catch(error){if(signal.aborted||error.message==='HTTP 429')throw error}
@@ -86,7 +103,6 @@ async function apple(tag,signal,metadata){
  const params=new URLSearchParams({country:'US',media:'music',entity:'song',attribute:'genreIndex',term:tag,limit:100});
  const {results}=await get('https://itunes.apple.com/search?'+params,signal);
  if(!Array.isArray(results))throw Error('iTunes');
- const allowed=new Set([tag,...(tags.get(tag)||[])].map(norm));
  return results.slice(0,100).map(r=>metadata(r,'song')).filter(r=>r?.primaryGenreName&&allowed.has(norm(r.primaryGenreName)))
   .map(r=>({...r,source:'apple'}));
 }

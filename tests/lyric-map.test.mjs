@@ -11,7 +11,7 @@ function fixture(lyrics=20){
   cur:{id:9,t:'Root'},active:rows,graph:{},mode:'style',weights:{lyrics},affinityLanguage:'any',
   setTimeout:f=>{timers.add(f);return f},clearTimeout:f=>timers.delete(f),renderId:0,
   quickMap:false,mapFrame:0,floatingVideo:{interacting:false},stage:{classList:{contains:()=>false}},$:()=>({hidden:true}),duringMix:()=>false,
-  visibleDepth:3,mapSelection:()=>null,trail:[],at:0,keepOrigin:(_,x)=>x,related:()=>[...rows].reverse(),
+  visibleDepth:3,mapSelection:()=>null,trail:[],at:0,keepOrigin:(_,x)=>x,mapMatches:()=>[...rows].reverse(),
   lyricRevision:()=>revision,allowsSong:()=>true,
   getLyrics:async(v,dead)=>{assert(!dead());calls.push(v.id);revision++;return {instrumental:false}},
   draw:(...args)=>{draws.push(args);schedule()}

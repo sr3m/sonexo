@@ -161,6 +161,7 @@ function startChart(restorePlayback) {
       Object.assign(record, {
         topicTrack:a.topicTrack, topics:a.topics, profileGenres:a.profileGenres,
         tags:a.tags, storeGenre:a.storeGenre, year:a.year, cover:a.cover,
+        storeGenres:{...record.storeGenres,...a.storeGenres},
         storeIds:{...record.storeIds,...a.storeIds}
       });
       if (!record.tracks.includes(a.topicTrack)) {

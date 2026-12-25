@@ -30,7 +30,7 @@ function restoreAffinity(){
   active=base.active;mode=base.mode;
   if(base.group)trail[at].selection=base;
  }else{
-  mode='style';active=keepOrigin(cur,related(cur),origin);
+  mode='style';active=keepOrigin(cur,mapMatches(cur),origin);
  }
  draw(false);
  notify(base?tr('Afinidad original restaurada','Original matches restored'):tr('Filtro eliminado','Filter cleared'));

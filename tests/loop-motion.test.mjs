@@ -91,13 +91,13 @@ test('Los dos extremos, los hijos y los enlaces laterales siguen la portada en 2
   assert(close(start(child),[300+(x-300)*.73,250+(y-250)*.73]));
  }
 });
-test('La estrella sigue el destino real del bucle, distingue la afinidad relativa y se restaura al salir',()=>{
+test('El destino del bucle y la cola llevan su propio indicador sin desplazar la estrella',()=>{
  const fn=['../core/affinity','map/network','map/render'].map(read).join('\n');
  function el(){
   const bag=new Set(),btn={label:'Tema',dataset:{},getAttribute(){return this.label},setAttribute(k,v){this.label=v},
-   insertAdjacentHTML(where,html){this.star=html}};
+   insertAdjacentHTML(where,html){if(html.includes('loopNextMark'))this.next=html;else this.star=html}};
   return {classList:{add:k=>bag.add(k),remove:k=>bag.delete(k),contains:k=>bag.has(k),toggle:(k,on)=>on?bag.add(k):bag.delete(k)},btn,
-   querySelector:sel=>sel==='.winner'?{remove(){delete btn.star}}:btn};
+   querySelector:sel=>sel==='.winner'?{remove(){delete btn.star}}:sel==='.loopNextMark'?{remove(){delete btn.next}}:btn};
  }
  const badge={classList:el().classList,setAttribute(){}},wires=[el(),el()];
  const $=id=>id==='bestMatch'?badge:{querySelector:sel=>sel==='.wire.best'?wires.find(w=>w.classList.contains('best')):wires[Number(sel.match(/\d+/)[0])]};
@@ -107,7 +107,7 @@ test('La estrella sigue el destino real del bucle, distingue la afinidad relativ
  const show=spanishModule('graph','$','ic','read','matchMedia',fn+'\nreturn showLeader')
   (graph,$,()=>'',(_,fallback)=>fallback,()=>({matches:false}));
  function check(i,chosen,relative=false){
-  graph.loopIndex=i;show(0);
+  graph.loopIndex=i;show(0,true);
   assert.equal(badge.hidden,chosen===-1);
   assert.equal(badge.classList.contains('relativeMatch'),relative);
   assert.equal(graph.leader,chosen);
@@ -115,26 +115,27 @@ test('La estrella sigue el destino real del bucle, distingue la afinidad relativ
    assert.equal(wires[j].classList.contains('best'),chosen===j);
    assert.equal(p.el.classList.contains('best'),chosen===j);
    assert.equal(!!p.el.btn.star,chosen===j);
+   assert.equal(!!p.el.btn.next,i===j&&i!==chosen);
    if(chosen===j)assert.equal(p.el.btn.star.includes('relativeMatch'),relative);
+   else if(i===j)assert.match(p.el.btn.label,/Siguiente en cola/);
    else assert.equal(p.el.btn.label,'Tema');
   }
-  if(i===1&&chosen===1)assert.match(badge.title,/Siguiente en Affinity Loop · Nueva/);
  }
  check(undefined,0);
- check(1,1);
- check(0,-1);
- check(-1,-1);
+ check(1,0);
+ check(0,0);
+ check(-1,0);
  check(undefined,0);
  const next=graph.records[1];
  Object.assign(next,{criteria:['genre'],starEligible:false,score:8});
- check(1,1,true);
- next.linked=false;check(1,-1);
- next.linked=true;next.score=0;check(1,-1);
- next.score=8;graph.leaders[0]=1;check(undefined,1,true);
+ check(1,0);
+ graph.leaders[0]=1;check(1,1,true);
+ check(undefined,1,true);
  assert.match(badge.title,/Mayor afinidad disponible · Nueva/);
- graph.leaders[0]=0;check(undefined,0);
- graph.manualNext=true;check(0,0);
- assert.match(badge.title,/Siguiente en cola · Origen/);
+ graph.manualNext=true;check(0,1,true);
+ assert.match(badge.title,/Mayor afinidad disponible · Nueva/);
+ graph.manualNext=false;graph.leaders[0]=-1;check(-1,-1);
+ check(undefined,-1);
 });
 
 test('El reloj interpola entre avisos del SDK, respeta pausa y movimiento reducido y conserva la llegada durante la carga',()=>{

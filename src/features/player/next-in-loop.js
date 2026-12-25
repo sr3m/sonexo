@@ -1,28 +1,29 @@
 // El origen puede volver a aparecer al consultar el catálogo, incluso con otro ID.
-function nextInLoop(seed,visited,missing,direct=[]){
+function nextInLoop(seed,visited,missing,direct=[],directOnly=false){
  const excluded=new Set([affinityKey(seed)]);
+ const accept=affinityOtherArtist&&mapArtistFilter(seed);
  for(const row of direct)if(row.origin)excluded.add(affinityKey(row.v));
  function available(v){
   const key=keyOf(v);
   return !excluded.has(affinityKey(v))&&!visited.has(key)&&!missing.has(key);
  }
- let fallback;
  function strongest(links){
   let best;
-  for(const m of links){
-   if(!m.v.t||interlude(m.v.t)||m.origin||m.linked===false||!(m.score>0)||best&&m.score<=best.score)continue;
-   if(!available(m.v)||!allowsSong(seed,m.v)||affinityOtherArtist&&!otherArtist(seed,m.v))continue;
-   const comparison=m.criteria?m:match(seed,m.v);
-   if(comparison.linked===false)continue;
-   if(affinityOtherArtist||qualifies(comparison))best=m;
-   else if(!fallback||m.score>fallback.score)fallback=m;
+  for(const row of links){
+   if(!row.v.t||row.origin||interlude(row.v.t))continue;
+   const m=row.lyricsRevision==null?row:currentSongMatch(seed,row);
+   if(m.linked===false||!Number.isFinite(m.score)||m.score<=0||best&&compareSongScores(m,best)>=0)continue;
+   if(!available(m.v)||accept&&!accept(m.v)||!allowsSong(seed,m.v))continue;
+   if(!m.criteria&&match(seed,m.v).linked===false)continue;
+   best=m;
   }
   return best?.v;
  }
  // Nunca se recicla una canción para prolongar una rama agotada.
  const local=strongest(direct);
- if(local)return local;
- if(affinityOtherArtist){
+ // La ficha anticipa el salto sin reservar una pista ni consultar el catálogo.
+ if(local||directOnly)return local;
+ if(accept){
   // El primer corte de related reserva una sola pista por álbum. En una
   // recopilación otra pista del mismo disco puede tener un artista válido.
   function* catalog(){
@@ -30,8 +31,7 @@ function nextInLoop(seed,visited,missing,direct=[]){
     if(t&&!interlude(t))yield branchItem(a,t);
    }
   }
-  return bestOtherArtist(seed,catalog(),available);
+  return bestOtherArtist(seed,catalog(),available,accept);
  }
- const visibleFallback=fallback;
- return strongest(related(seed,Math.max(32,albums.length)))??visibleFallback?.v??fallback?.v;
+ return strongest(related(seed,Math.max(32,albums.length)));
 }

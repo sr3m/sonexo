@@ -12,7 +12,7 @@ const source=[...engineFiles,'core/orbit.js','features/player/next-in-loop.js','
 function session(storage=new Map()){
  const catalog=JSON.parse(read('data/catalog.json'));
  return spanishModule('SEED','matchMedia','localStorage',source+`
-  let cur=item(SEED[0],SEED[0].tracks[0]),graph,currentSample=null,queue=[],queueId='',position=-1;
+  let cur=item(SEED[0],SEED[0].tracks[0]),graph,currentSample=null,queue=[],queueId='',position=-1,trail=[],at=-1;
   const alerts=[],previewPlan=null,preparedVideo='',streaming=null,$=()=>({});
   function notify(text){alerts.push(text)}
   function syncPlayer(){}
@@ -37,7 +37,8 @@ function session(storage=new Map()){
   go(cur);
   return {
    filter(on){affinityOtherArtist=on;refreshLoopAffinity()},
-   track:(i,n)=>item(SEED[i],SEED[i].tracks[n]),primaryArtistKey,
+   browse(...songs){trail=songs.map(v=>({v}));at=trail.length-1;return mapMatches(songs[at])},
+   track:(i,n)=>item(SEED[i],SEED[i].tracks[n]),primaryArtistKey,otherArtist,mapMatches,shuffleAffinity,
    orbitLoopRoute,language:value=>affinityLanguage=value,match,albums,
    seed:cur, related, keyOf, rememberRecording, recentRecordings, confirm, missing, alerts, show, advanceAudio, loopCandidate,
    start:()=>toggleLoop(cur), previous:()=>playAt(position-1), toggleQueuedNext, canQueueNext,
@@ -204,7 +205,7 @@ test('Otro artista cambia la propuesta en curso, conserva la cola manual y se re
  loop.filter(true);loop.advanceAudio();loop.confirm();
  assert.equal(loop.now(),b);
  loop.show([row(loop.track(2,2),23),row(same,20),row(c,18)]);
- assert.equal(loop.loopCandidate(),same);
+ assert.equal(loop.loopCandidate(),c);
 });
 
 test('La ampliación del catálogo descarta al artista en curso incluso al agotar las alternativas',()=>{
@@ -216,6 +217,111 @@ test('La ampliación del catálogo descarta al artista en curso incluso al agota
  loop.show([]);
  assert.equal(loop.loopCandidate(),undefined);
  loop.advanceAudio();assert.match(loop.alerts.at(-1),/otro artista/);
+});
+
+const suggestion=(v,score)=>({v,score,starEligible:true,criteria:['style','tempo']});
+function newTrack(seed,artist,id){
+ const t='Test '+id;
+ return {...seed,artist,id:t,title:t,t,key:undefined,features:undefined};
+}
+
+test('La primera banda vuelve después de otros diez artistas distintos, también tras recargar',()=>{
+ const storage=new Map(),loop=session(storage),root=loop.seed;
+ const again=newTrack(root,'TÁME IMPALA feat. Ana','again');
+ loop.filter(true);loop.start();loop.confirm();
+ for(let n=1;n<=10;n++){
+  const next=newTrack(root,'Artista '+n,n);
+  loop.show([suggestion(again,24),suggestion(next,16)]);
+  assert.equal(loop.loopCandidate(),next,'Salto '+n);
+  loop.advanceAudio();
+  assert(!loop.otherArtist(next,again),'Una reserva no cuenta como escucha');
+  loop.confirm();
+  assert.equal(loop.otherArtist(next,again),n===10);
+  if(n===9)assert(!session(storage).otherArtist(next,again));
+ }
+ assert(session(storage).otherArtist(loop.now(),again));
+ loop.show([suggestion(again,24),suggestion(newTrack(root,'Artista 1','other'),23)]);
+ assert.equal(loop.loopCandidate(),again);
+});
+
+test('Repetir a mano renueva la espera, sin ocupar dos puestos ni desplazar a otro artista',()=>{
+ const loop=session(),root=loop.seed,tracks=[];
+ loop.filter(true);loop.start();loop.confirm();
+ for(let n=1;n<=11;n++){
+  const v=newTrack(root,'Artista '+n,n);
+  tracks.push(v);loop.toggleQueuedNext(v);loop.advanceAudio();loop.confirm();
+  if(n===9){
+   const duplicate=newTrack(root,'Tame Impala ft. Otra','repeat');
+   loop.toggleQueuedNext(duplicate);
+   assert.equal(loop.loopCandidate(),duplicate);
+   loop.advanceAudio();loop.confirm();
+   assert(!loop.otherArtist(loop.now(),tracks[0]));
+  }
+ }
+ assert(loop.otherArtist(loop.now(),tracks[0]));
+ assert(!loop.otherArtist(loop.now(),root));
+ assert(loop.otherArtist(loop.now(),tracks[1]));
+ assert(!loop.otherArtist(loop.now(),tracks[2]));
+});
+
+test('Un artista cuya canción falló sigue disponible en otra grabación',()=>{
+ const loop=session(),first=newTrack(loop.seed,'Nova',1),retry=newTrack(loop.seed,'Nova',2);
+ loop.filter(true);loop.start();loop.confirm();
+ loop.show([suggestion(first,21),suggestion(retry,18)]);
+ loop.advanceAudio();assert.equal(loop.now(),first);
+ loop.missing();assert.equal(loop.now(),retry);
+ loop.confirm();assert(!loop.otherArtist(loop.seed,first));
+});
+
+test('Explorar sin audio evita volver a los últimos artistas del mapa sin inventar escuchas',()=>{
+ const loop=session(),root=loop.seed;
+ loop.filter(true);
+ const previous=loop.mapMatches(root)[0].v;
+ const other=Array.from({length:9},(_,i)=>newTrack(root,'Grupo '+i,i));
+ const returns=rows=>rows.some(r=>loop.primaryArtistKey(r.v)===loop.primaryArtistKey(previous));
+ assert(!returns(loop.browse(previous,...other.slice(1),root)));
+ assert(returns(loop.browse(previous,...other,root)));
+ assert(loop.otherArtist(root,previous));
+ assert.equal(loop.recentRecordings().size,0);
+});
+
+test('Activar Loop tampoco reinserta al artista recién explorado desde el catálogo',()=>{
+ const loop=session(),root=loop.seed;
+ loop.filter(true);
+ const previous=loop.mapMatches(root)[0].v;
+ const avoided=loop.primaryArtistKey(previous);
+ loop.browse(previous,root);
+ loop.show([suggestion(previous,24)]);
+ loop.start();loop.confirm();
+ const next=loop.loopCandidate();
+ assert(next);
+ assert.notEqual(loop.primaryArtistKey(next),avoided);
+ assert(!loop.visited(previous));
+ assert(!loop.recentRecordings().has(loop.keyOf(previous)));
+});
+
+test('El mapa, la mezcla, Mi Órbita y el catálogo excluyen a los recientes sin alterar la afinidad',()=>{
+ const loop=session(),root=loop.seed;
+ const [best,second]=loop.related(root).filter(m=>loop.otherArtist(root,m.v)).map(m=>m.v);
+ const value=loop.match(root,best).score;
+ loop.rememberRecording(newTrack(best,best.artist+' feat. Partner','history'));
+ loop.filter(true);
+ const direct=loop.mapMatches(root);
+ const mix=loop.shuffleAffinity(root,direct,new Set(),8,()=>.4);
+ for(const rows of [direct,mix]){
+  assert(rows.length>=2);
+  const artists=new Set(rows.map(m=>loop.primaryArtistKey(m.v)));
+  assert.equal(artists.size,rows.length);
+  assert(!artists.has(loop.primaryArtistKey(best)));
+  assert(!artists.has(loop.primaryArtistKey(root)));
+ }
+ const orbit=loop.orbitLoopRoute([root,best,second].map(v=>({v})),[],new Map());
+ assert.equal(orbit.next(root,new Set(),new Set()),second);
+ loop.start();loop.confirm();loop.show([suggestion(best,24)]);
+ const fallback=loop.loopCandidate();
+ assert(fallback&&loop.otherArtist(root,fallback));
+ assert.equal(loop.match(root,best).score,value);
+ loop.filter(false);assert.equal(loop.loopCandidate(),best);
 });
 
 test('Mi Órbita compara cada candidata con la canción actual y filtra también los planetas sin enlace',()=>{

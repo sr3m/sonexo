@@ -82,7 +82,6 @@ const scripts = [
   'services/apple-export.js',
   'services/apple-playback.js',
   'services/spotify-playback.js',
-  'data/youtube.js',
   'features/player/floating-video.js',
   'features/player/picture-in-picture.js',
   'services/youtube-playback.js',
@@ -140,8 +139,8 @@ const styles = [
   'features/compare/compare.css',
   'styles/responsive.css',
   'features/player/loop-motion.css',
-  'features/motion/map-dust.css',
   'features/motion/motion.css',
+  'features/motion/map-dust.css',
   'features/explore3d/explore3d.css',
   'features/account/account.css',
   'features/charts/global.css',
@@ -225,6 +224,7 @@ self.postMessage(textures,textures);`);
     bundle(['features/share/solar-lens.js','features/share/flight-sky.js','features/share/orbit-flight.js']),
     'return orbitFlight(arrive,route);}'
   ].join('\n'));
+  const orbitDust = compact(bundle(['features/account/orbit-dust.js']));
   const loudness = compact(bundle(['features/player/loudness-processor.js']));
   new Script(loudness, {filename:'loudness-processor.js'});
   const help = compact([
@@ -265,6 +265,7 @@ self.postMessage(textures,textures);`);
   const js = compact([
     "(async () => {\n'use strict';",
     `const loadFlight=()=>import("/assets/orbit-flight.js?v=${fingerprint(flight)}");`,
+    `const loadOrbitDust=()=>import("/assets/orbit-dust.js?v=${fingerprint(orbitDust)}");`,
     `const loadHelp=()=>import("/assets/help.js?v=${fingerprint(help)}");`,
     `const loadCustomization=()=>import("/assets/customization.js?v=${fingerprint(customization)}");`,
     `const loadEditor=()=>import("/assets/story-editor.js?v=${fingerprint(editor)}");`,
@@ -275,8 +276,9 @@ self.postMessage(textures,textures);`);
     identityPreview ? readFileSync(new URL('./scripts/identity/preview.js',import.meta.url),'utf8') :
       bundle(['features/account/session.js']),
     "const $=id=>document.getElementById(id), app=document.querySelector('main');",
-    // El catálogo comparte títulos con ambas tablas. Mantenerlo entre ellas
-    // permite reutilizar más cadenas dentro de la ventana de compresión.
+    // Agrupar las tablas que comparten artistas y títulos para que gzip
+    // pueda reutilizarlos sin añadir solicitudes ni procesarlos al arrancar.
+    bundle(['data/youtube.js']),
     'const spotifyTracks = ' + JSON.stringify(JSON.parse(source('data/spotify-tracks.json'))) + ';',
     'const SEED = ' + JSON.stringify(catalog) + ';',
     'const streamSources = ' + JSON.stringify(JSON.parse(source('data/stream-reports.json'))) + ';',
@@ -332,6 +334,7 @@ self.postMessage(textures,textures);`);
     'assets/solar-worker.js': solarWorker,
     'assets/loudness-processor.js': loudness,
     'assets/orbit-flight.js': flight,
+    'assets/orbit-dust.js': orbitDust,
     'assets/help.js': help,
     'assets/customization.js': customization,
     'assets/story-editor.js': editor,
@@ -344,7 +347,10 @@ self.postMessage(textures,textures);`);
   // La pestaña conserva su versión. El diagnóstico público se consulta
   // a demanda y distingue despliegues aunque compartan número de versión.
   if (/<\/script|<!--/i.test(profileStart)) throw Error('Unsafe startup script for HTML');
-  files['index.html'] = versionUrls(source('index.html'), files)
+  // Conservar los saltos entre nodos y quitar la sangría de la plantilla
+  // antes de insertar el script de arranque y los iconos.
+  const template = source('index.html');
+  files['index.html'] = versionUrls(minify ? template.replace(/^[ \t]+/gm,'') : template, files)
     // Render the actual controls with the first stylesheet, including the
     // icon-only mobile toolbar. Keep data-ic for CSS and dynamic updates.
     .replace(/data-ic="(\w+)"[^>]*>(?=<\/)/g,(tag,name)=>tag+ic(name))

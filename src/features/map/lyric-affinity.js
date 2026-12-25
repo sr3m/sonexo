@@ -17,10 +17,10 @@ const scheduleLyricAffinity=(()=>{
    const selection=mapSelection(),origin=trail[at]?.origin;
    if(selection){
     const rows=active.filter(m=>allowsSong(cur,m.v)).map(m=>match(cur,m.v)).filter(m=>m.linked);
-    rows.sort((a,b)=>Number(b.starEligible)-Number(a.starEligible)||b.score-a.score);
+    rows.sort(compareSongScores);
     active=keepOrigin(cur,rows,origin);
     selection.active=active;
-   }else active=keepOrigin(cur,related(cur),origin);
+   }else active=keepOrigin(cur,mapMatches(cur),origin);
    // Un cambio en el orden no debe lanzar otra ronda de consultas.
    previous=active;
    draw(false,visibleDepth);
@@ -45,7 +45,7 @@ const scheduleLyricAffinity=(()=>{
     const text=await getLyrics(seed,dead);
     if(dead()||!text||text.instrumental||!weights.lyrics)return;
     // Si el idioma del centro era desconocido, la letra puede abrir vecinos.
-    const rows=view.length?view:related(seed);
+    const rows=view.length?view:mapMatches(seed);
     const count=weights.lyrics>=80?8:3;
     for(const {v} of rows.filter(m=>m.v.t&&allowsSong(seed,m.v)).slice(0,count)){
      if(dead()||offscreen())break;
@@ -70,8 +70,16 @@ const scheduleLyricAffinity=(()=>{
  };
  // Abrir una letra o usar Comparar también puede aclarar el idioma o el orden.
  schedule.changed=v=>{
-  if(!cur?.t||graph?.atlas||mode!=='style'||busy===active||(!weights.lyrics&&affinityLanguage==='any'))return;
-  if(cur.id===v.id||active.some(row=>row.v.id===v.id))refreshWhenIdle(renderId,lyricRevision()-1);
+  if(!cur?.t||graph?.atlas||(!weights.lyrics&&affinityLanguage==='any'))return;
+  if(cur.id!==v.id&&!active.some(row=>row.v.id===v.id))return;
+  // Una ficha abierta puede aplazar el redibujo. Actualizar ya las notas
+  // directas sin mover las portadas ni volver a explorar el catálogo.
+  if(graph?.bands&&refreshDirectMatches(graph,v)){
+   if(visibleDepth>=0){showLeader(visibleDepth,true);refreshMotion()}
+   if(loopOn&&loopSeed?.id===cur.id)syncLoopChoice();
+   if(!overlay.hidden)$('affinityDetail')?.refreshMatch?.();
+  }
+  if(mode==='style'&&busy!==active)refreshWhenIdle(renderId,lyricRevision()-1);
  };
  return schedule;
 })();

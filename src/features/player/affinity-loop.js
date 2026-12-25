@@ -12,6 +12,7 @@ function recentRecordings(){
 }
 function rememberRecording(v){
  if(!v?.t)return;
+ if(!loopOn)rememberArtist(primaryArtistKey(v));
  const keys=recentRecordings(),key=keyOf(v);
  keys.delete(key);keys.add(key);
  save('heardKeys',[...keys].slice(-500));
@@ -25,6 +26,8 @@ function resetLoop(){
 }
 function confirmLoopPlayback(v){
  if(!loopOn||!v?.t)return;
+ rememberArtist(primaryArtistKey(v));
+ if(affinityOtherArtist)loopPlan=null;
  if(personalLoop&&myOrbit.active)personalLoop=myOrbit.songRoute()||personalLoop;
  loopSeed=v;consecutiveMisses=0;loopVisited.add(keyOf(v));
 }
@@ -33,19 +36,28 @@ function loopDirect(seed){
  const rows=graph.bands?.[0]?.map(i=>graph.records[i])??graph.records;
  return rows.filter(p=>!p.depth&&p.parent===-1);
 }
+function loopSkipReason(seed,row,heard){
+ const v=row.v;
+ if(row.origin)return tr('El bucle evita volver al origen.','The loop skips the previous song.');
+ if(loopUnavailable.has(keyOf(v)))return tr('La canción destacada no estuvo disponible.','The top match was unavailable.');
+ if(heard.has(keyOf(v)))return tr('El bucle evita repetir canciones ya escuchadas.','The loop skips songs already played.');
+ if(affinityOtherArtist&&!mapArtistFilter(seed)(v))return tr('El filtro «Otro artista» excluye a este artista.','Different artist excludes this artist.');
+ return tr('Esta canción queda fuera de la selección automática.','This song is excluded from automatic playback.');
+}
 function loopCandidate(){
  if(!loopOn||!loopSeed)return;
  if(consecutiveMisses>=10)return;
  if(queuedNext)return queuedNext;
  const seed=loopSeed,seen=loopVisited.size,missing=loopUnavailable.size,source=personalLoop||graph;
- // El indicador del mapa, la animación y el reproductor comparten el destino.
+ const revision=typeof lyricRevision==='function'?lyricRevision():0;
+ // La indicación de siguiente, la animación y el reproductor comparten el destino.
  // Al cambiar de mapa o al omitir un fallo hay que volver a elegir.
  if(loopPlan&&loopPlan.seed===seed&&loopPlan.source===source&&loopPlan.position===position&&
-    loopPlan.seen===seen&&loopPlan.missing===missing&&(loopPlan.next||loopPlan.albumCount===albums.length))
+    loopPlan.revision===revision&&loopPlan.seen===seen&&loopPlan.missing===missing&&(loopPlan.next||loopPlan.albumCount===albums.length))
   return loopPlan.next;
  const next=personalLoop?personalLoop.next(seed,loopVisited,loopUnavailable):
   nextInLoop(seed,loopVisited,loopUnavailable,loopDirect(seed));
- loopPlan={seed,source,position,seen,missing,albumCount:albums.length,next};
+ loopPlan={seed,source,position,seen,missing,revision,albumCount:albums.length,next};
  return next;
 }
 
@@ -74,7 +86,10 @@ function toggleQueuedNext(v){
   tr('Affinity Loop vuelve a elegir la siguiente canción.','Affinity Loop will choose the next song again.');
 }
 function refreshLoopAffinity(){
- if(!loopOn)return;
+ if(!loopOn){
+  if(typeof pipNext!=='undefined'){pipNext=undefined;syncPlayer()}
+  return;
+ }
  loopPlan=null;
  if(personalLoop&&myOrbit.active)personalLoop=myOrbit.songRoute()||personalLoop;
  syncLoopChoice();
@@ -130,6 +145,12 @@ function toggleLoop(v){
   credit(v);syncPlayer();
   if(!isRunning())toggleAudio();
  }
+ const star=!route&&graph?.guided&&graph.records[graph.leader];
+ const next=star&&loopCandidate();
+ if(next&&next.id!==star.v.id){
+  notify(loopSkipReason(v,star,loopVisited)+tr(' Siguiente · ',' Up next · ')+next.title,4500);
+  return;
+ }
  notify(route?tr('Affinity Loop · Siguiendo los lazos de Mi Órbita.','Affinity Loop · Following the connections in My Orbit.'):
   tr('Affinity Loop · La siguiente será la más afín disponible.','Affinity Loop · The closest available match plays next.'));
 }
@@ -140,8 +161,8 @@ function advanceAudio(manual=false){
  const next=loopCandidate();
  if(!next){
   const message=affinityOtherArtist&&consecutiveMisses<10?
-   tr('No quedan canciones afines de otro artista. Puedes cambiar el filtro en Ajustar afinidad.',
-    'No matches by a different artist remain. You can change the filter in Adjust affinity.'):
+   tr('No quedan canciones afines de otro artista fuera de los 10 últimos. Puedes cambiar el filtro en Ajustar afinidad.',
+    'No matches remain outside the last 10 artists. You can change the filter in Adjust affinity.'):
    personalLoop?tr('Terminó el recorrido de Mi Órbita.','My Orbit playback has finished.'):
    tr('No quedan canciones nuevas disponibles en esta rama.','No more new songs on this branch.');
   stopSample();notify(message);return;

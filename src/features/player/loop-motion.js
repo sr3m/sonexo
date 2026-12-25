@@ -423,19 +423,21 @@ const loopMotion=(()=>{
    graph.loopIndex=index;graph.manualNext=manual;
    if(visibleDepth>=0){showLeader(visibleDepth,true);refreshMotion()}
   }
-  // Si las ramas visibles ya se escucharon se incorpora la nueva candidata
-  // a la primera capa. Mantener el origen como enlace de regreso.
+  // La llegada desde el catálogo es temporal. No reemplazar active, que
+  // también alimenta el historial, las letras y las mezclas del usuario.
   if(branchFrame){cancelAnimationFrame(branchFrame);branchFrame=0}
-  if(next&&index===-1&&!manual){
+  const restore=graph.arrival&&(!following||graph.arrival!==next);
+  if(restore||next&&index===-1&&!manual&&mode!=='sound'&&graph.arrival!==next){
    const net=graph;
    branchFrame=requestAnimationFrame(()=>{
     branchFrame=0;
     if(offscreen()){deferred=true;return}
-    if(net!==graph||!loopOn||next!==loopCandidate()||currentSample?.id!==cur.id)return;
-    const remaining=active.filter(p=>keyOf(p.v)!==keyOf(next));
-    const origin=remaining.find(p=>p.origin);
-    active=[{...match(cur,next),planned:true},...(origin?[origin]:[]),...remaining.filter(p=>!p.origin)].slice(0,8);
-    draw(false);
+    if(net!==graph)return;
+    if(restore)return draw(false,visibleDepth);
+    if(!loopOn||next!==loopCandidate()||currentSample?.id!==cur.id)return;
+    const capacity=geometry(net.w,net.h,8,displayMode.tvScale).spots.length;
+    const rows=loopProjection(net,active,next,capacity);
+    if(rows)draw(false,visibleDepth,null,rows);
    });
   }
   if(binding&&binding.el!==graph.records[index]?.el)release();

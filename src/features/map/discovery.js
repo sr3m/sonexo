@@ -34,7 +34,7 @@ function discoverMore(net,depth,needed=false){
  function advance(){
   if(!needed||net.awaiting!==ticket||dead()||level<depth)return false;
   if(!net.disc&&!active.length){
-   active=related(cur);
+   active=mapMatches(cur);
    if(active.length){net.awaiting=false;draw(false);return true}
   }
   if(!extendChart(net).length)return false;

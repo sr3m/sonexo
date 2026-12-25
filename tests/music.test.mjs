@@ -178,13 +178,15 @@ test('La estrella necesita dos dimensiones activas, aunque haya varios motivos o
  }finally{Object.assign(weights,before)}
 });
 
-test('Affinity Loop prefiere una conexión con dos criterios y no repite el origen',()=>{
+test('Affinity Loop sigue la mayor puntuación disponible y no repite el origen',()=>{
  const picks=related(seed,8);
  const one={...picks[1],score:24,criteria:['genre'],starEligible:false};
  const multi=picks[0];
  assert(api.qualifies(multi));
  const origin={...picks[2],score:23,origin:true,criteria:['style','genre','tempo']};
- assert.equal(nextInLoop(seed,new Set(),new Set(),[one,multi,origin]),multi.v);
+ assert.equal(nextInLoop(seed,new Set(),new Set(),[one,multi,origin]),one.v);
+ assert.equal(nextInLoop(seed,new Set([keyOf(one.v)]),new Set(),[one,multi,origin]),multi.v);
+ assert.equal(nextInLoop(seed,new Set(),new Set(),[{...one,score:multi.score},multi,origin]),multi.v);
  const visited=new Set(related(seed,1000).map(p=>keyOf(p.v)));
  visited.delete(keyOf(one.v));
  assert.equal(nextInLoop(seed,visited,new Set(),[one,multi,origin]),one.v);

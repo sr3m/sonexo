@@ -5,9 +5,9 @@ import assert from 'node:assert/strict';
 const source=name=>readFileSync(new URL('../src/'+name,import.meta.url),'utf8');
 const makeEngine=spanishModule('SEED','matchMedia','limit','innerHeight',
  engineFiles.map(source).join('\n')+source('data/related-releases.js')+'\nindexRelatedReleases();'+
- '\nreturn {item,albumTracks,songBranches,albumLayout,chartRoot,extendChart,related,geometry,match,keyOf,retained,layerScale,projectPoint,routes,weights,initLayers,weightBand,criterionLabels}');
+ '\nreturn {item,albumTracks,songBranches,albumLayout,chartRoot,extendChart,related,geometry,match,keyOf,retained,layerScale,projectPoint,routes,weights,initLayers,weightBand,criterionLabels,scorePercent}');
 const catalog=JSON.parse(source('data/catalog.json'));
-const {item,albumTracks,songBranches,albumLayout,chartRoot,extendChart,related,geometry,match,keyOf,retained,layerScale,projectPoint,routes,weights,initLayers,weightBand,criterionLabels}=
+const {item,albumTracks,songBranches,albumLayout,chartRoot,extendChart,related,geometry,match,keyOf,retained,layerScale,projectPoint,routes,weights,initLayers,weightBand,criterionLabels,scorePercent}=
  makeEngine(catalog,()=>({matches:true}),(x,a,b)=>Math.min(b,Math.max(x,a)),936);
 const sizes=[[1363,858],[1280,640],[904,822],[393,739],[375,555],[820,340]];
 let tracks=0,tips=0;
@@ -16,9 +16,9 @@ function checkStrength(net,depth){
  const rows=ids.map(i=>net.records[i]);
  const eligible=rows.filter(p=>!p.number&&p.linked!==false&&p.score>0).sort((a,b)=>a.score-b.score);
  const winner=net.records[net.leaders[depth]];
- const qualified=eligible.filter(p=>p.starEligible);
+ const qualified=net.root.t&&!net.atlas&&!depth?eligible:eligible.filter(p=>p.starEligible);
  assert.equal(winner?.score,qualified.at(-1)?.score);
- if(winner){
+ if(winner?.starEligible){
   assert(winner.score>=12);
   assert(winner.criteria.filter(k=>k!=='era').length>=2);
  }
@@ -92,8 +92,8 @@ function check(net,indices){
 }
 // El porcentaje corresponde al enlace, no a su intensidad relativa entre vecinos.
 {
- const {branchDetails,branchPosition}=spanishModule('criterionLabels','match','cap','limit',
-  source('features/map/render.js')+'\nreturn {branchDetails,branchPosition}')(criterionLabels,match,s=>s,(x,a,b)=>Math.max(a,Math.min(b,x)));
+ const {branchDetails,branchPosition}=spanishModule('criterionLabels','scorePercent','match','cap','limit',
+  source('features/map/render.js')+'\nreturn {branchDetails,branchPosition}')(criterionLabels,scorePercent,match,s=>s,(x,a,b)=>Math.max(a,Math.min(b,x)));
  const root=item(catalog[0],catalog[0].tracks[6]),direct=related(root);
  const net=chartRoot(geometry(1363,858,direct.length),root,direct,1363,858);
  initLayers(net);

@@ -35,7 +35,7 @@ function camera(space,lightweight=false,width=lightweight?430:1024){
  const element=()=>({blur(){},style:{setProperty(){}},classList:{toggle(){}},hidden:true,querySelector:()=>art});
  const env={app,root,other,picked,flights,light,item:()=>root,SEED:[{}],$:id=>{if(!labels.has(id))labels.set(id,element());return labels.get(id)},
   previousNode:()=>null,weights:{},cancelClick(){},closeSearch(){},dismiss(){},pack:v=>v,save(){},
-  keepOrigin:(v,list)=>list,related:()=>[],motion:{enabled:false,lightweight,move(){}},explorer3d:{enabled:space,render(){},reset(){}},
+  keepOrigin:(v,list)=>list,mapMatches:()=>[],motion:{enabled:false,lightweight,move(){}},explorer3d:{enabled:space,render(){},reset(){}},
   levelFor:s=>Math.log(s)/Math.log(.73),layerScale:(a,b)=>.73**(b-a),retained:6,limit:(x,l,h)=>Math.min(h,Math.max(l,x)),
   tr:es=>es,showBranches(){},opening:null,suggestionCache:null,recent:[],myOrbit:{active:false}};
  return Function(...Object.keys(env),[read('viewport'),read('navigation'),read('history'),`

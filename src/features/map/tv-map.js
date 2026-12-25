@@ -95,7 +95,7 @@ const tvMap=(()=>{
     mode='tracks';
    }else{
     active=m.rows.map(([v,score,origin,starEligible,linked])=>({
-     ...match(cur,entry(v)),score,origin,starEligible,linked
+     ...match(cur,entry(v)),score,origin,starEligible,linked,lyricsRevision:undefined
     }));
     mode='galaxy';
    }

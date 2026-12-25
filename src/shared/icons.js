@@ -64,6 +64,9 @@ const genrePaths={
  // Familias
  'pop':'M12 2l3 6.4 7 1-5 5 1.2 7L12 18l-6.2 3.4L7 14.4l-5-5 7-1Z', // Estrella de escenario
  'rock':'M14 2 4 14h7l-1 8 10-13h-7Z', // Rayo de amplificador
+ 'alternative':'M3 12h3c6 0 5-7 11-7h4m-3-3 3 3-3 3M6 12c6 0 5 7 11 7h4m-3-3 3 3-3 3', // Caminos divergentes
+ 'dance':'M15 4a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM3 7l5 3 8-2 4-5M12 9l-2 6-6 6m6-6 7-1 2 7', // Figura de baile
+ 'musica brasilena':'M3 12a9 4 0 1 1 18 0 9 4 0 1 1-18 0ZM3 12v5a9 4 0 0 0 18 0v-5M7 16v4m10-4v4M12 2v3M5 4l1.5 2M19 4l-1.5 2', // Pandeiro
  'musica latina':'M4 11C0 6 5 1 9 4c2 2 1 7-2 9Zm1-3 3-2M7 13l5 8M20 11c4-5-1-10-5-7-2 2-1 7 2 9Zm-1-3-3-2M17 13l-3 5', // Maracas
  'electronica':'M6 6h12v12H6zM10 10h4v4h-4zM9 3v3m6-3v3m-6 12v3m6-3v3M3 9h3m-3 6h3m12-6h3m-3 6h3', // Chip de sonido
  'r b':'M3 15v-3a9 9 0 0 1 18 0v3M3 13q0-1 2-1h2v9H5q-2 0-2-2zM21 13q0-1-2-1h-2v9h2q2 0 2-2z', // Auriculares de estudio

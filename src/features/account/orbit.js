@@ -1219,7 +1219,7 @@ const myOrbit=(()=>{
   world.style.translate=panX+'px '+panY+'px';
   world.style.transform=ratio===1?'none':'scale('+ratio+')';
   if(motion.enabled)motion.move(panX,panY);
-  if(sky.dust?.parentNode)projectOrbitDust(sky.dust,sky.scene,time,yaw,pitch,panX,panY,ratio);
+  projectOrbitDust(sky.dust,sky.scene,panX,panY,ratio);
  }
  function layout(automatic=false,preview=false){
   frame=0;
@@ -1272,10 +1272,11 @@ const myOrbit=(()=>{
   pathDigits=detail?.digits??1;
   const lean=detail?.lite??(small||motion.lightweight||motion.limited||screenWidth*screenHeight*devicePixelRatio**2>2200000);
   const opening=lean&&unfold>0&&!far;
-  if(songs)orbitAtmosphere(sky,planets,zoom,motion,lean);
+  const space=explorer3d.enabled;
+  if(songs)orbitAtmosphere(sky,planets,zoom,motion,lean,space?world:null);
   if(!songs&&far&&groups.length&&!links)links=orbitDiscover(kind,groups);
   const extra=!songs&&far&&links?links.slice(0,compact?4:8):[];
-  const rows=extra.length?groups.concat(extra):groups,space=explorer3d.enabled;
+  const rows=extra.length?groups.concat(extra):groups;
   const count=Math.min(8,groups.length);
   // Girar dos planetas de vertical a horizontal sin saltar de cuadrante
   // al redimensionar una ventana de iPad o mover el divisor de pantalla.
@@ -1361,7 +1362,7 @@ const myOrbit=(()=>{
   // No interrumpir una transición a la pista activa ni el viaje de zoom
   // musical iniciado en la vista cercana.
   const overview=songs&&far&&(!tracking||following.centered)&&(!lens||lens.base<=.8);
-  sky.scene={x:panX,y:panY,zoom,overview,opening,songCount,moonDetail,batch,time,yaw,pitch,edge,phase,rx:scene.rx,ry:scene.ry,projection,view};
+  sky.scene={x:panX,y:panY,zoom,overview,opening,songCount,moonDetail,batch,time,yaw,pitch,shear,inner,step,depth:links?.depth,edge,phase,rx:scene.rx,ry:scene.ry,projection,view};
   moveWorld(sky,world);
   if(motion.enabled&&(!automatic||camera.playing))motion.orient(yaw,pitch,zoom);
   rows.forEach((row,i)=>{
@@ -1476,7 +1477,7 @@ const myOrbit=(()=>{
    el.light?.remove();el.moons?.remove();el.remove();mounted.delete(i);
   }
   syncZoom(zoom,far,maxMagnification(),minimum());
-  const dust=lean||screenWidth*screenHeight>1600000?null:sky.dust;
+  const dust=space||lean||screenWidth*screenHeight>1600000?null:sky.dust;
   if(overview&&(!drift||drift.dust!==dust)){
    const elapsed=drift?.layers[0].currentTime;
    clearDrift();

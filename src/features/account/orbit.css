@@ -101,6 +101,7 @@ main.orbitMode + #transportDock, body:has(main.orbitMode) .mapSwitcher {
   pointer-events: none; user-select: none;
 }
 #orbitWorld { position: absolute; top: 50%; left: 50%; width: 0; height: 0 }
+#orbitWorld > .orbitDust { z-index: -1 }
 #orbitWires { position: absolute; overflow: visible; width: 1px; height: 1px; fill: none; pointer-events: none }
 #orbitWires .orbitTrack { stroke: #ffda9a66; stroke-width: 1; stroke-dasharray: 1 4; stroke-linecap: round }
 #orbitWires .sunLink,#orbitWires .outerLink { stroke: #ffba4e70; stroke-width: 1.4; opacity: var(--line-alpha) }

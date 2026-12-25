@@ -81,7 +81,7 @@
   }
 }
 :is([data-theme="carina"],[data-theme="trifid"]) {
-  & .soundscape { z-index: -3; background: var(--bg); opacity: 1 }
+  & .soundscape { z-index: -3; background: var(--bg) }
   & .soundscape::before {
     content: "";
     position: absolute;
@@ -95,8 +95,8 @@
     filter: saturate(.45);
     opacity: .035;
   }
-  /* La foto y el polvo permanecen quietos al girar o alejar el mapa. */
-  & .soundscape :is(.sky,svg,.starSheet,.shootingStar),
+  /* La foto reemplaza el cielo lejano. La estrella fugaz sigue pasando por delante. */
+  & .soundscape :is(.sky,svg,.starSheet),
   & .galacticMist { display: none }
   & :is(.orbitBar, .bottom #mobileMore, .bottom #pager) { background-color: var(--theme-surface) }
   & #orbitWires .outerLink { stroke: color-mix(in srgb, var(--branch) 55%, transparent) }

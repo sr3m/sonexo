@@ -19,13 +19,22 @@
 - **Important** Highlight the current lyric line and timed words during playback, with automatic scrolling and a Follow button after manual scrolling.
 - **Important** Speed up startup, search and map rotation across screen sizes, and keep damaged library records from blocking the home page.
 - **Important** Scale My Orbit detail with zoom and collection size, hide distant moons and group peripheral planets during gestures.
+- **Important** Improve song affinity with genre aliases, independent evidence for stars, half-time and double-time pulses, recurring progressions and lyrics that resist repetition.
+- **Minor** Keep a subtle shooting star visible across all four map themes without brightening the clouds.
+- **Minor** Curve the dust in My Orbit with the planetary paths and preserve the galaxy's depth when viewed edge-on.
+
+## 1.1.12 · 2026-12-24
+
 - **Minor** Add the Carina and Trifid themes with orange and pink connections, nebula skies and matching icons.
 - **Minor** Darken Carina and Trifid skies and soften the clouds during rotation and zoom.
 - **Minor** Give genres distinct icons across the map, search, My Orbit, shared artwork and CarPlay.
 - **Minor** Use high-resolution Webb and Hubble photographs with separate portrait framing for Carina and Trifid.
-- **Important** Improve song affinity with genre aliases, independent evidence for stars, half-time and double-time pulses, recurring progressions and lyrics that resist repetition.
 - **Minor** Dim all four map backgrounds and remove animated sky effects over the Carina and Trifid photographs.
+- **Minor** Keep the song star on the highest direct affinity, refresh scores as lyrics arrive and show the next playable song separately.
+- **Minor** Keep the ten most recently heard distinct main artists out of new song maps and automatic picks with Different artist enabled.
 - **Minor** Add soft clouds and fine space dust in the active theme color around the map edges.
+- **Minor** Preview the next eligible song before starting Affinity Loop and keep catalog substitutions from displacing the starred match.
+- **Minor** Use Apple Music categories for song genres and keep related styles from placing tracks in unrelated genres on the map, in My Orbit and in CarPlay.
 
 ## 1.1.11 · 2026-12-24
 

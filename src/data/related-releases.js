@@ -13,7 +13,7 @@ function indexRelatedReleases(){
   addAlbum({id,title,artist:'Caramelos de Cianuro',year,storeArtist:74344267,cover,origin:'apple',complete:false,
    tracks:tracks.map(([t])=>t),storeIds:Object.fromEntries(tracks.map(([t,k])=>[clean(t),k])),
    url:'https://music.apple.com/us/album/'+id,tags:['rock latino','rock alternativo','guitarras'],
-   profileGenres:['rock latino','rock alternativo']});
+   storeGenre:id==='1198622532'?'Latin':'Rock y Alternativo',profileGenres:['rock latino','rock alternativo']});
  }
  // Referencias de rock en español para diversificar la primera órbita
  // aun cuando el catálogo remoto no haya respondido.
@@ -30,7 +30,7 @@ function indexRelatedReleases(){
  for(const [artist,title,t,year,id,track,storeArtist,cover,genre] of rockEnEspanol){
   addAlbum({id,title,artist,year,storeArtist,cover,origin:'apple',complete:false,
    tracks:[t],storeIds:{[clean(t)]:track},url:'https://music.apple.com/us/album/'+id,
-   tags:['rock latino',genre,'guitarras'],profileGenres:['rock latino',genre]});
+   storeGenre:'Rock y Alternativo',tags:['rock latino',genre,'guitarras'],profileGenres:['rock latino',genre]});
  }
  // Conservar la edición local completa aunque el perfil solo traiga una pista.
  const editions=new Map([
@@ -49,6 +49,7 @@ function indexRelatedReleases(){
  for(const [artist,title,t,year,id,track,storeArtist,cover,genre,profile] of releases){
   const a=addAlbum({id,title,artist,year,storeArtist,cover,origin:'apple',complete:false,
    tracks:[t],storeIds:{[clean(t)]:track},url:'https://music.apple.com/us/album/'+id,
+   storeGenre:['1487438250','1584622643'].includes(id)?'Metal':'Rock',
    tags:['metalcore',genre,'guitarras','rock alternativo'],profileGenres:['rock',genre,'metalcore']});
   const edition=editions.get(id);
   if(edition&&!a.complete){

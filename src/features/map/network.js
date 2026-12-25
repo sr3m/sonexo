@@ -9,6 +9,61 @@ const keyOf=v=>v.key??=(v.t?(recordingKey(v)||v.id):'album|'+clean(v.artist)+'|'
 function directSongMatch(p){
  return !!p?.v?.t&&p.parent===-1&&!p.number&&p.linked!==false&&Number.isFinite(p.score)&&p.score>0;
 }
+// Si se agotó la primera capa, dar al relevo una posición temporal para
+// la animación. La selección original, su estrella y el regreso se conservan.
+function loopProjection(net,source,next,capacity){
+ const best=net.records[net.leaders[0]];
+ if(!capacity||Number.isFinite(best?.seedBpm))return;
+ const planned=match(net.root,next);
+ // Un resultado del catálogo no compite con una selección manual ni se
+ // mezcla con otra escala. Cuando no cabe, sigue visible en «Siguiente».
+ if(!planned.linked||best&&compareSongScores(planned,best)<=0)return;
+ const artist=affinityOtherArtist&&primaryArtistKey(next);
+ const original=new Map(source.map(m=>[m.v,m])),rows=[];
+ for(const i of net.bands[0]){
+  const p=net.records[i];
+  if(!p.origin&&artist&&primaryArtistKey(p.v)===artist){
+   if(p===best)return;
+   continue;
+  }
+  const row=original.get(p.v);
+  if(!row)return;
+  rows.push(row);
+ }
+ if(rows.length>=capacity){
+  const slot=rows.findLastIndex(m=>!m.origin&&m.v!==best?.v);
+  if(slot<0)return;
+  rows.splice(slot,1);
+ }
+ rows.push({...planned,planned:true});
+ return rows;
+}
+// El mapa y el reproductor reciben copias de filas. Actualizar las que
+// quedaron atrás al llegar letras, sin tocar la caché ni otras escalas.
+function currentSongMatch(seed,row){
+ if(row.lyricsRevision==null||row.lyricsRevision===lyricRevision()||Number.isFinite(row.seedBpm))return row;
+ return match(seed,row.v);
+}
+function refreshDirectMatches(net,changed){
+ if(!net?.root?.t||net.atlas||!net.bands)return false;
+ let updated=false;
+ for(const i of net.bands[0]){
+  const row=net.records[i];
+  if(row.parent!==-1||row.number||changed.id!==net.root.id&&changed.id!==row.v.id)continue;
+  const fresh=currentSongMatch(net.root,row);
+  if(fresh===row)continue;
+  if(row.score===fresh.score&&row.linked===fresh.linked&&row.lyricScore===fresh.lyricScore&&
+     row.assessed===fresh.assessed&&affinityLanguage==='any'){
+   row.lyricsRevision=fresh.lyricsRevision;
+   continue;
+  }
+  Object.assign(row,{lyricScore:undefined,catalogOnly:false},fresh);
+  if(!allowsSong(net.root,row.v))row.linked=false;
+  updated=true;
+ }
+ if(updated)net.leaders[0]=weightBand(net,net.bands[0],false);
+ return updated;
+}
 function chartRoot(g,root,direct,w,h,queuedId){
  // Las posiciones ya reservan sitio para el texto y los controles. Se
  // reparten por distancia real en pantalla, sin reordenar el índice de
@@ -17,8 +72,9 @@ function chartRoot(g,root,direct,w,h,queuedId){
  const records=direct.map(row=>{
   // El recuento de escuchas de ListenBrainz no es un porcentaje. Usar
   // la misma comparación local que la ficha para ordenar esas portadas.
-  const local=row.reasons?.includes('ListenBrainz')?match(root,row.v):null;
-  const p={...row,...local,parent:-1,depth:0};
+  const local=row.reasons?.includes('ListenBrainz')?match(root,row.v):currentSongMatch(root,row);
+  const p={...row,parent:-1,depth:0};
+  if(local!==row)Object.assign(p,{lyricScore:undefined,catalogOnly:false},local);
   if(root.t&&directSongMatch(p)&&typeof p.starEligible!=='boolean'){
    const comparison=match(root,p.v);
    p.criteria=comparison.criteria;
@@ -30,14 +86,20 @@ function chartRoot(g,root,direct,w,h,queuedId){
   // Un visor abierto puede dejar sitio para solo dos portadas. Resolver
   // primero la ganadora de la lista completa, sin modificar la cola.
   if(root.t&&slots.length){
-   // Al reducirse el mapa, conservar la portada que se puso en cola.
+   // Reservar por separado la portada en cola y la mayor afinidad.
    const chosen=queuedId&&records.find(p=>p.v.id===queuedId);
-   let best=chosen;
-   if(!chosen)for(const p of records)if(directSongMatch(p)&&(!best||compareGroupMatches(p,best)<0))best=p;
-   if(best&&records.indexOf(best)>=slots.length){
-    let replace=slots.length-1;
-    while(replace>=0&&(records[replace].origin||!chosen&&records[replace].planned))replace--;
-    if(replace>=0)records[replace]=best;
+   let best;
+   for(const p of records)if(directSongMatch(p)&&(!best||compareSongScores(p,best)<0))best=p;
+   for(const wanted of [chosen,best]){
+    if(!wanted||records.indexOf(wanted)<slots.length)continue;
+    let replace=-1;
+    for(let i=slots.length-1;i>=0;i--){
+     const p=records[i];
+     if(p.origin||p===chosen||wanted!==chosen&&p.planned)continue;
+     replace=i;
+     if(p!==best)break;
+    }
+    if(replace>=0)records[replace]=wanted;
    }
   }
   records.length=slots.length;
@@ -60,7 +122,7 @@ const layerScale=(layer,level)=>Math.pow(stepRatio,level-layer);
 const levelFor=scale=>Math.log(scale)/Math.log(stepRatio);
 // Comparar dentro de cada nivel evita mezclar escalas de proveedores distintos.
 // Los registros pertenecen al mapa. Nunca se modifican los resultados en caché.
-function weightBand(net,ids){
+function weightBand(net,ids,resize=true){
  const rows=ids.map(i=>net.records[i]);
  const scores=rows.filter(p=>!p.number&&p.linked!==false&&Number.isFinite(p.score)&&p.score>0);
  if(!scores.length)return -1;
@@ -76,14 +138,15 @@ function weightBand(net,ids){
    p.starEligible=local.starEligible;
   }
   if(qualifies(p)&&(!leader||p.score>leader.score))leader=p;
-  if(net.root?.t&&!net.atlas&&directSongMatch(p)&&(!available||p.score>available.score))available=p;
+  if(net.root?.t&&!net.atlas&&directSongMatch(p)&&(!available||compareSongScores(p,available)<0))available=p;
   const strength=max===min?1:(p.score-min)/(max-min);
   p.strength=strength;
+  if(!resize)continue;
   // Solo reducimos el espacio reservado. Los círculos numerados conservan su tamaño.
   const size=p.depth||net.disc?p.s:base;
   p.s=Math.round(size*(1-(1-strength)*(p.depth?.15:net.disc?.24:.32)));
  }
- leader??=available;
+ leader=available??leader;
  return leader?ids[rows.indexOf(leader)]:-1;
 }
 function initLayers(net){
@@ -150,9 +213,10 @@ function branchItem(a,t){
 function expandPool(net,depth){
  const pool={songs:[],discs:[]},seen=new Set(),songsOnly=net.root.t||net.disc||net.artistTree;
  const center=net.root.t&&affinityKey(net.root);
+ const accept=!net.disc&&!net.atlas&&mapArtistFilter(net.root);
  const add=(a,t='')=>{
   const v=branchItem(a,t),key=keyOf(v),last=net.shown.get(key);
-  if(last>=depth-retained-2||seen.has(key)||center&&affinityKey(v)===center)return;
+  if(last>=depth-retained-2||seen.has(key)||center&&affinityKey(v)===center||accept&&!accept(v))return;
   seen.add(key);
   (t?pool.songs:pool.discs).push({v,key,last});
  };

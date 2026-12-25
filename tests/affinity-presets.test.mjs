@@ -26,7 +26,7 @@ function setup(language='es',mode='style',store={}){
     ([,preset,name])=>({dataset:{preset},name,setAttribute(k,v){this[k]=v}}));
   }};
  const api=localizedModule({language},...Object.keys(env),script+
-  '\nrelated=()=>[]; settings(); return {defaultWeights,weights:()=>weights,mode:()=>mode};')(...Object.values(env));
+  '\nrelated=mapMatches=()=>[]; settings(); return {defaultWeights,weights:()=>weights,mode:()=>mode};')(...Object.values(env));
  return {...api,state,els,
   select:key=>state.options.find(o=>o.dataset.preset===key).onclick(),
   selected:()=>state.options.filter(o=>o['aria-pressed']==='true').map(o=>o.dataset.preset),
@@ -110,15 +110,17 @@ test('El idioma de canciones es independiente de los pesos y de la interfaz y se
 test('Otro artista se guarda al aplicar y se desactiva al restablecer en ambos idiomas',()=>{
  const {state,els}=setup('es');
  assert.match(state.html,/Otro artista/);
+ assert.match(state.html,/otros 10 artistas distintos/);
  assert.equal(els.otherArtist.checked,false);
  els.otherArtist.checked=true;
  assert.deepEqual(state.store,{});
  els.apply.onclick();
  assert.equal(state.store.affinityOtherArtist,true);
  assert.equal(state.refreshed,true);
- assert.equal(state.draws.length,0);
+ assert.equal(state.draws.length,1);
  const next=setup('en','style',state.store);
  assert.match(next.state.html,/Different artist/);
+ assert.match(next.state.html,/10 other distinct artists/);
  assert.equal(next.els.otherArtist.checked,true);
  next.els.defaults.onclick();
  assert.equal(next.els.otherArtist.checked,false);

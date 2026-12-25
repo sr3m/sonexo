@@ -12,9 +12,9 @@ const centers = [
 
 function catalog() {
   // Empty storage keeps recommendations independent of local preferences.
-  const engine = Function('SEED', 'matchMedia', 'localStorage', engineFiles.map(read).join('\n') +
-    '\nreturn {albums, item, related, clean};');
-  return engine(JSON.parse(read('data/catalog.json')), () => ({matches:false}), {getItem:() => null});
+  const engine = Function('SEED', 'matchMedia', 'localStorage', 'tr', engineFiles.map(read).join('\n') +
+    '\nreturn {albums, item, related, clean, genreNetwork, musicalGenres};');
+  return engine(JSON.parse(read('data/catalog.json')), () => ({matches:false}), {getItem:() => null}, es => es);
 }
 
 export function carPlayMaps() {
@@ -32,6 +32,24 @@ export function carPlayMaps() {
     if (neighbors.length !== 8 || neighbors.some(row => !row.linked)) throw Error(`Incomplete map for ${title}`);
     return [song(center), ...neighbors.map(row => song(row.v))];
   });
+}
+
+export function carGenres() {
+  const {albums, item, clean, genreNetwork, musicalGenres} = catalog();
+  const songs = albums.flatMap(a => a.tracks.map(t => item(a, t)));
+  const {list} = genreNetwork(songs, new Map());
+  const styles = ['bachata', 'reguetón', 'pop latino', 'synth pop', 'indie pop', 'rock alternativo',
+    'electrónica', 'dance pop', 'hip hop', 'r&b', 'funk', 'disco', 'merengue', 'metalcore'];
+  return Object.fromEntries(styles.map(style => {
+    // Three CarPlay styles have no tracks in the map's store categories.
+    const matches = ['funk', 'disco', 'metalcore'].includes(style)
+      ? songs.filter(({a, t}) => musicalGenres(a, t).includes(style))
+      : list.find(node => node.key === clean(style)).tracks;
+    // OfflineCatalog sorts albums by localized artist name. Only track positions are stable.
+    const discs = {};
+    for (const {a, t} of matches) (discs[a.url] ??= []).push(a.tracks.indexOf(t));
+    return [style, discs];
+  }));
 }
 
 // One exact artist/title pair per song. Keep conflicting choices out of the
@@ -79,4 +97,6 @@ if (import.meta.main) {
     '[\n' + maps.map(map => JSON.stringify(map)).join(',\n') + '\n]\n');
   writeFileSync(new URL('../ios/Sonexo/CarMusicLinks.json', import.meta.url),
     JSON.stringify(carMusicLinks(), null, 2) + '\n');
+  writeFileSync(new URL('../ios/Sonexo/CarGenres.json', import.meta.url),
+    JSON.stringify(carGenres()) + '\n');
 }

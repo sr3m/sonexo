@@ -30,7 +30,7 @@ function refreshViewLyrics(view,v,selection,origin){
  // Conservar la búsqueda manual. Al redibujar, el mapa evalúa de nuevo las
  // pistas de ListenBrainz sin convertir el recuento de escuchas en afinidad.
  if(view.mode==='community'||view.mode==='sound'||view.mode==='galaxy')return view.active;
- if(!selection)return keepOrigin(v,related(v),origin);
+ if(!selection)return keepOrigin(v,mapMatches(v),origin);
  // Una mezcla o grupo conserva su propia lista. No introducir un origen
  // de otro género o artista que el usuario había dejado fuera del grupo.
  const rows=selection.active.filter(m=>allowsSong(v,m.v)).map(m=>match(v,m.v)).filter(m=>m.linked);
