@@ -163,7 +163,6 @@ const styles = [
   'features/account/orbit.css',
   'features/map/display.css',
   'features/map/tv.css',
-  'features/share/story.css',
   'styles/update-notice.css',
 ];
 
@@ -220,6 +219,7 @@ const textures=drawSolarLayers((w,h)=>new OffscreenCanvas(w,h)).map(layer=>layer
 self.postMessage(textures,textures);`);
   new Script(solarWorker, {filename:'solar-worker.js'});
   const flight = compact([
+    panelStyles('features/share/orbit-flight.css'),
     'export default function run(arrive,route,{$,motion,tr,ic,myOrbit,idleOrbit,solarCanvas,solarLayers,flightBackdrop}){',
     bundle(['features/share/solar-lens.js','features/share/flight-sky.js','features/share/orbit-flight.js']),
     'return orbitFlight(arrive,route);}'
@@ -242,6 +242,7 @@ self.postMessage(textures,textures);`);
     bundle(['features/settings/customization.js'])
   ].join('\n'));
   const editor = compact([
+    panelStyles('features/share/story.css'),
     'export default function create({$,ic,tr,esc,showPanel,onPanelClose,isRunning,toggleAudio,profileSession,unique,validUrl,branchCover,quickSeedCovers,storySun,loadStoryMedia}){',
     bundle(['features/share/story-poster.js','features/share/story-audio.js','features/share/story-video.js','features/share/story-share.js']),
     'return storyShare;}'

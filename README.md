@@ -343,8 +343,8 @@ The engine ranks with full precision on a 0–24 scale and rounds only for displ
 | Criterion | Default | Measurement |
 |---|---:|---|
 | Style and instruments | 95 | Album style tags and track features, excluding genre tags and the generic other category |
-| Genre | 90 | Shared album genres |
-| Rhythm and tempo | 60 | $e^{-\Delta\text{BPM}/15}$ using absolute difference. Albums need four tempos for a rounded median. |
+| Genre | 90 | Track or album genres, including equivalent names in the genre tree |
+| Rhythm and tempo | 60 | $e^{-\Delta\text{BPM}/15}$ with partial credit for a supported double pulse on tracks. Albums need four tempos for a rounded median. |
 | Lyrics | 20 | Text similarity or editorial tags. Seed albums use up to four frequent themes. |
 | Era | 8 | $\max(0,1-\Delta\text{years}/24)$ using the absolute release year difference |
 | Chord sequence | 30 | Ordered roots and chord qualities |
@@ -353,7 +353,11 @@ The engine ranks with full precision on a 0–24 scale and rounds only for displ
 
 The Sørensen–Dice coefficient is twice the overlap divided by the sum of set sizes. Three shared genres out of four on each side yield 6/8 = 0.75.
 
-With both sources, the style base combines 53% album tags and 47% track profiles. Comparable profiles alone receive full weight. Tags alone receive full weight when both profiles are absent and 65% if only one profile exists. Final style uses 90% of the base plus 0.10 for a shared artist. Artist identity alone cannot supply a missing base.
+**Genre and style.** Equivalent labels such as *Electronic* and *Electrónica* count once. When one recording has only one genre, a direct parent and child such as Pop and K-pop can earn a partial match. Two different children of Pop get no credit from their shared parent alone. The comparison panel flags style inferred from a store category. A matching genre and a style inferred from it count as one piece of evidence for the star.
+
+When both sides have album tags and track profiles, the style base combines 53% tags and 47% profiles. Profiles alone receive full weight, as do tags when both profiles are absent. If only one track has a profile, Sonexo takes 65% of the better overlap between album tags or between that profile and the other album’s editorial tags. Final style uses 90% of the base plus 0.10 for a shared artist. Across artists, inferred style alone receives half credit at most.
+
+**Rhythm.** A pair at 86 and 172 BPM can share a pulse. With strong support from genre, style or harmony, these tracks get 50% on tempo. A direct match at 86 and 90 BPM gets about 77%. Album medians and the tempo slider on its own use the direct comparison.
 
 Weights are relative. Doubling all within range leaves the score unchanged. Under [Adjust affinity](src/features/settings/affinity.js), choose a preset or move a slider for Manual. Keep at least one positive weight. **Apply** saves changes. **Reset** selects Original. **Restore affinity** restores the pre-shuffle selection.
 
@@ -414,7 +418,7 @@ JS
 
 In **Compare → Songs**, open the chord and structure editor to inspect sources or enter a representative transcription. Sonexo uses simplified form and chord excerpts. Section durations and automatic chord extraction from audio are outside this calculation.
 
-The [composition engine](src/core/harmony.js) compares sequences of lengths $m,n$ using $1-d/\max(m,n)$. Each insertion, deletion or substitution costs one unit.
+The [composition engine](src/core/harmony.js) compares sequences of lengths $m,n$ using $1-d/\max(m,n)$. Each insertion, deletion or substitution costs one unit. For progressions, it also checks whether both excerpts trace the same cycle starting at different points or repeating it in full. Only shared observed transitions receive credit. The cycle comparison tops out at 90%.
 
 - **Sequence** groups enharmonic notes such as `C#` and `Db` and simplifies extensions and inversions.
 - **Progression** uses intervals modulo 12 and chord qualities at both ends. Lady Gaga's *Poker Face* (`G#m E B F#`) and Dua Lipa's *Physical* (`Am F C G`) have different roots throughout and identical transitions. They score 0% on sequence and 100% on progression.
@@ -436,17 +440,17 @@ The [server](api/lyrics.js) checks title, artist and album, preferring exact mat
 
 The map renders immediately. With lyrics enabled and center text available, it checks up to three direct recommendations or eight at weight 80 or above. Language filters may also request center lyrics. Data saver suppresses automatic map lookups. Compare requests both songs. The tab caches up to twelve results for ten minutes and 128 profiles in memory. Full lyrics stay out of local storage.
 
-[Analysis](src/core/lyric-profile.js) removes section marks and compares normalized log-frequency vectors. Vocabulary contributes 45%, multilingual theme families 30%, adjacent pairs 10%, mean line length 7.5% and line repetition 7.5%. Available components are renormalized. A 40% match supplies lyric evidence. Language alone contributes nothing. Sparse texts fall back to editorial themes. The map waits for active gestures to end before updating.
+[Analysis](src/core/lyric-profile.js) removes section marks and common vocal fillers. Each distinct line contributes once per word and adjacent pair. Two different words must support each theme in each text. A single shared word without a shared theme cannot earn a lyric match through similar line lengths or repetition. Vocabulary contributes 45%, multilingual theme families 30%, adjacent pairs 10%, mean line length 7.5% and line repetition 7.5%. Available components are renormalized. A 40% match supplies lyric evidence. Language alone contributes nothing. Sparse texts fall back to editorial themes. The map waits for active gestures to end before updating.
 
 The [personal text comparison](src/features/compare/vocabulary.js) uses lowercase, accent-normalized word counts and cosine similarity. Frequent words carry more weight and word order is ignored. Shared vocabulary can express different ideas.
 
 ### Links and stars
 
-At genre weight 70 or higher, generic instruments across genres count less and metal stays within its family. Lower the genre weight to explore crossovers.
+At genre weight 70 or higher, generic instruments across unrelated genres count less, a shared regional label alone cannot link different artists, and metal and Latin rock each stay within their own family. Lower the genre weight to explore crossovers.
 
 1. **Direct link.** A positive score needs an enabled signal such as a shared tag or profile, tempo within 10 BPM, sequence or progression ≥ 50%, or structure ≥ 60%. The same artist can qualify with comparable active style. A gap of up to five years alone qualifies only when era is active and style, lyrics and genre are off.
 2. **Filled star.** The unrounded score must reach 50% with two musical criteria. Style and instruments count together. Year and artist carry no independent musical evidence. The foundation must reach 40% style, 50% genre or 50% sequence or progression.
-3. **Track evidence.** When tempo, lyrics or composition are active, require an enabled track signal such as a gap ≤ 10 BPM, shared instrumentation, lyric themes ≥ 25%, sequence or progression ≥ 50%, or structure ≥ 80%.
+3. **Track evidence.** When tempo, lyrics or composition are active, require an enabled track signal such as a gap ≤ 10 BPM, a supported double pulse within 6 BPM of twice the slower tempo, shared instrumentation, lyric themes ≥ 25%, sequence or progression ≥ 50%, or structure ≥ 80%.
 4. **Catalog estimate.** Distinct external releases without instrumental profiles or comparable tempo, chord, progression or structure data can qualify with style and genre both ≥ 75% and total ≥ 80%. The card labels this estimate.
 
 The star stays tied to the first layer. If no song meets the filled-star requirements, an outline marks the best positive valid direct match. No valid links means no star. Expanded albums highlight the best numbered track and suggestion pair. Loop highlights the next eligible candidate.
@@ -457,7 +461,7 @@ The [version filter](src/core/versions.js) normalizes the main artist and title,
 
 ### Why the network changes
 
-A and B can have a symmetric score and different competitors. Sonexo starts with one candidate per album, prioritizes star eligibility, orders by score and alternates artists before filling up to eight direct slots. **Origin** retains the return link for like types. Loop excludes that origin.
+A and B can have a symmetric score and different competitors. Sonexo starts with one candidate per album and prioritizes star eligibility, score and the number of matching musical criteria. When equally rated tracks share just one musical criterion, the reference song breaks the tie reproducibly. Sonexo varies primary artists, fills up to eight slots and orders the selected covers by match strength. Automatic recommendations skip titles marked as intros, skits, interludes or outros. **Origin** retains the return link for like types. Loop excludes that origin.
 
 ListenBrainz contributes candidates that Sonexo scores locally. Acoustic comparison uses a separate scale. Tempo weighs twice as much as onset, danceability or dynamic complexity. Matching key and mode weigh 0.35 when both are known. Tempo and at least one rhythmic or dynamic measure are required. The filled star still requires local musical evidence.
 
@@ -466,6 +470,8 @@ ListenBrainz contributes candidates that Sonexo scores locally. Acoustic compari
 ### Genres and artists
 
 Select **Genres** to follow a style or search by English or Spanish name or alias. Try Latin → Tropical → Bachata → Urban Bachata. Parent genres include their descendants. Cross-links such as Post-rock to Shoegaze allow navigation without merging repertoires.
+
+Each of the 101 genres and subgenres has a distinct [icon](src/shared/icons.js). Follow the maracas for Latin music, the palm tree for Tropical music and the guitar for Bachata. The same symbols appear in search, the song panel and My Orbit. Read the text below each node to see how it relates to the center. The 14 CarPlay genres use native system symbols.
 
 Select the center to filter tracks by title, artist or album. The [genre directory](server/genre-catalog.js) combines up to 100 iTunes entries and 50 unique ListenBrainz IDs. The browser also checks up to 30 MusicBrainz results for matching tags with positive votes. Results overlap. Tags attach to recordings and late responses cannot replace a new selection. A failed request differs from an empty search. Retry or visit the parent genre. **Surprise me** picks another node with songs.
 

@@ -33,7 +33,7 @@ function songBranches(tracks,album){
    const parent=tracks[i].v;
    let alternate;
    for(const {v:{a}} of matches)for(const title of a.tracks){
-    if(/^(intro|skit|outro)\b/i.test(title))continue;
+    if(interlude(title))continue;
     const v=branchItem(a,title);
     if(used.has(keyOf(v))||!allowsSong(parent,v))continue;
     const score=adjusted(v,linkedScore(parent,v));

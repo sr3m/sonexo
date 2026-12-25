@@ -6,7 +6,7 @@ import {readFileSync} from 'node:fs';
 function setup(){
  const read=name=>readFileSync(new URL('../src/core/'+name+'.js',import.meta.url),'utf8');
  return Function(read('versions')+'\n'+read('lyric-profile')+
-  '\nreturn {registerLyrics,lyricLanguage,compareLyrics,lyricRevision}')();
+  '\nreturn {registerLyrics,lyricLanguage,compareLyrics,lyricRevision,lyricVector,compareLyricVectors}')();
 }
 const song=(t,artist='Prueba')=>({artist,t});
 const a=song('Suite uno'),b=song('Suite dos'),c=song('Suite tres');
@@ -79,6 +79,38 @@ test('El fraseo y los versos repetidos matizan la coincidencia de vocabulario si
  assert.ok(compareLyrics(a,c)<compareLyrics(a,b));
  registerLyrics(c,'girasol linterna granate\nciprés monumento carbón\ngirasol linterna granate\nciprés monumento carbón');
  assert.ok(compareLyrics(a,c)<.4);
+});
+test('Una palabra temática aislada no enlaza textos de forma idéntica',()=>{
+ const {registerLyrics,compareLyrics,lyricVector,compareLyricVectors}=setup();
+ registerLyrics(a,'marfil lino río\nnogal madera nogal\ncaja yeso tela');
+ registerLyrics(b,'cristal espuma río\námbar coral cedro\ntecla pista arena');
+ registerLyrics(c,'cristal espuma mar\námbar coral cedro\ntecla pista arena');
+ const isolated=compareLyrics(a,b);
+ assert.ok(isolated>0&&isolated<.4);
+ assert.equal(compareLyricVectors(lyricVector(b),lyricVector(a)),isolated);
+ assert.equal(compareLyrics(a,c),0);
+});
+test('Repetir una palabra, una pareja o una interjección no domina la evidencia',()=>{
+ const {registerLyrics,compareLyrics}=setup();
+ const first='marfil lino nogal\nmadera caja yeso\nlana manta joya\n';
+ const second='cristal espuma coral\námbar cedro tecla\npista arena papelera\n';
+ for(const suffix of ['río\n','río ','mango papel\n','mango papel ','ooh hey mmm\n']){
+  const repeated=suffix.repeat(50);
+  registerLyrics(a,first+repeated);
+  registerLyrics(b,second+repeated);
+  registerLyrics(c,first+suffix);
+  const score=compareLyrics(a,b);
+  assert.ok(score>=0&&score<.4,suffix);
+  assert.ok(compareLyrics(a,c)>.75,suffix);
+ }
+});
+test('Un texto con idioma conocido y menos de tres términos útiles mantiene el respaldo editorial',()=>{
+ const {registerLyrics,lyricLanguage,compareLyrics,lyricVector}=setup();
+ registerLyrics(a,'The printer was in the office when we visited the river.');
+ registerLyrics(b,'The printer was in the office when we were there. Ooh, hey, mmm.');
+ assert.equal(lyricLanguage(b),'en');
+ assert.equal(lyricVector(b),undefined);
+ assert.equal(compareLyrics(a,b),null);
 });
 test('La caché de perfiles tiene un límite y retiene las incorporaciones recientes',()=>{
  const {registerLyrics,lyricLanguage,lyricRevision}=setup();

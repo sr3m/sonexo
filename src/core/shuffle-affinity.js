@@ -9,7 +9,7 @@ function shuffleAffinity(seed,current,seen,limit=8,random=Math.random,extra=[]){
   else visible.set(key,keyOf(row.v));
  }
  function consider(v){
-  if(!v?.t||/^(intro|skit|outro)\b/i.test(v.t)||v.a.id===seed.a.id)return;
+  if(!v?.t||interlude(v.t)||v.a.id===seed.a.id)return;
   const title=affinityKey(v);
   if(excluded.has(title)||!allowsSong(seed,v))return;
   const score=linkedScore(seed,v);

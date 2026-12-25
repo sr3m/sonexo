@@ -10,7 +10,7 @@ function nextInLoop(seed,visited,missing,direct=[]){
  function strongest(links){
   let best;
   for(const m of links){
-   if(!m.v.t||m.origin||m.linked===false||!(m.score>0)||best&&m.score<=best.score)continue;
+   if(!m.v.t||interlude(m.v.t)||m.origin||m.linked===false||!(m.score>0)||best&&m.score<=best.score)continue;
    if(!available(m.v)||!allowsSong(seed,m.v)||affinityOtherArtist&&!otherArtist(seed,m.v))continue;
    const comparison=m.criteria?m:match(seed,m.v);
    if(comparison.linked===false)continue;
@@ -27,7 +27,7 @@ function nextInLoop(seed,visited,missing,direct=[]){
   // recopilación otra pista del mismo disco puede tener un artista válido.
   function* catalog(){
    for(const a of albums)for(const t of a.tracks){
-    if(t&&!/^(intro|skit|outro)\b/i.test(t))yield branchItem(a,t);
+    if(t&&!interlude(t))yield branchItem(a,t);
    }
   }
   return bestOtherArtist(seed,catalog(),available);

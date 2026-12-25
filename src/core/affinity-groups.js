@@ -21,7 +21,7 @@ function affinityGroups(seed,kind,extra=[]){
  const identity=v=>songs?keyOf(v):recordingKey({...v,t:v.title})||keyOf(v);
  const center=identity(seed);
  function consider(v){
-  if(!v||!!v.t!==songs||songs&&/^(intro|skit|outro)\b/i.test(v.t))return;
+  if(!v||!!v.t!==songs||songs&&interlude(v.t))return;
   const key=identity(v);
   if(key===center||!allowsSong(seed,v))return;
   // Volver a puntuar los resultados externos con los pesos vigentes. La

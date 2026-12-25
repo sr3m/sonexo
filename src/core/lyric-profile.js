@@ -29,6 +29,7 @@ const {registerLyrics,lyricLanguage,compareLyrics,lyricRevision,lyricVector,comp
  }
  const punjabiHints=new Set('mainu tainu saanu ohnu ohna tusi assi saade vich wich naal naalo utte kive kiven kade kudi munde jatt jatti rehnda karda kardi lagda lagdi kehnda gallan karde diyan daiyan'.split(' '));
  const common=new Set('a an as are is am at be been if of on to so too do did he she it or by in go me us down up no yeah uh oh ah la de del lo al un una se su sus tu ti y o ya es en te le les da di daan je ki'.split(' '));
+ const vocalization=/^(?:[aou]+h+|ye+a+h+|he+y+|wo+a+h*|who+a+|m{2,}|hm+)$/;
  function detect(words){
   if(words.length<6)return '';
   const counts={en:new Map(),es:new Map(),pa:new Map()};
@@ -80,8 +81,12 @@ const {registerLyrics,lyricLanguage,compareLyrics,lyricRevision,lyricVector,comp
   for(let i=0;i<text.length;i++)value=Math.imul(value^text.charCodeAt(i),16777619);
   return value>>>0;
  }
- function bump(map,id){map.set(id,(map.get(id)||0)+1)}
- // Los conteos logarítmicos reducen el peso de un coro muy repetido.
+ function bump(map,id,line){
+  if(line?.has(id))return;
+  line?.add(id);
+  map.set(id,(map.get(id)||0)+1);
+ }
+ // Frecuencia logarítmica de las líneas distintas que contienen el término.
  function vector(counts){
   const entries=[...counts].sort((a,b)=>b[1]-a[1]||a[0]-b[0]).slice(0,160);
   const norm=Math.sqrt(entries.reduce((n,[,count])=>n+Math.log1p(count)**2,0));
@@ -96,19 +101,28 @@ const {registerLyrics,lyricLanguage,compareLyrics,lyricRevision,lyricVector,comp
   const words=lines.flat(),language=detect(words),vocab=new Map(),themes=new Map(),phrases=new Map();
   const seen=new Set();
   for(const line of lines){
-   seen.add(hash(line.join(' ')));
+   // Una línea repetida ya cuenta en la forma. No multiplicar también
+   // su vocabulario, sus parejas de palabras ni sus indicios temáticos.
+   const lineId=hash(line.join(' '));
+   if(seen.has(lineId))continue;
+   seen.add(lineId);
+   const lineWords=new Set(),linePairs=new Set();
    let prev;
    for(const word of line){
-    const topic=topics.get(word);
-    if(topic!=null)bump(themes,topic);
-    if(common.has(word)||languageByWord.has(word)){prev=undefined;continue}
+    if(common.has(word)||languageByWord.has(word)||vocalization.test(word)){prev=undefined;continue}
     const id=hash(word);
-    bump(vocab,id);
-    if(prev!==undefined)bump(phrases,hash(prev+'|'+id));
+    if(id===prev)continue;
+    const topic=topics.get(word);
+    if(topic!=null&&!vocab.has(id))bump(themes,topic);
+    bump(vocab,id,lineWords);
+    if(prev!==undefined)bump(phrases,hash(prev+'|'+id),linePairs);
     prev=id;
    }
   }
   if(!language&&(words.length<6||vocab.size<3))return null;
+  // Dos palabras distintas de la misma familia permiten comparar temas
+  // entre idiomas. Una sola referencia aislada no identifica un tema.
+  for(const [topic,count] of themes)if(count<2)themes.delete(topic);
   return {language,vocab:vector(vocab),themes:vector(themes),phrases:vector(phrases),
    length:lines.length>=2?words.length/lines.length:null,
    repeat:lines.length>=3?1-seen.size/lines.length:null};
@@ -152,11 +166,18 @@ const {registerLyrics,lyricLanguage,compareLyrics,lyricRevision,lyricVector,comp
  }
  function compareLyricVectors(x,y){
   if(!x||!y)return null;
-  // No dar puntos por coincidir en idioma. El fraseo y la repetición
-  // por sí solos tampoco alcanzan el umbral de afinidad de letra (0,40).
-  let value=.45*cosine(x.vocab,y.vocab),weight=.45;
+  const thematic=cosine(x.themes,y.themes);
+  let vocab=0,shared=0;
+  for(const [id,n] of x.vocab){
+   const other=y.vocab.get(id);
+   if(other){vocab+=n*other;shared++}
+  }
+  // Sin un tema común ni dos palabras compartidas, el parecido de forma
+  // no aporta evidencia. Acotar el único término por su coseno binario.
+  if(!thematic&&shared<2)return Math.min(vocab,shared/Math.sqrt(x.vocab.size*y.vocab.size));
+  let value=.45*vocab,weight=.45;
   function add(w,n){if(n!=null){value+=w*n;weight+=w}}
-  add(.30,cosine(x.themes,y.themes));
+  add(.30,thematic);
   add(.10,cosine(x.phrases,y.phrases));
   if(x.length!=null&&y.length!=null)add(.075,Math.min(x.length,y.length)/Math.max(x.length,y.length));
   if(x.repeat!=null&&y.repeat!=null)add(.075,1-Math.abs(x.repeat-y.repeat));

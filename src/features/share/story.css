@@ -1,16 +1,3 @@
-/* En tabletas y móviles horizontales el reproductor puede ocupar el
-   extremo derecho. Mantener los controles de envío por delante. */
-#backdrop:has(.storyComposer,#galaxyStory) { z-index: 23 }
-#backdrop #panel #details:has(.storyComposer,#galaxyStory) { padding-bottom: max(18px,env(safe-area-inset-bottom)) }
-.libraryPanel #galaxyStory {
-  background: linear-gradient(110deg,#ff965d21,#e0337226,#845aff21);
-  border-color: #ff779a57; font-weight: 600;
-}
-#galaxyStory:hover { border-color: #ff93af }
-#galaxyStory .ic:first-child { color: #ff9cb0; width: 21px; height: 21px }
-#galaxyStory .ic:last-child { width: 14px; color: #ffb2c0 }
-#orbit #orbitStory { color: var(--gold) }
-
 .storyComposer { display: grid; gap: 10px; justify-items: center; text-align: center }
 .storyActions { min-height: 46px }
 .storyFrame {

@@ -79,3 +79,9 @@ function sameRecording(a, b) {
   const key = recordingKey(a);
   return key !== '' && key === recordingKey(b);
 }
+
+// Evitar que una introducción rotulada al final del título se convierta
+// en la primera recomendación de toda una categoría poco documentada.
+function interlude(title){
+ return /^(?:intro|skit|outro|interlude)\b|\b(?:intro|skit|outro|interlude)\s*[)\]]?$/i.test(title);
+}

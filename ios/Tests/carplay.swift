@@ -1,5 +1,8 @@
 // Compile from app/ with the four Swift sources listed in docs/README.md.
 import Foundation
+#if canImport(AppKit)
+import AppKit
+#endif
 
 @main
 struct CarChecks {
@@ -14,6 +17,18 @@ struct CarChecks {
         precondition(songs.allSatisfy { $0.valid && $0.storeID == nil })
         try await checkMusicLinks(songs + catalog.maps.flatMap(\.songs))
         precondition(Set(songs) == Set(catalog.artists.flatMap(\.songs)))
+        let symbols = catalog.genres.compactMap(\.genreSymbol)
+        precondition(catalog.genres.count == 14 && Set(symbols).count == catalog.genres.count)
+        precondition(!symbols.contains("opticaldisc"))
+        precondition((catalog.albums + catalog.artists + catalog.maps).allSatisfy { $0.genreSymbol == nil })
+        precondition(catalog.genres.first { $0.title == "Bachata" }?.genreSymbol == "guitars.fill")
+        precondition(catalog.genres.first { $0.title == "R&B" }?.genreSymbol == "headphones")
+        #if canImport(AppKit)
+        for symbol in symbols + ["opticaldisc"] {
+            precondition(NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil,
+                         "Missing CarPlay symbol \(symbol)")
+        }
+        #endif
         let bachata = catalog.genres.first { $0.title == "Bachata" }!.songs
         precondition(bachata.contains { $0.title == "Obsesión" })
         precondition(Set(bachata.prefix(4).map(\.album)).count == 4)

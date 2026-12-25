@@ -20,7 +20,7 @@ function networkChoices(kind,net,term){
 const genreCountId=key=>'genreCount-'+encodeURIComponent(key);
 function networkOption({networkKind,node,featured},i){
  const artist=networkKind==='artists';
- const art=artist?picture(node.tracks[0]?.a,node.name):'<span class="networkGlyph">'+ic(networkKind)+'</span>';
+ const art=artist?picture(node.tracks[0]?.a,node.name):'<span class="networkGlyph">'+ic(networkKind,node.key)+'</span>';
  // Antes de consultar un género solo conocemos la selección de esta sesión.
  const count=node.tracks.length?networkTrackCount(node.tracks.length)+(artist?'':tr(' en la sesión',' in this session')):
   tr('Explorar conexiones','Explore connections');
@@ -293,11 +293,11 @@ function openNetworkTracks(){
   const searching=tr('Buscando canciones en los catálogos…','Searching music catalogs…');
   const note=lookup?searching:tr('No hay canciones disponibles.','No songs available.');
   const label=related.length?tr('Géneros relacionados','Related genres'):tr('Otros géneros con canciones','Other genres with songs');
-  const rows=alternatives.map((n,i)=>'<button class="result" data-network-key="'+i+'">'+ic(kind)+
+  const rows=alternatives.map((n,i)=>'<button class="result" data-network-key="'+i+'">'+ic(kind,n.key)+
    '<span class="desc"><b>'+esc(n.name)+'</b><small>'+networkTrackCount(n.tracks.length)+'</small></span>'+ic('next')+'</button>').join('');
   const retry=lookup?'<button class="smallLink" id="genreLookup" hidden>'+tr('Volver a buscar','Search again')+'</button>':'';
   const version=showPanel(node.name,kind,'<p class="networkNote" role="status">'+note+'</p>'+retry+
-   (rows?'<div id="genreAlternatives"'+(lookup?' hidden':'')+'><div class="sectionTitle">'+label+'</div>'+rows+'</div>':''));
+   (rows?'<div id="genreAlternatives"'+(lookup?' hidden':'')+'><div class="sectionTitle">'+label+'</div>'+rows+'</div>':''),{genreKey:node.key});
   panel.querySelectorAll('[data-network-key]').forEach((b,i)=>b.onclick=()=>{
    dismiss();enterNetwork(kind,alternatives[i].key);
   });
@@ -324,7 +324,7 @@ function openNetworkTracks(){
   tr('Consultando reproducciones mundiales de Spotify…','Loading worldwide Spotify streams…')+'</div>';
  showPanel(node.name,kind,'<div class="networkFilter"><label>'+ic('search')+
   '<input type="search" autocomplete="off" placeholder="'+hint+'" aria-label="'+hint+'"></label>'+
-  '<span role="status" id="networkCount"></span>'+status+'</div><div id="networkTracks"></div>');
+  '<span role="status" id="networkCount"></span>'+status+'</div><div id="networkTracks"></div>',{genreKey:node.key});
  const input=panel.querySelector('.networkFilter input'),list=$('networkTracks');
  function catalogRow(v){
   const key=streamIdentity(v.artist,v.title),artistKey=kind==='artists'?streamIdentity(node.name,v.title):key;

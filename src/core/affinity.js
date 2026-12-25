@@ -84,30 +84,55 @@ function genreProfile(v){
 function genreCompatible(v,w){
  return weights.genre<70||!v?.a||!w?.a||genreProfile(v)===genreProfile(w);
 }
-// El catálogo de Apple y el árbol de géneros usan nombres distintos
-// para la misma familia. Conservar la etiqueta original en la ficha.
+// Compartir los alias y las relaciones directas del árbol sin crear
+// nodos de interfaz. Mantener los nombres publicados en el comparador.
+let affinityAliases;
+const parentGenres=new Map();
 function affinityGenre(label){
+ if(!affinityAliases){
+  affinityAliases=new Map();
+  defineGenreTree((parent,...groups)=>{
+   for(const group of groups){
+    const names=Array.isArray(group)?group:[group];
+    const key=clean(names[0]);
+    for(const name of names)affinityAliases.set(clean(name),key);
+    if(parent&&clean(parent)!=='musica latina')parentGenres.set(key,clean(parent));
+   }
+  });
+ }
  const key=clean(label);
- if(key==='tropical music'||/^salsa (?:(?:and|y) )?tropical$/.test(key))return 'musica tropical';
- if(key==='latin pop'||key==='pop in spanish'||key==='pop en espanol')return 'pop latino';
- if(key==='latin'||key==='latino'||key==='latin music')return 'musica latina';
- return key==='urbano latino'||key==='latin urban'?'musica urbana':key;
+ if(/^salsa (?:y )?tropical$/.test(key))return 'musica tropical';
+ return affinityAliases.get(key)||key;
+}
+// Una categoría única puede ser menos precisa que la otra ficha. Dar
+// medio acierto por un solo nivel, sin conectar hermanos ni regiones.
+function genreFamily(a,b){
+ if(a.length!==1&&b.length!==1)return false;
+ // La categoría Alternative de la tienda abarca varias ramas. No es
+ // un sinónimo exacto de ninguna de ellas.
+ if(a[0]==='alternative'&&a.length===1&&b.some(alternativeGenre)||
+    b[0]==='alternative'&&b.length===1&&a.some(alternativeGenre))return true;
+ for(const key of a)if(parentGenres.has(key)&&b.includes(parentGenres.get(key)))return true;
+ for(const key of b)if(parentGenres.has(key)&&a.includes(parentGenres.get(key)))return true;
+ return false;
+}
+function alternativeGenre(key){
+ return key==='rock alternativo'||key==='indie rock'||key==='indie pop';
 }
 function traits(v){
  const a=v.a,title=v.t&&(a.storeGenres||a.trackGenres)?clean(v.t):'';
  const store=a.storeGenres?.[title],recording=a.trackGenres?.[title];
  if(v.features&&v.features.store===store&&v.features.recording===recording)return v.features;
- const labels=musicalGenres(a,v.t),genre=unique(labels.map(affinityGenre));
+ const labels=musicalGenres(a,v.t),genre=unique(labels.map(affinityGenre).filter(Boolean));
  const themes=lyricalThemes(a,v.t);
  // Las copias del historial pueden incluir etiquetas inferidas con reglas
  // antiguas. Recalcularlas desde la categoría publicada para esta pista.
- const inferred=a.origin==='apple'&&!a.profileGenres&&!!a.storeGenre;
+ const inferred=a.origin==='apple'&&!a.profileGenres&&!!(store||a.storeGenre);
  const styles=inferred?(typeof storeStyles==='function'?storeStyles(labels[0]):[]):a.tags;
  // En un disco mixto, los géneros de otras pistas tampoco cuentan como estilo.
  const excluded=v.t?[...genre,...musicalGenres(a).map(affinityGenre)]:genre;
- const tags=styles.filter(t=>t&&t!=='otros'&&!excluded.includes(affinityGenre(t)));
- const regional=genre.length===1&&genre[0]==='musica latina';
- return v.features={genre,themes,tags,regional,inferred,store,recording,who:clean(v.artist)};
+ const tags=unique(styles.filter(t=>t&&t!=='otros'&&!excluded.includes(affinityGenre(t))));
+ return v.features={genre,themes,tags,inferred,store,recording,who:clean(v.artist)};
 }
 function dice(a,b,common){
  if(!a.length||!b.length)return null;
@@ -143,13 +168,19 @@ function songScore(left,right,filter=true){
 function evaluateMatch(v,w,mode,details=false,words=null,left=null,right=null){
  const scoreOnly=mode==='score',ranking=mode==='rank',brief=scoreOnly||ranking;
  if(!left&&!details&&v.t&&w.t&&affinityKey(v)===affinityKey(w))return brief?0:{v:w,score:0,linked:false,reasons:[],criteria:[],starEligible:false};
- const a=left?left.traits:traits(v),b=right?right.traits:traits(w),same=a.who===b.who;
+ const a=left?left.traits:traits(v),b=right?right.traits:traits(w),same=!!a.who&&a.who===b.who;
  const tags=brief?null:[],specific=brief?null:[];
  const styles=dice(a.tags,b.tags,tags),instrument=dice(v.profile,w.profile,specific);
  // Si solo una pista tiene ficha instrumental, el estilo de todo el álbum
  // aporta menos evidencia que una comparación entre dos fichas de pista.
  const partial=!!v.profile.length!==!!w.profile.length;
- const style=styles==null?instrument:instrument==null?styles*(partial?.65:1):styles*.53+instrument*.47;
+ // Un descriptor editorial puede estar en la ficha de la pista de un
+ // lado y en el álbum del otro. Usar la mejor fuente sin sumar dos veces.
+ const cross=partial&&v.t&&w.t&&!a.inferred&&!b.inferred?
+  (v.profile.length?dice(v.profile,b.tags,specific):dice(w.profile,a.tags,specific)):null;
+ let style=styles??instrument;
+ if(styles!=null&&instrument!=null)style=styles*.53+instrument*.47;
+ else if(partial&&(styles!=null||cross>0))style=.65*Math.max(styles??0,cross??0);
  const genre=brief?null:[],themes=brief?null:[];
  const themeSimilarity=dice(a.themes,b.themes,themes);
  // Los textos manuales tienen prioridad. El perfil descargado sustituye
@@ -160,33 +191,48 @@ function evaluateMatch(v,w,mode,details=false,words=null,left=null,right=null){
  words??=measured;
  const yearV=left?left.year:releaseYear(v.a,v.t),yearW=right?right.year:releaseYear(w.a,w.t);
  const years=yearV&&yearW?Math.abs(yearV-yearW):null;
- const dt=v.bpm&&w.bpm?Math.abs(v.bpm-w.bpm):null;
+ const dt=v.bpm>0&&w.bpm>0&&Number.isFinite(v.bpm)&&Number.isFinite(w.bpm)?Math.abs(v.bpm-w.bpm):null;
  const musical=harmony.compare(v,w);
  let styleValue=style==null?null:style*.9+(same?.1:0);
- const genreValue=dice(a.genre,b.genre,genre);
+ const overlap=dice(a.genre,b.genre,genre);
+ const family=overlap===0&&genreFamily(a.genre,b.genre);
+ const genreValue=family?1/(a.genre.length+b.genre.length):overlap;
  const lyricValue=words??themeSimilarity;
- // Una etiqueta genérica inferida de la tienda no basta por sí sola para
- // conectar géneros diferentes. El comparador conserva su aporte reducido.
- const inferred=a.inferred||b.inferred;
- const genericStyle=weights.genre>=70&&genreValue===0&&styles>0&&!(instrument>0)&&!same&&
-    !a.tags.some(t=>b.tags.includes(t)&&!genericInstruments.has(t)&&!(inferred&&t==='tropical'));
+ // El estilo deducido de una categoría de la tienda es una aproximación.
+ // No contarlo como segunda prueba cuando ya se usó ese género.
+ const inferred=(a.inferred||b.inferred)&&!(instrument>0);
+ const genericStyle=weights.genre>=70&&overlap===0&&styles>0&&!(instrument>0||cross>0)&&!same&&
+    (inferred||!a.tags.some(t=>b.tags.includes(t)&&!genericInstruments.has(t)));
  if(genericStyle)styleValue*=.25;
+ else if(inferred&&styleValue!=null&&!same)styleValue*=.5;
  const chordMatch=weights.chords&&musical.chords>=.5;
  const progressionMatch=weights.progression&&musical.progression>=.5;
  const formMatch=weights.structure&&musical.structure>=.6;
- const styleMatch=weights.style&&(styles>0||instrument>0)&&!(inferred&&genericStyle);
- const genreMatch=weights.genre&&genreValue>0;
+ // Compartir solo la región tampoco identifica un ritmo en un disco mixto.
+ const regionalOnly=weights.genre>=70&&!same&&overlap>0&&a.genre.includes('musica latina')&&
+  b.genre.includes('musica latina')&&!a.genre.some(t=>t!=='musica latina'&&b.genre.includes(t));
+ const genreMatch=weights.genre&&genreValue>0&&!regionalOnly;
+ const styleMatch=weights.style&&(styles>0||instrument>0||cross>0)&&!genericStyle&&!(inferred&&weights.genre&&genreValue>0);
  const lyricsMatch=weights.lyrics&&(words==null?themeSimilarity>0:words>=.4);
- const tempoMatch=weights.tempo&&dt!==null&&dt<=10;
+ // Dos mediciones de una misma pulsación pueden contar tiempos o medios
+ // tiempos. Solo aceptar el pulso alternativo si hay apoyo musical activo.
+ const strongGenre=genreMatch&&!family&&genreValue>=.5;
+ const strong=chordMatch||progressionMatch||styleMatch&&styleValue>=.4||strongGenre;
+ const pulseGap=dt!==null&&dt>10&&v.t&&w.t&&strong
+  ?Math.abs(Math.max(v.bpm,w.bpm)-2*Math.min(v.bpm,w.bpm)):Infinity;
+ const tempoMatch=weights.tempo&&dt!==null&&(dt<=10||pulseGap<=6);
  const eraMatch=weights.era&&years!==null&&years<=5;
- // Con el filtro de género alto, «Latin» por sí solo no vincula artistas.
- const regionalOnly=weights.genre>=70&&!same&&(a.regional||b.regional);
- const aligned=(left!==null||genreCompatible(v,w))&&(chordMatch||progressionMatch||formMatch||styleMatch||genreMatch&&!regionalOnly||lyricsMatch||tempoMatch
+ const aligned=(left!==null||genreCompatible(v,w))&&(chordMatch||progressionMatch||formMatch||styleMatch||genreMatch||lyricsMatch||tempoMatch
   ||weights.style&&same&&style!=null||eraMatch&&!(weights.style||weights.lyrics||weights.genre));
  // Descartar vínculos imposibles antes de calcular los pesos. El objeto
  // con los ocho valores solo se necesita al abrir la comparación detallada.
  if(brief&&!aligned)return 0;
- const tempoValue=dt===null?null:Math.exp(-dt/15);
+ // El mejor 2:1 vale menos que cualquier pulso directo a ≤10 BPM.
+ // Reducir el crédito de forma continua hasta volver al cálculo directo.
+ const directTempo=dt===null?null:Math.exp(-dt/15);
+ const alternateTempo=.5-pulseGap/24;
+ const doublePulse=alternateTempo>directTempo;
+ const tempoValue=doublePulse?alternateTempo:directTempo;
  const eraValue=years===null?null:Math.max(0,1-years/24);
  let sum=0,mass=0;
  function weigh(weight,value){
@@ -217,7 +263,6 @@ function evaluateMatch(v,w,mode,details=false,words=null,left=null,right=null){
  // ordenar resultados, pero nunca convierte por sí solo un parecido en estrella.
  const musicalCount=criteria.length-(eraMatch?1:0);
  const harmonic=chordMatch||progressionMatch;
- const strong=harmonic||styleMatch&&styleValue>=.4||genreMatch&&genreValue>=.5;
  // Al comparar pistas no basta con heredar el estilo y el género del álbum.
  // Respetar también a quien solo habilitó esos dos controles en los ajustes.
  const needsTrack=v.t&&w.t&&(weights.tempo||weights.lyrics||weights.chords||weights.progression||weights.structure);
@@ -230,21 +275,28 @@ function evaluateMatch(v,w,mode,details=false,words=null,left=null,right=null){
   styleMatch&&genreMatch&&styleValue>=.75&&genreValue>=.75&&score>=24*.8);
  const starEligible=!!(aligned&&score>=24*.5&&musicalCount>=2&&strong&&(!needsTrack||trackSignal||catalogOnly));
  // Solo las recomendaciones elegidas necesitan sus explicaciones.
- if(ranking)return score>0?{v:w,score,starEligible,linked:true}:null;
- const displayGenre=()=>musicalGenres(v.a,v.t).filter(tag=>genre.includes(affinityGenre(tag)));
+ if(ranking)return score>0?{v:w,score,starEligible,linked:true,musicalCount}:null;
+ function displayGenre(){
+  const labels=musicalGenres(v.a,v.t);
+  return genre.map(key=>labels.find(tag=>affinityGenre(tag)===key)||key);
+ }
  const reasons=[];
  if(aligned||details){
   if(progressionMatch)reasons.push(musical.progression===1?'misma progresión':'progresión similar');
   if(chordMatch)reasons.push(musical.chords===1?'misma secuencia de acordes':'acordes similares');
   if(formMatch)reasons.push(musical.structure===1?'misma estructura':'estructura similar');
   if(weights.style)reasons.push(...specific);
-  if(weights.genre)reasons.push(...displayGenre());
+  if(genreMatch)reasons.push(...(family?['género y subgénero']:displayGenre()));
   if(weights.lyrics&&words==null)for(const t of themes)reasons.push('letra · '+t);
-  if(tempoMatch)reasons.push(w.bpm+' BPM');
-  if(weights.style){reasons.push(...tags);if(same)reasons.push('mismo artista')}
+  if(tempoMatch)reasons.push(doublePulse?'pulso a doble tempo':w.bpm+' BPM');
+  if(styleMatch)for(const tag of tags)if(!specific.includes(tag))reasons.push(tag);
+  if(weights.style&&same&&style!=null)reasons.push('mismo artista');
   if(eraMatch)reasons.push('época cercana');
  }
  const result={v:w,score,reasons,criteria,starEligible,linked:!!(score>0&&aligned)};
+ if(family)result.genreFamily=true;
+ if(doublePulse)result.doublePulse=true;
+ if(inferred&&styles!=null)result.inferredStyle=true;
  if(catalogOnly)result.catalogOnly=true;
  if(measured!=null)result.lyricScore=measured;
  if(details)Object.assign(result,{values:{style:styleValue,genre:genreValue,tempo:tempoValue,era:eraValue,
@@ -252,6 +304,14 @@ function evaluateMatch(v,w,mode,details=false,words=null,left=null,right=null){
  return result;
 }
 const neighborsCache=new Map();
+// Un empate con una sola señal no favorece siempre la primera canción
+// importada. La misma referencia conserva el orden al recargar el mapa.
+function tieOrder(seed,title){
+ let n=2166136261;
+ const pair=seed+'|'+title;
+ for(let i=0;i<pair.length;i++)n=Math.imul(n^pair.charCodeAt(i),16777619);
+ return n>>>0;
+}
 function related(v,max=8){
  const k=[v.id,affinityLanguage,...Object.values(weights),albums.length,typeof lyricRevision==='function'?lyricRevision():0].join('|');
  // Las pistas de un álbum externo se pueden completar tras su primera vista.
@@ -264,7 +324,14 @@ function rankNeighbors(v,max,eligible=null){
  const choices=[],reserve=[];
  // Elegir antes de recortar por álbum, para que una coincidencia con menos
  // datos no esconda a otra canción del mismo disco que sí cumple la regla.
- const bestFirst=(a,b)=>Number(b.linked)-Number(a.linked)||Number(b.starEligible)-Number(a.starEligible)||b.score-a.score;
+ const seed=affinityKey(v);
+ function bestFirst(a,b){
+  const order=Number(b.linked)-Number(a.linked)||Number(b.starEligible)-Number(a.starEligible)||b.score-a.score;
+  if(order||!v.t)return order;
+  if(a.musicalCount!==b.musicalCount)return b.musicalCount-a.musicalCount;
+  if(a.musicalCount>1)return 0;
+  return (a.tie??=tieOrder(seed,keyOf(a.v)))-(b.tie??=tieOrder(seed,keyOf(b.v)));
+ }
  for(const a of albums){
   if(a===v.a || (clean(a.title)===clean(v.a.title)&&clean(a.artist)===clean(v.a.artist)))continue;
   if(!v.t){
@@ -274,7 +341,7 @@ function rankNeighbors(v,max,eligible=null){
   else{
    const tracks=[];
    for(const t of a.tracks){
-    if(/^(intro|skit|outro)\b/i.test(t))continue;
+    if(interlude(t))continue;
     const u=branchItem(a,t);
     if((eligible&&!eligible(u))||!allowsSong(v,u))continue;
     const candidate=evaluateMatch(v,u,'rank');
@@ -286,12 +353,12 @@ function rankNeighbors(v,max,eligible=null){
   }
  }
  const sorted=choices.filter(m=>m.linked).sort(bestFirst),seen=new Set(),r=[],rest=[];
- const seenTitles=new Set([affinityKey(v)]);
+ const seenTitles=new Set([seed]);
  for(const m of sorted){
   const key=affinityKey(m.v);
   if(seenTitles.has(key))continue;
   seenTitles.add(key);
-  const artist=clean(m.v.a.artist);
+  const artist=primaryArtistKey(m.v)||clean(m.v.artist);
   if(seen.has(artist)){rest.push(m);continue}
   r.push(m);seen.add(artist);
  }
@@ -301,23 +368,39 @@ function rankNeighbors(v,max,eligible=null){
   if(seenTitles.has(key))return false;
   seenTitles.add(key);extra.push(row);return true;
  }
- // Tras diversificar artistas, comparar las alternativas de otros discos
- // con las de los mismos artistas antes de llenar el mapa con vínculos débiles.
- const target=Math.min(8,max);
+ // Diversificar primero artistas y después portadas. Elegir el mismo
+ // primer grupo para una vista pequeña y para el mapa completo.
+ const target=8;
  for(let i=1;r.length+extra.length<target&&reserve.length;i++){
   const round=reserve.map(tracks=>tracks[i]).filter(Boolean);
   if(!round.length)break;
   for(const m of round.sort(bestFirst))if(append(m)&&r.length+extra.length>=target)break;
  }
  if(v.t&&(v.a.i==null||genreProfile(v))&&r.length<4&&r.length+rest.length+extra.length<target){
-  let count=0;
+  const siblings=[];
   for(const t of v.a.tracks){
+   if(interlude(t))continue;
    const u=item(v.a,t);
    if((eligible&&!eligible(u))||!allowsSong(v,u))continue;
-   const m=match(v,u);
-   if(m.linked&&append({...m,reasons:['mismo álbum']})&&++count===3)break;
+   const m=evaluateMatch(v,u,'rank');
+   if(m)siblings.push(m);
   }
+  let count=0;
+  for(const m of siblings.sort(bestFirst))if(append(m)&&++count===3)break;
  }
- const selected=r.concat(rest.concat(extra).sort(bestFirst)).slice(0,max);
- return v.t?selected.map(row=>row.reasons?row:match(v,row.v)):selected;
+ // Con varias señales, favorecer otro disco del mismo artista. Si los
+ // datos son escasos, dejar competir a todas las alternativas por nota.
+ const first=r.slice(0,target);
+ if(first.length<target){
+  if(v.t)for(const m of rest)m.newCover=m.musicalCount>=2;
+  const fillers=rest.concat(extra).sort((a,b)=>Number(b.starEligible)-Number(a.starEligible)||
+   Number(!!b.newCover)-Number(!!a.newCover)||bestFirst(a,b));
+  first.push(...fillers.slice(0,target-first.length));
+ }
+ // El desempate y la diversidad solo eligen las portadas. Entre las
+ // elegidas, mostrar siempre las mejores primero, incluso en móvil. Una
+ // consulta mayor conserva los otros discos para el bucle y las listas.
+ first.sort(bestFirst);
+ const rows=first.concat(r.slice(target),r.length<target?rest.filter(m=>!first.includes(m)):rest).slice(0,max);
+ return v.t?rows.map(row=>match(v,row.v)):rows;
 }

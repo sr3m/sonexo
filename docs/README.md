@@ -280,12 +280,20 @@ The engine builds per-criterion similarities, then weights only comparable value
 
 With genre, tempo and chords enabled, identical genres, a 15 BPM gap and unknown chords give mass 150 and sum `90 + 60 × exp(−1) ≈ 112.073`. The internal result is 17.932 and the display reads **75%**. Known chords with zero similarity increase mass to 180, producing **62%**. [Reproduce an example with the bundled catalog](../README.md#a-reproducible-example)
 
+### Independent musical evidence
+
+The [genre tree](../src/core/musical-network.js) supplies canonical labels to [the scorer](../src/core/affinity.js). Dice uses distinct labels and the first source spelling remains visible. With no exact overlap and at least one single-genre profile, a direct parent and child earn one half of a shared label, giving `1 / (left count + right count)`. The Latin music root is excluded. The broad store category Alternative also permits partial matches with alternative rock, indie rock and indie pop. Related genres alone cannot meet the strong genre requirement.
+
+If one track has a profile, its descriptors can match editorial tags on the other album. Use 65% of the larger overlap, counting each shared term once. With no matching track instrumentation, store-derived tags receive at most half style credit across artists. At genre weights of 70 or above, shared generic instruments or inferred tags across disjoint genres receive quarter credit and cannot establish a link alone. A store style derived from an active matching genre supplies no second criterion for the star.
+
+For two tracks with a strong enabled style, exact genre overlap or harmonic match, consider a second pulse when the direct gap exceeds 10 BPM. Set `g = abs(faster − 2 × slower)` and use the larger of `exp(−ΔBPM / 15)` and `0.5 − g / 24`. The alternative reaches 0.5 at an exact doubling, counts as a tempo match through a gap of 6 BPM and fades out by 12 BPM. Album medians and comparisons without supporting evidence retain the direct formula. [Evidence and symmetry tests](../tests/affinity-evidence.test.mjs) exercise the detailed, scalar and batched paths.
+
 ### From percentage to star
 
 1. A link needs genre compatibility and a qualifying signal. Examples include sequence or progression ≥ 0.5, form ≥ 0.6, measured lyrics ≥ 0.4 or tempo difference ≤ 10 BPM. Era has a special case when style, lyrics and genre are disabled.
 2. A filled star needs at least 12 of 24 points, two musical criteria excluding era and a strong style, genre or harmonic signal. Track evidence may also be required. The `catalogOnly` exception for sparse, distinct external releases requires style and genre ≥ 0.75 each and a total of at least 80%. See [full thresholds](../README.md#links-and-stars).
 3. A **90% result based on genre alone** can form a link but lacks enough independent evidence for a filled star. An outline marks the best available fallback.
-4. Cache inputs include identity, language, weights, catalog size and lyrics revision. Ranking prioritizes connection, eligibility and score, selects one track per album, delays repeated artists, removes duplicate keys and applies the limit. Some external and metal albums allow an additional path for sibling tracks.
+4. Cache inputs include identity, language, weights, catalog size and lyrics revision. Ranking compares eligibility and unrounded score first, then the number of musical matches. For ties with at most one such criterion, a stable hash of the reference title and candidate recording key reduces catalog order bias. Each album nominates its best eligible recording. Distinct primary artists get first choice, and other covers with multiple signals get preference when filling vacancies. The first eight selected rows are ranked again before applying the viewport limit. Sibling tracks on eligible sparse releases are scored before the three-track cap.
 
 **Source references**
 
@@ -313,9 +321,11 @@ The harmony parser reads symbols such as `F#m` and `Bb`, reduces roots modulo 12
 
 The initial row represents inserting every element of the second sequence. Each cell takes the cheapest insertion, deletion or substitution. `old` holds the overwritten upper cell and `diagonal` the previous prefix cost. One substitution in four chords gives 0.75. For lengths m and n this costs O(mn) time and O(n) auxiliary space.
 
+Progression also tests exact directed cycles with at least three distinct roots. Reduce whole repetitions to one period of length `n`. Use a possible closing transition to check the rotation, then exclude unobserved steps from the overlap. If `m` excerpts contain only one pass, the shifted pair shares `n − m` observed transitions. With at least two shared steps, take the larger of the linear result and `min(0.9, 2 × (n − m) / (2 × n − m))`. Only identical linear transitions reach 100%. Chord sequence and form retain their original order and repetitions.
+
 Weak maps cache pairwise results. For albums, compare each track to its best available partner in the other album in both directions. Average available maxima per dimension. A track can be the best match for several others.
 
-Text profiles need at least three vocabulary entries on each side. Cosine similarity compares vector direction. Missing components drop out and remaining weights are normalized. See [lyric features and caching](../README.md#lyrics) and [the transposition example](../README.md#chords-and-structure).
+Text profiles need at least three usable vocabulary entries on each side. Each word and adjacent pair counts once per distinct normalized line, with log scaling before cosine comparison. A theme needs two distinct words per text. With fewer than two shared terms and no supported theme in common, the result is capped at the binary vocabulary cosine and excludes line shape. Otherwise missing components drop out and remaining weights are normalized. See [lyric features and caching](../README.md#lyrics) and [the transposition example](../README.md#chords-and-structure).
 
 **Synchronized lyrics.** The [lyrics endpoint](../api/lyrics.js) prefers timed lyrics when editions rank equally. Among otherwise equivalent matches for the same album, it favors the one with more word timestamps. It converts LRC timestamps to an optional `cues` array. Each entry has `time` in seconds from the start of the recording and `text`. Empty text clears the highlight. Enhanced LRC can add `words` with the same fields and absolute times, including a delayed first word. The [client](../src/services/lyrics.js) validates the timings before caching them in memory. Affinity and language detection still use the plain text.
 
@@ -768,6 +778,15 @@ Test an anonymous startup, a guide deep link and a shared galaxy. Verify both UI
 ## Map expansion
 
 Zoom out to reveal more songs. In smaller catalogs, Sonexo spreads tracks across layers so the same recording never appears twice in view. If a branch runs out, Sonexo waits for pending results and tries other artists without changing your affinity settings. A manual zoom rechecks the pool after pending work finishes and can request up to three artists in sequence. New results move the camera only if the same request is still active.
+
+## Genre icons
+
+[genreNetwork](../src/core/musical-network.js) assigns a stable key from the Spanish name before localizing the title. For example, both “Música tropical” and “Tropical music” use `musica tropical`. Pass the bare `node.key` to `ic('genres', node.key)`. The map identifier includes a `genres|` prefix and belongs to navigation.
+
+1. Add a unique 24 × 24 SVG path in [genrePaths](../src/shared/icons.js) for each new genre. Keep the stroke legible at 18 pixels. An empty key retains the general waveform. Unknown catalog labels receive a fixed music note. Only local paths reach SVG and Canvas.
+2. [networkArt](../src/features/map/affinity-tabs.js) keeps the existing hue and halo in 2D and 3D. Search results, alternatives, panel headings and [My Orbit](../src/features/account/orbit.js) reuse the same drawing next to the accessible name. [Story data](../src/features/share/story-data.js) passes the path to [the poster renderer](../src/features/share/story-poster.js) in place of a genre's first album cover. The editor module includes its own composer styles on first use. The buttons that open it remain in the initial stylesheet. The shared orbit transition also carries its [flight styles](../src/features/share/orbit-flight.css) inside its on-demand module.
+3. For the independent CarPlay catalog, pair each style with an available SF Symbol in [CarLibrary.swift](../ios/Sonexo/CarLibrary.swift). The list resolves the symbol separately from the localized title and falls back to a disc.
+4. Run `node --test tests/musical-network.test.mjs tests/story-data.test.mjs` to check distinct paths, aliases, both languages and shared artwork. Visit `/#ejemplo=bachata` and follow the palm tree. Zoom out once and compare the same drawings in search.
 
 ## Home selection
 

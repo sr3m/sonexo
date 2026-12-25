@@ -232,6 +232,16 @@ const storyPoster=(()=>{
     ctx.strokeStyle=i%2?'#ffffff21':'#0b07371f';ctx.stroke();
    }
    ctx.restore();
+   if(p.genrePath){
+    const unit=r/18;
+    ctx.translate(x-12*unit,y-12*unit);
+    ctx.scale(unit,unit);
+    ctx.lineCap=ctx.lineJoin='round';
+    ctx.lineWidth=1.75;ctx.strokeStyle='white';
+    ctx.stroke(new Path2D(p.genrePath));
+    ctx.restore();
+    return;
+   }
    const initials=p.title.trim().split(/\s+/).slice(0,2).map(s=>Array.from(s)[0]).join('').toUpperCase();
    ctx.shadowColor='#05041788';ctx.shadowBlur=r*.15;
    text(ctx,initials,x,y,r*.77,r*1.55,'white',800);

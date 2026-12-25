@@ -80,3 +80,46 @@ test('Aislar un peso musical modifica la red y una corrección invalida resultad
  assert.equal(api.match(a,missing,true).percent,null);
  assert.equal(api.related(missing).length,0);
 });
+
+// Reutilizar el fragmento de prueba anterior con desplazamientos y repeticiones.
+const block='C D E F'.split(' ');
+const shifted=block.slice(2).concat(block.slice(0,2)).map(symbol=>symbol+'#');
+function syntheticPair(){
+ const {api:{item,harmony,match}}=setup();
+ const album={id:'synthetic',artist:'Test',tracks:['Left','Right'],tags:[]};
+ const [a,b]=album.tracks.map(t=>item(album,t));
+ return (left,right)=>{
+  harmony.update([{v:a,chords:left.join(' ')},{v:b,chords:right.join(' ')}]);
+  const row=match(a,b,true);
+  assert.deepEqual(row.values,match(b,a,true).values);
+  return row;
+ };
+}
+
+test('Una rotación transpuesta solo suma las transiciones observadas en ambos fragmentos',()=>{
+ const compare=syntheticPair();
+ const row=compare(block,shifted);
+ assert.equal(row.values.progression,2/3);
+ assert.equal(row.values.chords,0);
+ assert.equal(row.values.structure,null);
+ assert(row.reasons.includes('progresión similar'));
+ assert(!row.reasons.includes('misma progresión'));
+ assert.equal(compare(block,shifted.concat(shifted)).values.progression,6/7);
+ assert.equal(compare(block.concat(block),shifted.concat(shifted)).values.progression,.9);
+ assert.equal(compare(block,block.concat(block)).values.chords,.5);
+ assert.equal(compare(block,block.concat(block)).values.progression,6/7);
+ assert.equal(compare(block,block).values.progression,1);
+});
+
+test('Un cambio de orden, cualidad o vuelta incompleta no obtiene crédito circular',()=>{
+ const compare=syntheticPair();
+ assert.equal(compare(block,block.toReversed()).values.progression,0);
+ assert.equal(compare(block,shifted.map(symbol=>symbol+'m')).values.progression,0);
+ // La segunda vuelta está truncada. Quedan dos inserciones en cinco pasos.
+ assert.equal(compare(block,shifted.concat(shifted.slice(0,2))).values.progression,1-2/5);
+ // Una sola transición común en una vuelta abierta da evidencia insuficiente.
+ assert.equal(compare(block.slice(1),[block[3],block[1],block[2]]).values.progression,0);
+ const short=block.slice(0,2);
+ assert(compare(short,short.concat(short)).values.progression<.5);
+ assert.equal(compare(block,[]).values.progression,null);
+});

@@ -21,7 +21,9 @@
 - **Important** Scale My Orbit detail with zoom and collection size, hide distant moons and group peripheral planets during gestures.
 - **Minor** Add the Carina and Trifid themes with orange and pink connections, nebula skies and matching icons.
 - **Minor** Darken Carina and Trifid skies and soften the clouds during rotation and zoom.
+- **Minor** Give genres distinct icons across the map, search, My Orbit, shared artwork and CarPlay.
 - **Minor** Use high-resolution Webb and Hubble photographs with separate portrait framing for Carina and Trifid.
+- **Important** Improve song affinity with genre aliases, independent evidence for stars, half-time and double-time pulses, recurring progressions and lyrics that resist repetition.
 
 ## 1.1.11 · 2026-12-24
 

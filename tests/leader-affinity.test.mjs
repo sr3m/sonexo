@@ -47,7 +47,7 @@ test('La ficha distingue el destino elegido de la mayor afinidad',()=>{
  assert(view.options.some(row=>row.html.includes(rows[0].v.title)));
 });
 
-test('MERCURIO muestra Moscow Mule al 75 % y explica la estrella de contorno',()=>{
+test('MERCURIO muestra Moscow Mule al 74 % y explica la estrella de contorno',()=>{
  const {song,related,phone,open,view,buttons,visits,locale,qualifies}=setup();
  const root=song('MERCURIO'),rows=related(root);
  assert(!rows.some(qualifies));
@@ -57,18 +57,20 @@ test('MERCURIO muestra Moscow Mule al 75 % y explica la estrella de contorno',()
  // El merengue de Después de la Playa no es un rasgo de Moscow Mule.
  assert(!p.v.features.tags.includes('merengue'));
  assert(!p.v.features.genre.includes('merengue'));
+ // «Urbano» ya figura en el género música urbana.
+ assert(!p.v.features.tags.includes('urbano'));
  assert.equal(qualifies(p),false);
  const show=()=>open(root,records,{graph:{leader:leaders[0]},active:rows});
  show();
  assert.match(view.body,/Moscow Mule/);
- assert.match(view.body,/75% de afinidad/);
+ assert.match(view.body,/74% de afinidad/);
  assert.match(view.body,/estrella de contorno/);
- assert(view.options.every(row=>row.percent<=75));
+ assert(view.options.every(row=>row.percent<=74));
  buttons.followBest.onclick();
  assert.equal(visits[0][0],p.v);
  assert.equal(visits[0][4],root);
  locale.language='en';show();
- assert.match(view.body,/75% affinity/);
+ assert.match(view.body,/74% affinity/);
  assert.match(view.body,/outlined star/);
 });
 
