@@ -21,6 +21,7 @@
 - **Minor** Make the active karaoke line 25% larger than the surrounding lines while keeping the reader compact.
 - **Minor** Keep desktop lyrics at three rows by default, even with docked video, to leave more of the galaxy visible.
 - **Minor** Soften the karaoke colors and add a gentle glow that follows the current word or line.
+- **Minor** Give the sung red text a subtle glow on the current line in Classic.
 
 ## 1.1.10 · 2026-12-24
 
