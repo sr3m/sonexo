@@ -3,8 +3,9 @@ let discoveryTimer,discoveryQueue=Promise.resolve(),discoveryAfter=0;
 // Volver a puntuar al terminar el gesto, con el historial y los filtros
 // actuales. Agrupar respuestas que llegaron mientras el mapa estaba ocupado.
 let expansionTimer;
+const discoveryHidden=()=>document.hidden||(typeof motion!=='undefined'&&motion.backgrounded);
 function expandSongMap(id=renderId){
- if(renderId!==id||mode!=='style'||trail[at]?.selection||graph.atlas||document.hidden||myOrbit.active)return;
+ if(renderId!==id||mode!=='style'||trail[at]?.selection||graph.atlas||discoveryHidden()||myOrbit.active)return;
  clearTimeout(expansionTimer);
  if(quickMap||mapFrame||stage.classList.contains('drag')||duringMix()||!results.hidden||
     !overlay.hidden||nodes.contains(document.activeElement)){
@@ -35,25 +36,44 @@ async function discoverGenre(v,dead){
 }
 let expandedMap,chartIndexed=false;
 function scheduleSongDiscovery(){
- if(!cur.t||mode!=='style'||active.length>=8||trail[at]?.selection||graph.atlas||
+ if(!cur.t||mode!=='style'||trail[at]?.selection||graph.atlas||
     expandedMap===renderId||location.pathname==='/tv')return;
  const id=expandedMap=renderId,v=cur;
- const dead=()=>id!==renderId||cur!==v||mode!=='style'||active.length>=8||
-  document.hidden||myOrbit.active||!!trail[at]?.selection;
+ if(active.length>=8)return;
+ let rows=active;
+ const dead=()=>id!==renderId||cur!==v||mode!=='style'||rows.length>=8||active.length>=8||
+  discoveryHidden()||myOrbit.active||!!trail[at]?.selection;
+ // Las listas, el directorio y ListenBrainz pueden completar el mismo
+ // mapa. Usar su tamaño provisional para decidir si hacen falta más datos.
+ const join=()=>typeof scheduleLyricAffinity==='function'&&scheduleLyricAffinity.discovery();
+ let finish=join();
+ function expand(){
+  if(finish){
+   rows=keepOrigin(v,mapMatches(v),trail[at]?.origin);
+  }else{
+   expandSongMap(id);
+   rows=active;
+   finish=join();
+  }
+ }
  // Esperar a que se asiente la navegación. Un redibujo, un cambio de
  // tamaño o la llegada de la letra no deben repetir la misma consulta.
  setTimeout(async()=>{
-  if(dead())return;
-  if(!chartIndexed){
-   chartIndexed=true;
-   for(const a of chartArtists)addAlbum(a);
-   for(const row of chartSnapshot.tracks)chartTrack(row);
-   expandSongMap();
+  try{
+   if(dead())return;
+   if(!chartIndexed){
+    chartIndexed=true;
+    for(const a of chartArtists)addAlbum(a);
+    for(const row of chartSnapshot.tracks)chartTrack(row);
+    expand();
+   }
+   if(dead()||navigator.onLine===false||navigator.connection?.saveData)return;
+   await discoverGenre(v,dead);
+   if(!dead())expand();
+   if(!dead()&&rows.length<5&&v.a.i==null)await listen(id,false,expand);
+  }finally{
+   if(finish)finish(rows);
   }
-  if(dead()||navigator.onLine===false||navigator.connection?.saveData)return;
-  await discoverGenre(v,dead);
-  if(!dead())expandSongMap();
-  if(!dead()&&active.length<5&&v.a.i==null)await listen(id,false);
  },350);
 }
 async function discoverArtist(artist,dead){

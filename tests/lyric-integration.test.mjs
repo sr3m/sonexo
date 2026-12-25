@@ -28,11 +28,27 @@ function setup(reply=ok,hostname='sonexo.app'){
   }
  };
  const api=spanishModule(...Object.keys(env),script+`
-  return {getLyrics,lyricLanguage,lyricRevision,compareLyrics,songLanguage,allowsSong,
+  return {getLyrics,commitLyricProfiles,lyricLanguage,lyricRevision,compareLyrics,songLanguage,allowsSong,
    addAlbum,item,match,related,pack,normalized,same:()=>affinityLanguage='same'};
  `)(...Object.values(env));
  return {...api,calls,writes,advance};
 }
+
+test('El mapa aplaza sus vectores, pero el lector puede usar la misma respuesta antes del cierre',async()=>{
+ const {getLyrics,commitLyricProfiles,calls,lyricRevision,lyricLanguage}=setup();
+ const batch=new Map();
+ await getLyrics(song,undefined,batch);
+ assert.equal(batch.size,1);
+ assert.equal(lyricRevision(),0);
+ assert.equal(lyricLanguage(song),'');
+ await getLyrics(song);
+ assert.equal(calls.length,1);
+ assert.equal(lyricLanguage(song),'en');
+ assert.equal(lyricRevision(),1);
+ assert.equal(commitLyricProfiles(batch),false);
+ assert.equal(batch.size,0);
+ assert.equal(lyricRevision(),1);
+});
 
 test('El lector y el mapa comparten una petición sin anular al consumidor vigente',async()=>{
  const {getLyrics,calls,lyricRevision}=setup();
