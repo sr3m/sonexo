@@ -121,6 +121,19 @@ test('El mapa conserva el pulso dorado con menos capas, luces y polvo en móvil'
  assert(small.background.innerHTML.length<full.background.innerHTML.length*.6);
 });
 
+test('El lienzo conserva cada trazo, tono y brillo del cielo SVG sin montar sus nodos',()=>{
+ const field=Function('Path2D',source.slice(0,source.indexOf('function haloTint'))+';return starField')(
+  class {constructor(d){this.d=d}});
+ for(const compact of [false,true]){
+  const svg=field(compact),strokes=[];
+  field(compact,{stroke(path){strokes.push([path.d,this.strokeStyle,this.lineWidth,this.globalAlpha])}});
+  const paths=[...svg.matchAll(/<path d="([^"]+)" stroke="([^"]+)" stroke-width="([^"]+)" opacity="([^"]+)"/g)];
+  assert.equal(paths.length,9);
+  assert.deepEqual(strokes,paths.map(([,d,color,width,alpha])=>
+   [d,color==='currentColor'?'#cedaff':color,Number(width),Number(alpha)]));
+ }
+});
+
 test('Las estrellas lejanas pulsan a ritmos distintos y se reutilizan al entrar en Mi Órbita',()=>{
  for(const [options,count] of [[{},32],[{mobile:true},14],[{memory:2},14]]){
   const {motion,background}=fixture(options);

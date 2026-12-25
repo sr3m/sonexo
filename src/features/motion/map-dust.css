@@ -53,32 +53,32 @@
   /* Los granos más cercanos se separan de la nube al cruzarla. */
   .dustStream.front::after {
     --slice: 0%;
-    opacity: .54;
-    animation: dustGrains 11s ease-in-out infinite alternate;
+    opacity: .32;
+    animation: dustGrains 44s ease-in-out infinite alternate;
     animation-delay: inherit;
     animation-play-state: inherit;
   }
 }
 @keyframes dustGrains {
-  from { transform: translate(-17%,9%) rotate(-8deg) }
-  to { transform: translate(16%,-8%) rotate(9deg) }
+  from { transform: translate(-9%,5%) rotate(-4deg) }
+  to { transform: translate(9%,-5%) rotate(4deg) }
 }
 @keyframes dustPass {
   from {
     transform: translateY(var(--offset)) rotate(-30deg) translateY(calc(-1 * var(--radius)));
     opacity: 0;
   }
-  18%, 82% { opacity: var(--density) }
+  24%, 76% { opacity: var(--density) }
   to {
     transform: translateY(var(--offset)) rotate(30deg) translateY(calc(-1 * var(--radius)));
     opacity: 0;
   }
 }
 /* Dejar siempre por encima las portadas activas y los controles. */
-.dustStream.back { --density: .32; z-index: -1 }
+.dustStream.back { --density: .24; z-index: -1 }
 .dustStream.back::before { scale: .76 }
-.dustStream.middle { --density: .4; z-index: 39; --slice: 50% }
-.dustStream.front { --density: .48; z-index: 73; --slice: 100% }
+.dustStream.middle { --density: .27; z-index: 39; --slice: 50% }
+.dustStream.front { --density: .30; z-index: 73; --slice: 100% }
 .dustStream.front::before { scale: 1.12 }
 .dustStream.extra::before { scale: -1 .85 }
 #plane .dustStream.middle { z-index: 2 }

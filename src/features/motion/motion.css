@@ -47,7 +47,7 @@
 .sky.textured::before { content: none }
 .drifting .soundscape :is(svg,.starSheet) { animation: distantLight 26s linear infinite alternate }
 .drifting .sky > img {
-  animation: skyDrift 42s linear infinite alternate;
+  animation: skyDrift 84s ease-in-out infinite alternate;
 }
 main.calmSky .soundscape :is(svg,.starSheet,.sky > img),
 main.calmSky #plane.wide ~ .galacticMist > img { animation: none }
@@ -120,8 +120,8 @@ main.calmSky #plane.wide ~ .galacticMist > img { animation: none }
   .skyMotion .twinkle { animation: twinkle ease-in-out infinite }
   /* Sumar la deriva al encuadre vertical y a la proyección de la cámara. */
   @supports (animation-composition: add) {
-    main.skyMotion::before { animation: skyDrift 32s -12s ease-in-out infinite alternate; animation-composition: add }
-    .skyMotion .orbitDust { animation: dustDrift 34s -17s ease-in-out infinite alternate; animation-composition: add }
+    main.skyMotion::before { animation: skyDrift 64s -24s ease-in-out infinite alternate; animation-composition: add }
+    .skyMotion .orbitDust { animation: dustDrift 68s -34s ease-in-out infinite alternate; animation-composition: add }
   }
 }
 @keyframes dustDrift {
@@ -218,7 +218,7 @@ main:is(.sleeping,.orbitGesture,:has(> #stage:is(.drag,.gesturing,.quickMap))) {
 @media (prefers-reduced-motion: no-preference) {
   .drifting .galacticMist { transition: opacity .48s ease }
   .drifting #plane.wide ~ .galacticMist > img {
-    animation: mistDrift 24s ease-in-out infinite alternate;
+    animation: mistDrift 72s ease-in-out infinite alternate;
   }
   .drifting.sleeping #plane.wide ~ .galacticMist > img,
   .drifting #stage:is(.quickMap,.gesturing,.drag) #plane.wide ~ .galacticMist > img {

@@ -1,7 +1,10 @@
-// Agrupar el polvo por brillo permite mover el fondo completo con dos
-// transformaciones, sin un elemento ni un cálculo por partícula y fotograma.
-function starField(random,compact=false){
- const path=(d,w,alpha,color='currentColor')=>'<path d="'+d.join('')+'" stroke="'+color+'" stroke-width="'+w+'" opacity="'+alpha+'"/>';
+// La textura puede cargarse después de la primera estrella fugaz.
+// Mantener las semillas independientes del orden de carga de cada tema.
+function skyRandom(seed){
+ return ()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+}
+function starField(compact,ctx){
+ const random=skyRandom(4137);
  const specks=[[],[],[],[]],dust=[[],[],[]],glints=[];
  const point=(x,y)=>'M'+x+' '+y+'h.01';
  const count=compact?300:470,grains=compact?480:1050;
@@ -18,10 +21,26 @@ function starField(random,compact=false){
   const y=Math.round((i%3?790:430)-.29*x+spread+44*Math.sin(x/230));
   if(y>0&&y<960)dust[i%3].push(point(x,y));
  }
+ // Pasar los trazos directamente al lienzo. Solo construir el SVG si
+ // el navegador no ofrece un contexto 2D o no admite Path2D.
+ const layers=[
+  [specks[0],.95,.24],[specks[1],1.25,.38],[specks[2],1.6,.53],[specks[3],2.1,.74],
+  [dust[0],.78,.3,'#c0d6ff'],[dust[1],1,.26,'#d6ccff'],[dust[2],1.2,.25,'#ffe0da'],
+  [glints,6,.09],[glints,12,.04]
+ ];
+ if(ctx){
+  for(const [points,width,alpha,color] of layers){
+   ctx.strokeStyle=color||'#cedaff';
+   ctx.lineWidth=width;
+   ctx.globalAlpha=alpha;
+   ctx.stroke(new Path2D(points.join('')));
+  }
+  return;
+ }
+ const paths=layers.map(([points,width,alpha,color])=>
+  '<path d="'+points.join('')+'" stroke="'+(color||'currentColor')+'" stroke-width="'+width+'" opacity="'+alpha+'"/>');
  return '<svg viewBox="0 0 1600 960" preserveAspectRatio="xMidYMid slice" focusable="false" fill="none" stroke-linecap="round">'+
-  path(specks[0],.95,.24)+path(specks[1],1.25,.38)+path(specks[2],1.6,.53)+path(specks[3],2.1,.74)+
-  '<g class="cosmicDust">'+path(dust[0],.78,.3,'#c0d6ff')+path(dust[1],1,.26,'#d6ccff')+
-  path(dust[2],1.2,.25,'#ffe0da')+path(glints,6,.09)+path(glints,12,.04)+'</g></svg>';
+  paths.slice(0,4).join('')+'<g class="cosmicDust">'+paths.slice(4).join('')+'</g></svg>';
 }
 
 // Usar la paleta editorial sin medir ni volver a descargar la portada.
@@ -73,9 +92,9 @@ function addHalo(node,album,tints,compact){
 function dustStreams(host){
  // Profundidad, altura, inclinación, segundos (el signo elige el sentido), fase.
  const paths=[
-  ['back', .56,-8, 57,.64], ['middle',-.32, 9,-48,.74], ['front', .04,-7, 39,.32],
-  ['back',-.08,13,-62,.39], ['middle', .82,-9, 51,.27], ['front',-.8, 8,-43,.26],
-  ['back',-.94,-6, 69,.37], ['middle', .11, 6, 53,.84], ['front', .63,10,-46,.68]
+  ['back', .56,-8, 228,.64], ['middle',-.32, 9,-192,.74], ['front', .04,-7, 156,.32],
+  ['back',-.08,13,-248,.39], ['middle', .82,-9, 204,.27], ['front',-.8, 8,-172,.26],
+  ['back',-.94,-6, 276,.37], ['middle', .11, 6, 212,.84], ['front', .63,10,-184,.68]
  ];
  for(const [i,[layer,height,angle,period,phase]] of paths.entries()){
   const wisp=document.createElement('i');
@@ -101,47 +120,29 @@ const motion=(()=>{
  const background=document.createElement('div');
  background.className='soundscape';
  background.setAttribute('aria-hidden','true');
- let seed=4137;
- const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
- background.innerHTML=starField(random,compact());
+ const random=skyRandom(8123);
  const sky=document.createElement('div');
  sky.className='sky';
- // Dibujar el polvo una vez a la resolución de su diseño. Escalar
- // el mismo mapa de bits, sin rasterizar un SVG Retina en cada giro.
- const field=background.firstElementChild;
- let stars=field;
- if(window.Path2D&&field.querySelectorAll){
-  const sheet=document.createElement('canvas');
-  sheet.width=compact()?1200:1600;
-  sheet.height=sheet.width*.6;
-  const ctx=sheet.getContext('2d');
-  if(ctx){
-   ctx.scale(sheet.width/1600,sheet.height/960);
-   ctx.lineCap='round';
-   for(const path of field.querySelectorAll('path')){
-    const color=path.getAttribute('stroke');
-    ctx.strokeStyle=color==='currentColor'?'#cedaff':color;
-    ctx.lineWidth=+path.getAttribute('stroke-width');
-    ctx.globalAlpha=+path.getAttribute('opacity');
-    ctx.stroke(new Path2D(path.getAttribute('d')));
-   }
-   sheet.className='starSheet';
-   field.replaceWith(sheet);
-   stars=sheet;
-  }
+ const sheet=window.Path2D&&document.createElement('canvas');
+ if(sheet)sheet.width=sheet.height=0;
+ const ctx=sheet&&sheet.getContext('2d');
+ if(!ctx)background.innerHTML=starField(compact());
+ const stars=ctx?sheet:background.firstElementChild;
+ if(ctx){
+  sheet.className='starSheet';
+  background.append(sheet);
  }
  background.prepend(sky);
  // Las dos nubes son texturas pequeñas. El compositor puede conservar
  // sus píxeles originales en lugar de pintar fondos del tamaño del visor.
- function cloud(host,src){
+ function cloud(host){
   const image=document.createElement('img');
   image.alt='';image.draggable=false;
   image.onload=()=>host.classList.add('textured');
-  image.src='./assets/'+src;
   host.append(image);
   return image;
  }
- const nebula=cloud(sky,'nebula-soft.webp');
+ const nebula=cloud(sky);
  // Una sola estela detrás de las portadas. Cambia de rumbo en la fase
  // invisible de cada ciclo, sin temporizadores ni animación en JavaScript.
  const meteor=document.createElement('i');
@@ -173,7 +174,30 @@ const motion=(()=>{
  const mist=document.createElement('div');
  mist.className='galacticMist';
  mist.setAttribute('aria-hidden','true');
- const fog=cloud(mist,'nebula-mist.webp');
+ const fog=cloud(mist);
+ // La foto oculta estas tres capas. Cargarlas una sola vez cuando el
+ // usuario o el emisor de TV cambie a un tema que sí las necesite.
+ function loadSky(){
+  if(ctx){
+   const small=compact();
+   sheet.width=small?1200:1600;
+   sheet.height=sheet.width*.6;
+   ctx.scale(sheet.width/1600,sheet.height/960);
+   ctx.lineCap='round';
+   starField(small,ctx);
+  }
+  nebula.src='./assets/nebula-soft.webp';
+  fog.src='./assets/nebula-mist.webp';
+ }
+ const photo=()=>['carina','trifid'].includes(document.documentElement?.dataset.theme);
+ if(photo()&&window.MutationObserver){
+  const observer=new MutationObserver(()=>{
+   if(photo())return;
+   observer.disconnect();
+   loadSky();
+  });
+  observer.observe(document.documentElement,{attributeFilter:['data-theme']});
+ }else loadSky();
  const surface=typeof orbitSurface==='function'?orbitSurface(stars,nebula,fog):null;
  stage.append(mist);
  // El fondo lejano recorre menos distancia que las portadas. Usar senos

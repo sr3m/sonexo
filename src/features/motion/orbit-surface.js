@@ -131,7 +131,7 @@ function orbitSurface(stars,cloud,mist){
  // El compositor conserva el fondo detrás de los trazos. Así el mapa
  // no copia ni sincroniza un lienzo completo al actualizar las estrellas.
  function paintSky(w,h,width,height,pad,t,x,y){
-  const cx=w*(-.09+.035*x+.012*Math.sin(t*.075)),cy=h*(-.09+.03*y);
+  const cx=w*(-.09+.035*x+.012*Math.sin(t*Math.PI/84)),cy=h*(-.09+.03*y);
   const sx=w*(.5+.05*x),sy=h*(.5+.04*y);
   const rotation=(10*x+3*y)*Math.PI/180,alpha=.82+.1*Math.sin(t*.12);
   const ready=cloud.naturalWidth;
@@ -220,7 +220,8 @@ function orbitSurface(stars,cloud,mist){
   ctx.translate(0,pad);
   if(!photo&&zoom<.966&&mist.naturalWidth){
    ctx.globalAlpha=(zoom<.66?.55:.38)*skyOpacity;
-   ctx.drawImage(mist,w*(-.075+.085*Math.sin(t*.13)),h*(.1+.14*Math.cos(t*.13)),w*1.15,h*.8);
+   const phase=t*Math.PI/72;
+   ctx.drawImage(mist,w*(-.075+.085*Math.sin(phase)),h*(.1+.14*Math.cos(phase)),w*1.15,h*.8);
   }
   const scale=.9+.1*zoom**.78,light=.79+.21*zoom**.82;
   const sceneFade=plane.classList.contains('loopFading')?Number(plane.style.getPropertyValue('--loop-out')):1;
