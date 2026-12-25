@@ -1,4 +1,4 @@
-[Sonexo](../README.md) · **Documentation** · [Changelog](../CHANGELOG.md) · [Wiki](https://github.com/sr3m/sonexo/wiki) · [Code index](#code-index) · [Open the app](https://www.sonexo.app/)
+[Sonexo](../README.md) · **Documentation** · [Download the PDF](https://raw.githubusercontent.com/sr3m/sonexo/main/docs/Sonexo-Manual.pdf) · [Changelog](../CHANGELOG.md) · [Wiki](https://github.com/sr3m/sonexo/wiki) · [Code index](#code-index) · [Open the app](https://www.sonexo.app/)
 
 # Inside Sonexo
 
@@ -801,6 +801,10 @@ Both lines from `git rev-parse` should match the commit in [version.json](https:
 Use Node.js 26. Run `npm ci` on first setup or after the lockfile changes, then `npm test` and `npm run build`. Restart the local server. The iPhone and iPad app loads the live web player, so web-only volume changes appear after reloading. Rebuild in [Xcode](#ios-and-ipados) for changes to the native app.
 
 For an existing wiki clone, check that the working tree is clean, the branch is `master` and the remote is `sr3m/sonexo.wiki.git`. Run the same commands there with `master` in place of `main`. Compare the two wiki hashes with each other. The application and wiki have separate commits.
+
+**Other branches and repositories.** If you maintain an `experimental` checkout, fetch its own remote branch and check for unpublished work before advancing it. Only fast-forward when the current commit is an ancestor of the target. Keep feature branches and release tags intact. Sonexo Native has an independent release history. Update its local copy from its own origin.
+
+**Offline reading.** Open `docs/Sonexo-Manual.pdf` from the application checkout. The cover shows the edition. Select a chapter or either shortcut on the contents page to jump to volume normalization or local synchronization. After a release, check the PDF edition against the current [online manual](https://github.com/sr3m/sonexo/blob/main/docs/README.md).
 
 ## Code index
 

@@ -11,6 +11,7 @@
 <p align="center">
   <strong>Home</strong> &nbsp; · &nbsp;
   <a href="docs/README.md"><strong>📖 Documentation</strong></a> &nbsp; · &nbsp;
+  <a href="https://raw.githubusercontent.com/sr3m/sonexo/main/docs/Sonexo-Manual.pdf">PDF manual</a> &nbsp; · &nbsp;
   <a href="docs/README.md#affinity">Algorithms</a> &nbsp; · &nbsp;
   <a href="docs/README.md#code-index">Code index</a> &nbsp; · &nbsp;
   <a href="CHANGELOG.md">Changelog</a> &nbsp; · &nbsp;
