@@ -38,6 +38,8 @@ async function checkLyrics(page) {
   assert.ok(progress > 0 && progress < 100);
   const highlight = await line.locator('span').evaluate(el => getComputedStyle(el).backgroundImage);
   assert.match(highlight, /linear-gradient\(.*radial-gradient\(/);
+  assert.match(await line.evaluate(el => getComputedStyle(el).filter), /#lyricGlow/);
+  assert.equal(await page.locator('filter#lyricGlow feGaussianBlur').count(), 1);
   const {width,height} = page.viewportSize();
   const centered = async () => {
     await page.waitForFunction(() => {

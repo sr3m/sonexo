@@ -2,6 +2,7 @@
 #playerLyrics .ic, #showLyrics .ic { display: block; width: 18px; height: 18px }
 #player .playing { grid-template-columns: minmax(0,1fr) }
 .lyricReader { position: relative }
+#lyricFilters { position: absolute }
 #lyricStatus { padding-bottom: 8px; color: #bfc0cc; line-height: 1.5 }
 #retryLyrics { margin-top: 12px }
 #lyricLines {
@@ -86,6 +87,11 @@
     #lyricLines.synced > div[aria-current] {
       color: var(--sung);
       & .sung ~ span { color: var(--waiting) }
+    }
+    @media (prefers-contrast: no-preference) {
+      :root:not([data-theme="neon"]) #lyricLines.synced > div[aria-current] {
+        filter: url(#lyricGlow);
+      }
     }
     /* El trazo y su halo comparten el avance incluso al partirse el verso.
        Solo el primer fondo se recorta al texto para dejar el halo detrás. */
