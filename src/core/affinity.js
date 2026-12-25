@@ -15,20 +15,52 @@ let weights=initialWeights();
 const songFilters=['any','same','es','en','es-en'];
 function validSongFilter(value){return songFilters.includes(value)?value:'any'}
 let affinityLanguage=validSongFilter(read('affinityLanguage','any'));
-// Solo restringir los saltos automáticos. Conservar las portadas, las
-// búsquedas y los porcentajes de la comparación manual.
+// Los diez últimos artistas distintos, por orden de escucha. Una repetición
+// manual vuelve a colocar al artista al final sin liberar otro puesto.
 let affinityOtherArtist=read('affinityOtherArtist',false)===true;
+const artistLimit=10,artistWindow=new Set();
+function rememberArtist(artist){
+ if(!artist)return;
+ artistWindow.delete(artist);
+ artistWindow.add(artist);
+ if(artistWindow.size>artistLimit)artistWindow.delete(artistWindow.values().next().value);
+}
+// Las claves de grabación ya están en orden de última reproducción.
+// No guardar otra lista ni contar solicitudes fallidas o mapas visitados.
+{
+ const keys=read('heardKeys');
+ if(Array.isArray(keys))for(const key of keys){
+  if(typeof key==='string'&&key.includes('|'))rememberArtist(key.slice(0,key.indexOf('|')));
+ }
+}
 function otherArtist(seed,v){
  const from=primaryArtistKey(seed),to=primaryArtistKey(v);
- return !!(from&&to&&from!==to);
+ return !!(from&&to&&from!==to&&!artistWindow.has(to));
+}
+// También se puede explorar sin reproducir. Usar los centros de la ruta
+// actual para el mapa, sin convertir una visita en una escucha del bucle.
+function mapArtistFilter(seed){
+ if(!affinityOtherArtist||!seed?.t)return null;
+ const from=primaryArtistKey(seed);
+ const centers=new Set([from]);
+ if(typeof trail!=='undefined'&&trail[at]?.v?.id===seed.id){
+  for(let i=at-1;i>=0&&centers.size<artistLimit;i--){
+   const v=trail[i].v;
+   if(v?.t)centers.add(primaryArtistKey(v));
+  }
+ }
+ return v=>{
+  const artist=primaryArtistKey(v);
+  return !!(from&&artist)&&!centers.has(artist)&&!artistWindow.has(artist);
+ };
 }
 // Comparar con la pista que suena, incluso cuando una luna pertenece a
 // otro planeta. Una sola pasada, sin ordenar ni guardar una matriz.
-function bestOtherArtist(seed,songs,available){
+function bestOtherArtist(seed,songs,available,accept=v=>otherArtist(seed,v)){
  const left=prepareSong(seed);
  let best,highest=0;
  for(const v of songs){
-  if(!otherArtist(seed,v)||!available(v))continue;
+  if(!accept(v)||!available(v))continue;
   const score=songScore(left,prepareSong(v));
   if(score>highest){highest=score;best=v}
  }
@@ -62,6 +94,16 @@ const criterionLabels={
 // El proveedor puede usar otra escala, por ejemplo de 0 a 1.
 function qualifies(row){
  return row?.starEligible===true&&row.criteria.length>=2&&row.linked!==false&&row.score>0&&!row.number;
+}
+// La evidencia decide el relleno de la estrella y desempata puntuaciones
+// idénticas. Comparar antes de redondear el porcentaje que verá el usuario.
+function compareSongScores(a,b){
+ return b.score-a.score||Number(b.starEligible===true)-Number(a.starEligible===true);
+}
+// La escala interna va de 0 a 24. Absorber solo el error de coma flotante
+// en medias unidades para que mapa y comparador redondeen igual.
+function scorePercent(score){
+ return Math.round(100*score/24+1e-12);
 }
 // El metal y el rock comparten guitarras y a veces una categoría superior.
 // En modo de alta afinidad de género un parentesco tan amplio no basta.
@@ -234,9 +276,9 @@ function evaluateMatch(v,w,mode,details=false,words=null,left=null,right=null){
  const doublePulse=alternateTempo>directTempo;
  const tempoValue=doublePulse?alternateTempo:directTempo;
  const eraValue=years===null?null:Math.max(0,1-years/24);
- let sum=0,mass=0;
+ let sum=0,mass=0,assessed=0;
  function weigh(weight,value){
-  if(weight&&value!=null){sum+=weight*value;mass+=weight}
+  if(weight&&value!=null){sum+=weight*value;mass+=weight;assessed++}
  }
  weigh(weights.style,styleValue);
  weigh(weights.genre,genreValue);
@@ -250,18 +292,10 @@ function evaluateMatch(v,w,mode,details=false,words=null,left=null,right=null){
  if(scoreOnly)return score>0?score:0;
  // Contar una sola vez cada control activo. Ni el artista ni los nombres
  // de proveedores son pruebas adicionales de similitud musical.
- const criteria=[];
- if(styleMatch)criteria.push('style');
- if(genreMatch)criteria.push('genre');
- if(lyricsMatch)criteria.push('lyrics');
- if(tempoMatch)criteria.push('tempo');
- if(eraMatch)criteria.push('era');
- if(chordMatch)criteria.push('chords');
- if(progressionMatch)criteria.push('progression');
- if(formMatch)criteria.push('structure');
  // Dos coincidencias musicales activas, al menos una sólida. El año puede
  // ordenar resultados, pero nunca convierte por sí solo un parecido en estrella.
- const musicalCount=criteria.length-(eraMatch?1:0);
+ const musicalCount=Number(styleMatch)+Number(genreMatch)+Number(lyricsMatch)+Number(tempoMatch)+
+  Number(chordMatch)+Number(progressionMatch)+Number(formMatch);
  const harmonic=chordMatch||progressionMatch;
  // Al comparar pistas no basta con heredar el estilo y el género del álbum.
  // Respetar también a quien solo habilitó esos dos controles en los ajustes.
@@ -276,6 +310,15 @@ function evaluateMatch(v,w,mode,details=false,words=null,left=null,right=null){
  const starEligible=!!(aligned&&score>=24*.5&&musicalCount>=2&&strong&&(!needsTrack||trackSignal||catalogOnly));
  // Solo las recomendaciones elegidas necesitan sus explicaciones.
  if(ranking)return score>0?{v:w,score,starEligible,linked:true,musicalCount}:null;
+ const criteria=[];
+ if(styleMatch)criteria.push('style');
+ if(genreMatch)criteria.push('genre');
+ if(lyricsMatch)criteria.push('lyrics');
+ if(tempoMatch)criteria.push('tempo');
+ if(eraMatch)criteria.push('era');
+ if(chordMatch)criteria.push('chords');
+ if(progressionMatch)criteria.push('progression');
+ if(formMatch)criteria.push('structure');
  function displayGenre(){
   const labels=musicalGenres(v.a,v.t);
   return genre.map(key=>labels.find(tag=>affinityGenre(tag)===key)||key);
@@ -293,14 +336,15 @@ function evaluateMatch(v,w,mode,details=false,words=null,left=null,right=null){
   if(weights.style&&same&&style!=null)reasons.push('mismo artista');
   if(eraMatch)reasons.push('época cercana');
  }
- const result={v:w,score,reasons,criteria,starEligible,linked:!!(score>0&&aligned)};
+ const result={v:w,score,reasons,criteria,assessed,starEligible,linked:!!(score>0&&aligned)};
+ if(v.t&&w.t&&typeof lyricRevision==='function')result.lyricsRevision=lyricRevision();
  if(family)result.genreFamily=true;
  if(doublePulse)result.doublePulse=true;
  if(inferred&&styles!=null)result.inferredStyle=true;
  if(catalogOnly)result.catalogOnly=true;
  if(measured!=null)result.lyricScore=measured;
  if(details)Object.assign(result,{values:{style:styleValue,genre:genreValue,tempo:tempoValue,era:eraValue,
-  lyrics:lyricValue,chords:musical.chords,progression:musical.progression,structure:musical.structure},mass,tags,specific,genre:displayGenre(),themes,percent:mass?Math.round(100*sum/mass):null});
+  lyrics:lyricValue,chords:musical.chords,progression:musical.progression,structure:musical.structure},mass,tags,specific,genre:displayGenre(),themes,percent:mass?scorePercent(score):null});
  return result;
 }
 const neighborsCache=new Map();
@@ -320,13 +364,19 @@ function related(v,max=8){
  if(!neighborsCache.has(k))neighborsCache.set(k,rankNeighbors(v,Math.max(8,albums.length)));
  return neighborsCache.get(k).slice(0,max);
 }
-function rankNeighbors(v,max,eligible=null){
+// Mantener el historial fuera de la caché de afinidades. El filtro solo
+// cambia las sugerencias automáticas, nunca el porcentaje de una pareja.
+function mapMatches(v){
+ const accept=mapArtistFilter(v);
+ return accept?rankNeighbors(v,8,accept,true):related(v);
+}
+function rankNeighbors(v,max,eligible=null,distinct=false){
  const choices=[],reserve=[];
- // Elegir antes de recortar por álbum, para que una coincidencia con menos
- // datos no esconda a otra canción del mismo disco que sí cumple la regla.
+ // Reservar la mejor pista de cada álbum antes de diversificar portadas.
  const seed=affinityKey(v);
  function bestFirst(a,b){
-  const order=Number(b.linked)-Number(a.linked)||Number(b.starEligible)-Number(a.starEligible)||b.score-a.score;
+  const order=v.t?compareSongScores(a,b):
+   Number(b.linked)-Number(a.linked)||Number(b.starEligible)-Number(a.starEligible)||b.score-a.score;
   if(order||!v.t)return order;
   if(a.musicalCount!==b.musicalCount)return b.musicalCount-a.musicalCount;
   if(a.musicalCount>1)return 0;
@@ -340,15 +390,19 @@ function rankNeighbors(v,max,eligible=null){
   }
   else{
    const tracks=[];
+   let best;
    for(const t of a.tracks){
     if(interlude(t))continue;
     const u=branchItem(a,t);
     if((eligible&&!eligible(u))||!allowsSong(v,u))continue;
     const candidate=evaluateMatch(v,u,'rank');
-    if(candidate)tracks.push(candidate);
+    if(!candidate)continue;
+    if(!distinct)tracks.push(candidate);
+    if(!best||bestFirst(candidate,best)<0)best=candidate;
    }
-   tracks.sort(bestFirst);
-   if(tracks.length)choices.push(tracks[0]);
+   // Una pasada basta para el primer puesto. Ordenar reservas solo
+   // cuando no haya ocho artistas distintos para completar el mapa.
+   if(best)choices.push(best);
    if(tracks.length>1)reserve.push(tracks);
   }
  }
@@ -362,6 +416,7 @@ function rankNeighbors(v,max,eligible=null){
   if(seen.has(artist)){rest.push(m);continue}
   r.push(m);seen.add(artist);
  }
+ if(distinct)return r.slice(0,max).map(row=>match(v,row.v));
  const extra=[];
  function append(row){
   const key=affinityKey(row.v);
@@ -371,6 +426,7 @@ function rankNeighbors(v,max,eligible=null){
  // Diversificar primero artistas y después portadas. Elegir el mismo
  // primer grupo para una vista pequeña y para el mapa completo.
  const target=8;
+ if(r.length<target)for(const tracks of reserve)tracks.sort(bestFirst);
  for(let i=1;r.length+extra.length<target&&reserve.length;i++){
   const round=reserve.map(tracks=>tracks[i]).filter(Boolean);
   if(!round.length)break;
@@ -388,13 +444,12 @@ function rankNeighbors(v,max,eligible=null){
   let count=0;
   for(const m of siblings.sort(bestFirst))if(append(m)&&++count===3)break;
  }
- // Con varias señales, favorecer otro disco del mismo artista. Si los
- // datos son escasos, dejar competir a todas las alternativas por nota.
+ // Una portada nueva solo sirve para desempatar entre canciones.
  const first=r.slice(0,target);
  if(first.length<target){
   if(v.t)for(const m of rest)m.newCover=m.musicalCount>=2;
-  const fillers=rest.concat(extra).sort((a,b)=>Number(b.starEligible)-Number(a.starEligible)||
-   Number(!!b.newCover)-Number(!!a.newCover)||bestFirst(a,b));
+  const fillers=rest.concat(extra).sort((a,b)=>v.t?
+   compareSongScores(a,b)||Number(!!b.newCover)-Number(!!a.newCover)||bestFirst(a,b):bestFirst(a,b));
   first.push(...fillers.slice(0,target-first.length));
  }
  // El desempate y la diversidad solo eligen las portadas. Entre las

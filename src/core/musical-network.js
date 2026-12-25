@@ -111,10 +111,11 @@ function artistNetwork(tracks,reference){
 // El motor no necesita crear nodos, enlaces ni traducciones de interfaz.
 function defineGenreTree(children){
  children(null,'Pop','Rock',['Música latina','Latin music','Latin','Latino'],
-  ['Electrónica','Electronic','Electronica'],['R&B','R&B','R&B/Soul','Rhythm and blues'],
+  ['Electrónica','Electronic','Electronica'],['R&B','R&B','R&B/Soul','Rhythm and blues','Rhythm & blues','RnB'],
   ['Hip hop','Hip hop','Hip-Hop/Rap','Rap'],'Jazz','Country','Folk','Reggae','Blues',
   ['Música clásica','Classical','Classical music'],'Flamenco',
-  ['Música navideña','Christmas music','Christmas','Holiday','Christmas: Pop','Christmas: Classic']);
+  ['Música navideña','Christmas music','Christmas','Holiday','Christmas: Pop','Christmas: Classic'],
+  ['Alternative','Alternative','Alternativa'],'Dance',['Música brasileña','Brazilian'],'New wave','Disco','Funk');
  children('Pop',['Synth pop','Synth pop','Synthpop'],'Indie pop','Dance pop','Electropop',
   ['Pop psicodélico','Psychedelic pop'],'K-pop','J-pop');
  children('Indie pop','Dream pop','Chamber pop');
@@ -126,11 +127,11 @@ function defineGenreTree(children){
  children('Rock and roll','Rockabilly');
  children('Punk','Hardcore punk','Pop punk','Post-punk');
  children('Hardcore punk','Post-hardcore');
- children('Post-punk','New wave','Post-punk revival');
+ children('Post-punk','Post-punk revival');
  children('Metal','Heavy metal','Post-metal');
- children('Música latina',['Música tropical','Tropical music','Tropical','Salsa and Tropical'],
+ children('Música latina',['Música tropical','Tropical music','Tropical','Salsa and Tropical','Salsa y Tropical','Salsa & Tropical'],
   ['Música urbana','Latin urban','Urbano latino','Urbano'],['Pop latino','Latin pop','Pop in Spanish','Pop en español'],
-  ['Rock latino','Latin rock','Rock en español'],['Regional mexicano','Regional Mexican']);
+  ['Rock latino','Latin rock','Rock en español','Rock y Alternativo'],['Regional mexicano','Regional Mexican']);
  children('Música tropical','Bachata','Merengue','Salsa','Cumbia','Son cubano');
  children('Bachata',['Bachata urbana','Urban bachata'],['Bachata romántica','Romantic bachata']);
  children('Música urbana',['Reguetón','Reggaeton','Reggaetón'],['Dembow dominicano','Dominican dembow','Dembow'],['Trap latino','Latin trap']);
@@ -138,7 +139,7 @@ function defineGenreTree(children){
  children('Regional mexicano','Corridos','Banda','Mariachi');
  children('Electrónica','House','Techno','Trance','Ambient','Drum and bass','Dubstep');
  children('House','Deep house','French house','Tech house');
- children('R&B','Soul','Funk','Disco',['R&B alternativo','Alternative R&B']);
+ children('R&B','Soul',['R&B alternativo','Alternative R&B']);
  children('Soul','Neo soul');
  children('Disco','Post-disco','Nu disco');
  children('Hip hop','Trap','Boom bap',['Hip hop alternativo','Alternative hip hop']);
@@ -160,11 +161,10 @@ function genreNetwork(tracks,recordingGenres,reference){
  function register(parent,es,en=es,...other){
   const labels=unique([es,en,...other].map(clean));
   const node={key:labels[0],name:tr(es,en),tag:en,search:labels.join(' '),tracks:[]};
-  // Un catálogo externo puede etiquetar por artista o por disco. Tampoco
-  // debe contradecir una clasificación editorial al ampliar la lista.
+  // Una búsqueda de otra edición no debe reclasificar una grabación conocida.
   node.accepts=track=>{
-   const genres=editorialGenres(track.a,track.t);
-   return !genres||genres.some(tag=>aliases.get(clean(tag))===node);
+   const known=classified.get(keyOf(track))||classification(track);
+   return !known||known.groups.has(node);
   };
   list.push(node);links.set(node,new Map());
   for(const key of labels)aliases.set(key,node);
@@ -190,6 +190,9 @@ function genreNetwork(tracks,recordingGenres,reference){
   }
  }
  link('Pop','Pop rock','Pop latino','Música navideña');
+ link('Alternative','Indie rock','Indie pop','Rock alternativo','Electrónica');
+ link('Dance','Dance pop','House','Disco','Electrónica');
+ link('Música brasileña','Música latina','Jazz latino');
  link('Synth pop','New wave','Electropop','Electrónica');
  link('Dance pop','Disco','House','Electropop');
  link('Indie pop','Indie rock','Pop psicodélico');
@@ -198,7 +201,7 @@ function genreNetwork(tracks,recordingGenres,reference){
  link('Rock alternativo','Post-punk','New wave');
  link('Punk','New wave');
  link('Post-rock','Ambient','Post-metal','Art rock','Shoegaze');
- link('Post-punk','Indie rock');
+ link('Post-punk','Indie rock','New wave');
  link('Blues','Blues rock','R&B','Jazz');
  link('Rock psicodélico','Pop psicodélico');
  link('Flamenco','Pop latino','Música latina');
@@ -209,6 +212,7 @@ function genreNetwork(tracks,recordingGenres,reference){
  link('Hip hop','R&B','Funk');
  link('Trap','Trap latino');
  link('Disco','Funk','House');
+ link('R&B','Disco','Funk');
  link('Country','Folk','Rockabilly');
  link('Country rock','Rock','Folk rock');
  link('Folk rock','Rock');
@@ -221,53 +225,61 @@ function genreNetwork(tracks,recordingGenres,reference){
   connect(b,a,tr('Origen','Origin'),24);
  }
 
- // Las etiquetas de iTunes se expanden para el comparador. Aquí se usa
- // únicamente su categoría original, sin inferir subgéneros de esas pistas.
- // Respetar el primer género reconocido y afinarlo si su propio
- // subgénero también está documentado, sin saltar a otra familia.
- function preferred(tags){
+ const resolve=tag=>aliases.get(clean(tag));
+ function within(node,family){
+  for(let p=node;p;p=parents.get(p))if(p===family)return true;
+  return false;
+ }
+ function published({a,t}){
+  return trackStoreGenre(a,t)||(a.i!=null||a.origin==='apple'?a.storeGenre:'');
+ }
+ // Las categorías fuera del árbol solo se añaden a la vista de esa canción.
+ const category=reference?.t&&published(reference);
+ if(category&&clean(category)&&!resolve(category))register(null,category);
+
+ // El comparador conserva el perfil completo del disco. Para clasificar,
+ // solo afinar la familia publicada con subgéneros documentados. Los rasgos
+ // de estilo, instrumentos y estados de ánimo no abren familias nuevas.
+ function groupGenres(tags,family){
+  const groups=new Set();
   let first;
   for(const tag of tags){
-   const candidate=aliases.get(clean(tag));
-   if(!candidate)continue;
-   if(!first){first=candidate;continue}
-   for(let p=parents.get(candidate);p;p=parents.get(p)){
-    if(p===first){first=candidate;break}
-   }
+   const node=resolve(tag);
+   if(!node||family&&!within(node,family))continue;
+   if(!first||within(node,first))first=node;
+   for(let p=node;p;p=parents.get(p))groups.add(p);
   }
-  return first;
+  return {groups,first};
  }
- // Conservar la categoría publicada aunque no forme parte del árbol
- // editorial. Solo se añade a esta vista, sin cambiar el índice inicial.
- if(reference?.t){
-  const album=reference.a;
-  const category=album.storeGenres?.[clean(reference.t)]||album.storeGenre;
-  if(album.origin==='apple'&&clean(category)&&!aliases.has(clean(category)))register(null,category);
- }
- const memberships=new Map();
- function include(groups,tags){
-  for(const tag of tags){
-   for(let node=aliases.get(clean(tag));node;node=parents.get(node))groups.add(node);
+ function classification(track,labels=[]){
+  const {a,t}=track,curated=editorialGenres(a,t),store=published(track);
+  if(curated){
+   // Mantener los ritmos por pista en los discos mixtos y reediciones.
+   return groupGenres(a.i!=null?[...curated,store]:curated);
   }
-  return groups;
+  if(!store)return;
+  const primary=resolve(store);
+  const profile=a.i!=null||a.profileGenres?musicalGenres(a):[];
+  // Alternative abarca varios géneros. La primera rama del perfil
+  // editorial distingue, por ejemplo, indie pop de indie rock.
+  if(primary?.key==='alternative'){
+   const detail=profile.length?profile:labels;
+   const result=groupGenres(detail,resolve(detail[0]));
+   result.groups.add(primary);
+   result.first??=primary;
+   return result;
+  }
+  if(!primary)return groupGenres([]);
+  return groupGenres([store,...(track.profile||[]),...profile],primary);
  }
+ const classified=new Map();
  let focus;
  for(const track of tracks){
-  const album=track.a;
-  const curated=editorialGenres(album,track.t);
-  const override=album.storeGenres?.[clean(track.t)];
-  if(!curated&&!override&&!memberships.has(album)){
-   const tags=album.i!=null?album.tags:[];
-   memberships.set(album,include(new Set(),[...musicalGenres(album),...tags]));
-  }
-  const groups=curated||override?new Set():new Set(memberships.get(album));
-  const labels=recordingGenres.get(keyOf(track))||[];
-  const specific=curated||(override?[override,...labels]:labels);
-  if(track===reference){
-   focus=preferred(specific)||preferred(track.profile)||preferred(musicalGenres(album))||
-    (album.i!=null?preferred(album.tags):undefined);
-  }
-  include(groups,curated||[...track.profile,...specific]);
+  const key=keyOf(track),labels=recordingGenres.get(key)||[];
+  const known=classification(track,labels);
+  if(known)classified.set(key,known);
+  const {groups,first}=known||groupGenres([...labels,...musicalGenres(track.a,track.t)]);
+  if(track===reference)focus=first;
   for(const node of groups)node.tracks.push(track);
  }
  function neighbors(origin){

@@ -938,7 +938,8 @@ body:has(#player:not([hidden])) #details {
   color: #ffdc8c;
 }
 
-.winner {
+.winner,
+.loopNextMark {
   display: grid;
   place-items: center;
   position: absolute;
@@ -954,11 +955,24 @@ body:has(#player:not([hidden])) #details {
   pointer-events: auto;
 }
 
-.winner .ic {
+.winner .ic,
+.loopNextMark .ic {
   width: 63%;
   height: 63%;
   stroke-width: 1.6;
 }
+
+.loopNextMark {
+  color: white;
+  background: var(--red);
+  pointer-events: none;
+}
+[data-covers="round"] #plane .coverlink .loopNextMark {
+  top: calc(var(--s) * .14);
+  right: 14%;
+  translate: 50% -50%;
+}
+#plane.loopFading .loopIncoming .loopNextMark { opacity: var(--loop-rim) }
 
 /* La estrella de contorno distingue la mejor opción con evidencia limitada. */
 .winner.relativeMatch .ic path,

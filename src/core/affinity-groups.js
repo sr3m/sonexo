@@ -1,6 +1,7 @@
 // Una coincidencia fuerte necesita señales distintas aunque una sola
 // alcance el 100 %. El porcentaje de cada tema sigue siendo el del mapa.
 function compareGroupMatches(a,b){
+ if(a.v.t&&b.v.t)return compareSongScores(a,b);
  return Number(qualifies(b))-Number(qualifies(a))||b.score-a.score;
 }
 const groupNames=new Intl.Collator('es',{sensitivity:'base',numeric:true});

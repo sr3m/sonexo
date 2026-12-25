@@ -297,20 +297,31 @@ function orbitCaptions(candidates,covers,view,panY){
  }
 }
 
-// La última franja ocupa el 86 % del diámetro. Dejar un margen de
-// transparencia para que los extremos se disipen al ampliar la vista.
-const dustEdge=.43;
-// El dibujo se genera fuera de la app con scripts/orbit-dust.mjs.
-// Solo solicitar la variante visible al entrar en la zona de polvo.
-function orbitDust(compact){
- const sheet=document.createElement('img');
+// En 2D usar la textura precalculada. En 3D cargar el proyector solo
+// cuando se alcanza la zona de polvo y pintar el último encuadre.
+function orbitDust(compact,curved=false){
+ const sheet=document.createElement(curved?'canvas':'img');
  sheet.className='orbitDust';
- sheet.alt='';
- sheet.decoding='async';
- sheet.draggable=false;
+ sheet.curved=curved;
+ // La última franja necesita más margen en 3D por la perspectiva.
+ sheet.reach=curved?.38:.43;
  sheet.compact=compact;
  sheet.side=compact?384:640;
  sheet.width=sheet.height=sheet.side;
+ if(curved){
+  sheet.setAttribute('aria-hidden','true');
+  loadOrbitDust().then(module=>{
+   sheet.paint=module.default(sheet,orbitSample);
+   if(sheet.parentNode)sheet.paint(sheet.scene,sheet.angle);
+  }).catch(()=>{
+   sheet.paint=null;
+   sheet.style.background='center / 100% 50% no-repeat url("/assets/orbit-dust-'+sheet.side+'.webp")';
+  });
+  return sheet;
+ }
+ sheet.alt='';
+ sheet.decoding='async';
+ sheet.draggable=false;
  sheet.onerror=()=>{
   sheet.onerror=null;
   sheet.src='/assets/nebula-mist.webp';
@@ -362,25 +373,31 @@ function orbitDrift(world,dust){
  return layers;
 }
 
-// El polvo comparte la cámara de los enlaces. Transformar la textura,
-// sin volver a calcular las partículas al girar o cambiar de perspectiva.
-function projectOrbitDust(dust,scene,time,yaw,pitch,panX,panY,ratio=1){
+// El polvo 3D gira dentro de orbitWorld, en las mismas coordenadas que
+// las curvas. El ángulo horizontal ya está incluido en la cámara.
+function projectOrbitDust(dust,scene,panX,panY,ratio=1){
  if(!dust?.parentNode)return;
- const {edge,phase,rx,ry,projection,view}=scene;
- const scale=ratio*edge/(dust.side*dustEdge);
+ const {edge,phase,rx,ry,projection,time}=scene;
  const angle=phase+planetMotion(time,0,0,Infinity).turn;
- const matrix=projection.onDisk?[1,0,0,Math.cos(initialTilt(view.h)+pitch)]:projection;
- const transform='translate(-50%,-50%) translate('+panX+'px,'+panY+'px) matrix('+matrix.join(',')+
-  ',0,0) scale('+rx*scale+','+ry*scale+') rotate('+(angle+(projection.onDisk?yaw:0))+'rad)';
+ const scale=edge/(dust.side*dust.reach);
+ let transform='translate(-50%,-50%) ';
+ if(dust.curved){
+  dust.scene=scene;
+  dust.angle=angle;
+  dust.paint?.(scene,angle);
+  transform+='scale('+rx*scale+','+ry*scale+')';
+ }else{
+  transform+='translate('+panX+'px,'+panY+'px) matrix('+projection.join(',')+
+   ',0,0) scale('+rx*scale*ratio+','+ry*scale*ratio+') rotate('+angle+'rad)';
+ }
  if(dust.lastTransform!==transform){
   dust.lastTransform=transform;
   dust.style.transform=transform;
  }
 }
 
-// Cada escena conserva una sola textura. El giro no modifica la capa y
-// volver a acercarse la retira del dibujo sin tener que generarla de nuevo.
-function orbitAtmosphere(sky,planets,zoom,motion,simple=false){
+// Conservar la capa al acercarse para reutilizarla al volver a Descubrir.
+function orbitAtmosphere(sky,planets,zoom,motion,simple=false,world=null){
  const level=Math.round(16*orbitReveal(zoom,.91,.36));
  const limited=motion.limited||simple;
  const compact=limited||motion.lightweight;
@@ -393,12 +410,12 @@ function orbitAtmosphere(sky,planets,zoom,motion,simple=false){
   if(sky.dust?.parentNode)sky.dust.remove();
   return;
  }
- if(sky.dust?.compact!==compact){
+ if(sky.dust?.compact!==compact||sky.dust.curved!==!!world){
   sky.dust?.remove();
-  sky.dust=orbitDust(compact);
+  sky.dust=orbitDust(compact,!!world);
  }
  const dust=sky.dust;
- if(!dust.parentNode)sky.prepend(dust);
+ if(!dust.parentNode)(world||sky).prepend(dust);
  if(dust.level!==level){
   dust.level=level;
   dust.style.opacity=level/16;

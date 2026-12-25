@@ -197,7 +197,7 @@ test('Bachata mantiene un único recuento en mapa, búsqueda abierta y panel al 
 test('Las listas externas se pueden abrir aunque MusicBrainz siga pendiente y después falle',async()=>{
  let send;
  const pending=new Promise(resolve=>{send=resolve});
- const {select,open,graph,$}=setup(()=>pending,'es',()=>remote);
+ const {select,open,graph,$}=setup(()=>pending,'es',()=>[{...remote[0],primaryGenreName:'Jazz'},remote[1]]);
  select('jazz');
  const done=open();
  await graph.atlas.step.genre.first;
@@ -207,4 +207,19 @@ test('Las listas externas se pueden abrir aunque MusicBrainz siga pendiente y de
  await done;
  assert.equal($('networkCount').textContent,'2 canciones');
  assert.match($('genreSources').textContent,/iTunes · ListenBrainz/);
+});
+
+test('Una búsqueda de Rock no reclasifica pistas de R&B ni inventa un género para otro resultado de Apple',async()=>{
+ const wrong={...recording('Blinding Lights','rock'),'artist-credit':[{name:'The Weeknd'}]};
+ const rows=[{...remote[0],artistName:'The Weeknd',collectionName:'After Hours',collectionId:1499385848,trackName:'Faith'},
+  {...remote[1],artist:'The Weeknd',title:'Save Your Tears (Live)'},
+  {...remote[0],artistName:'Another Artist',trackName:'Other Song',primaryGenreName:'R&B/Soul'}];
+ const {select,graph}=setup(()=>({recordings:[wrong]}),'en',tag=>tag==='rock'?rows:[]);
+ select('rock');
+ await graph.atlas.step.genreLookup;
+ assert.ok(!graph.atlas.node.tracks.some(v=>v.artist==='The Weeknd'||v.t==='Other Song'));
+ select('r b');
+ await graph.atlas.step.genreLookup;
+ assert.equal(graph.atlas.node.tracks.filter(v=>v.artist==='The Weeknd').length,30);
+ assert.ok(graph.atlas.node.tracks.some(v=>v.t==='Other Song'));
 });

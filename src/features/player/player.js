@@ -612,6 +612,13 @@ const nextSongPeek=(()=>{
   return 'Affinity Loop';
  }
  function relationship(from,to){
+  // Una comparación acústica o una galaxia compartida ya traen su propia
+  // puntuación. No sustituirla por la del perfil local al abrir «Siguiente».
+  const row=graph?.root?.id===from.id&&graph.records[graph.loopIndex];
+  if(row?.parent===-1&&row.v.id===to.id&&(Number.isFinite(row.seedBpm)||mode==='galaxy')){
+   const label=affinityPercentLabel(mapPercent(row,from),Number.isFinite(row.seedBpm));
+   return [label+tr(' con «',' with “')+from.title+tr('»','”'),''];
+  }
   const m=match(from,to,true);
   if(!Number.isFinite(m.percent))return [tr('Sin datos de afinidad','No affinity data'),''];
   const affinity=m.percent+tr('% de afinidad con «','% affinity with “')+from.title+tr('»','”');

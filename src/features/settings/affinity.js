@@ -12,8 +12,8 @@ function settings(){
   '<small id="songFilterHint" aria-live="polite"></small></div>';
  const artistControl='<div class="artistFilter"><label><input type="checkbox" role="switch" id="otherArtist" aria-describedby="otherArtistHint"> '+
   tr('Otro artista','Different artist')+'</label><small id="otherArtistHint">'+
-  tr('Affinity Loop elegirá la canción más afín de otro artista.',
-   'Affinity Loop will pick the closest match by a different artist.')+'</small></div>';
+  tr('El mapa y Affinity Loop esperan a que escuches a otros 10 artistas distintos antes de repetir uno.',
+   'The map and Affinity Loop wait until you hear 10 other distinct artists before repeating one.')+'</small></div>';
  const presets={
   original:{label:tr('Original','Original'),values:defaultWeights,
    hint:tr('Combina estilo, género, ritmo y progresión armónica.','Balances style, genre, rhythm and chord progression.')},
@@ -39,7 +39,7 @@ function settings(){
  const title=tr('Afinidad musical','Musical affinity');
  const intro=orbit?tr('Estos ajustes se comparten con el mapa. Affinity Loop los usará en el próximo salto de tu órbita.',
   'These settings also apply to the map. Affinity Loop will use them for the next song in your orbit.'):atlas?(mode==='genres'
-  ?tr('Estos ajustes afectan la comparación de canciones. El árbol de géneros mantiene su clasificación editorial.','These settings affect song comparisons. The genre tree keeps its editorial classification.')
+  ?tr('Estos ajustes afectan la comparación de canciones. El mapa de géneros usa las categorías de Apple Music y la clasificación editorial de cada pista.','These settings affect song comparisons. The genre map uses Apple Music categories and editorial labels for individual recordings.')
   :tr('Elige qué pesa más al comparar las canciones de cada artista.','Choose what matters most when comparing songs by different artists.'))
   :disc?tr('Elige qué pesa más al buscar canciones similares para cada pista.','Choose what matters most when finding similar songs for each track.')
   :cur.t?tr('Elige qué pesa más al ordenar las canciones.','Choose what matters most when ranking songs.')
@@ -56,8 +56,8 @@ function settings(){
    'Chord sequence compares chords in order. Progression recognizes the same pattern in different keys. Structure compares song sections. Add missing profiles in <b>Compare</b>.')+'</p>';
   const rule=tr('La estrella llena requiere un mínimo del 50 % y al menos dos criterios musicales. La época solo ayuda a ordenar.',
    'A solid star requires at least 50% affinity and two musical criteria. Era only affects the ranking.')+
-   (cur.t?tr(' La estrella de contorno señala la mejor canción disponible cuando ninguna cumple todos los requisitos.',
-    ' An outlined star marks the closest available song when none meets all requirements.'):'');
+   (cur.t?tr(' El contorno indica que la canción con mayor afinidad tiene evidencia limitada.',
+    ' An outline means the highest-scoring song has limited supporting evidence.'):'');
   const extra=cur.t?'<h3>'+tr('Escuchas en común','Played together')+'</h3><p>'+
    tr('Explora otras grabaciones que aparecen en las mismas sesiones de escucha según ListenBrainz.','Explore other recordings that appear in the same listening sessions on ListenBrainz.')+
    '</p><button id="social" class="chip">'+ic('earth')+tr('Explorar con ListenBrainz','Explore with ListenBrainz')+'</button><h3>'+tr('Afinidad acústica','Acoustic affinity')+'</h3><p>'+
@@ -120,21 +120,24 @@ function settings(){
   const vals={...defaultWeights};
   inputs.forEach(el=>vals[el.dataset.w]=+el.value);
   if(!Object.values(vals).some(Boolean)){notify(tr('Elige al menos un criterio.','Choose at least one criterion.'));return}
-  const before=weights,previousLanguage=affinityLanguage;
+  const before=weights,previousLanguage=affinityLanguage,previousArtist=affinityOtherArtist;
   const onlyArtist=artist.checked!==affinityOtherArtist&&filter.value===previousLanguage&&
    Object.keys(vals).every(k=>vals[k]===before[k]);
-  if(!onlyArtist){
+  const refresh=!onlyArtist||(!orbit&&!atlas&&cur.t&&mode==='style'&&!trail[at]?.selection);
+  if(refresh){
    weights=vals;affinityLanguage=validSongFilter(filter.value);
   }
-  const candidates=onlyArtist||atlas?null:disc?albumTracks(cur.a):keepOrigin(cur,related(cur),trail[at]?.origin);
-  if(!onlyArtist&&!orbit&&!atlas&&!disc&&!candidates.some(m=>m.linked!==false)&&affinityLanguage==='any'&&previousLanguage==='any'){
+  affinityOtherArtist=artist.checked;
+  const candidates=!refresh||atlas?null:disc?albumTracks(cur.a):keepOrigin(cur,mapMatches(cur),trail[at]?.origin);
+  if(!onlyArtist&&!orbit&&!atlas&&!disc&&!candidates.some(m=>m.linked!==false)&&affinityLanguage==='any'&&previousLanguage==='any'&&
+     (!affinityOtherArtist||!related(cur).some(m=>m.linked))){
+   affinityOtherArtist=previousArtist;
    weights=before;notify(tr('Faltan datos para estos criterios. Prueba a incluir el estilo.','Not enough data for these criteria. Try including style.'),3500);return
   }
-  affinityOtherArtist=artist.checked;
   save('affinityOtherArtist',affinityOtherArtist);
   save('weights',weights);save('affinityPreset',selected);save('affinityLanguage',affinityLanguage);
   dismiss();
-  if(!onlyArtist){
+  if(refresh){
    ++renderId;suggestionCache=null;
    if(atlas)draw(false);
    else{
@@ -153,52 +156,68 @@ function settings(){
   if(!v.t)el.ondblclick=ev=>doubleCover(ev,v);
  });
 }
-function topMatch(){
+function topMatch({preserve=false,selectedId,focusedId}={}){
  const p=graph.records[graph.leader];
  if(!p)return;
- const manual=graph.manualNext;
- const relative=!manual&&!qualifies(p);
+ const relative=!qualifies(p);
  if(relative&&(!cur.t||graph.atlas||!directSongMatch(p)))return;
  if(graph.atlas&&!graph.artistTree)return inspectArtistMatch(p);
  const from=graph.records[p.parent]?.v||cur,v=p.v;
  const affinity=branchDetails(graph,graph.leader).affinity;
  const acoustic=Number.isFinite(p.seedBpm);
- const best=acoustic?p.score:match(from,v).score;
+ function loopNote(){
+  if(!from.t||p.parent!==-1||graph.atlas||loopOn&&!graph.guided)return '';
+  // Solo al abrir la ficha. Usar el mismo historial y las mismas conexiones
+  // que al pulsar ∞ sin iniciar una sesión ni ampliar el catálogo.
+  const heard=loopOn?loopVisited:recentRecordings();
+  const direct=loopDirect(from);
+  const t=loopOn?graph.records[graph.loopIndex]?.v||loopCandidate():
+   nextInLoop(from,heard,loopUnavailable,direct,true);
+  if(t?.id===v.id)return '<p>'+(loopOn?tr('También sonará a continuación.','This song will also play next.'):
+   tr('Será la siguiente si activas Affinity Loop.','This song will play next if you enable Affinity Loop.'))+'</p>';
+  const why=loopOn&&graph.manualNext?tr('Elegiste esta canción para la cola.','You queued this song.'):
+   loopSkipReason(from,p,heard);
+  if(!t)return '<p>'+why+' '+(loopOn?tr('Fin de la cola.','End of queue.'):
+   tr('Al activar Affinity Loop se buscará en el catálogo.','Affinity Loop will search the catalog when enabled.'))+'</p>';
+  const destination=direct.find(row=>row.v===t);
+  const percent=destination?' · '+mapPercent(destination,from)+'%':'';
+  const label=loopOn?tr('Siguiente en cola','Up next'):tr('Si activas Affinity Loop','If you enable Affinity Loop');
+  return '<p><b>'+label+'</b> · '+esc(t.title)+' · '+esc(t.artist)+percent+'<br>'+why+'</p>';
+ }
  // Comparar cada alternativa con el origen de esta rama, incluso cuando la
  // estrella pertenece a una pista del álbum o a un nivel exterior del mapa.
  const identity=t=>t.t?affinityKey(t):recordingKey({...t,t:t.title})||keyOf(t);
  const excluded=new Set([identity(from),identity(v),identity(cur)]);
- const looping=graph.guided||loopOn;
- if(looping){
-  for(const row of active)if(row.origin)excluded.add(identity(row.v));
-  if(trail[at]?.origin)excluded.add(identity(trail[at].origin));
- }
  const alternatives=[];
- function collect(rows){
+ function collect(rows,outside=false){
   for(const row of rows){
    const t=row.v;
-   if(!t||!!t.t!==!!v.t||row.number||row.linked===false||looping&&row.origin||!allowsSong(from,t))continue;
-   if(looping&&affinityOtherArtist&&t.t&&!otherArtist(loopSeed||from,t))continue;
+   if(!t||!!t.t!==!!v.t||row.number||row.linked===false||!allowsSong(from,t))continue;
    const key=identity(t);
-   if(excluded.has(key)||looping&&(loopVisited.has(keyOf(t))||loopUnavailable.has(keyOf(t))))continue;
+   if(excluded.has(key))continue;
    // AcousticBrainz usa mediciones de 0 a 1. Las escuchas de ListenBrainz
    // se vuelven a evaluar con el modelo local, como en la ficha del mapa.
    if(acoustic&&!Number.isFinite(row.seedBpm))continue;
-   const candidate=acoustic?row:match(from,t,true);
-   const percent=acoustic?Math.round(100*row.score):candidate.percent;
-   if(candidate.linked===false||!Number.isFinite(percent)||!(candidate.score>0&&(manual||candidate.score<=best)))continue;
+   const stored=acoustic||directSongMatch(row);
+   const candidate=stored?row:match(from,t,true);
+   const percent=stored?mapPercent(row,from):candidate.percent;
+   if(candidate.linked===false||!Number.isFinite(percent)||!(candidate.score>0))continue;
+   if(outside&&candidate.score>p.score)continue;
    excluded.add(key);
-   const {score,criteria,reasons,catalogOnly}=candidate;
-   alternatives.push({v:t,percent,score,criteria,reasons,catalogOnly});
+   const {score,criteria,reasons,catalogOnly,assessed,lyricsRevision}=candidate;
+   alternatives.push({v:t,percent,score,criteria,reasons,catalogOnly,assessed,lyricsRevision});
   }
  }
  const group=(mode==='genres'||mode==='artists')&&trail[at]?.selection?.group;
  if(group){
-  collect(affinityGroups(from,mode,active).find(g=>g.key===group.key)?.matches||[]);
+  collect(affinityGroups(from,mode,active).find(g=>g.key===group.key)?.matches||[],true);
  }else{
-  collect(graph.records.filter(row=>row.parent===p.parent));
-  if(p.parent===-1)collect(active);
-  if(!acoustic&&alternatives.length<5)collect(related(from,Math.max(32,albums.length)));
+  const direct=p.parent===-1&&graph.bands?.[0];
+  collect(direct?direct.map(i=>graph.records[i]):graph.records.filter(row=>row.parent===p.parent));
+  // En Canciones bastan las conexiones del mapa. No completar una vista
+  // recortada con resultados de otra selección ni recorrer el catálogo.
+  if(!from.t&&p.parent===-1)collect(active,true);
+  if(!acoustic&&(!from.t||p.parent>=0)&&alternatives.length<5)collect(related(from,Math.max(32,albums.length)),true);
  }
  const next=alternatives.sort((a,b)=>b.score-a.score).slice(0,5);
  const rows=next.map(({v:t,percent},i)=>'<button class="result affinityOption" data-alternative="'+i+'">'+picture(t.a)+
@@ -206,13 +225,10 @@ function topMatch(){
   '<span class="mixAffinity"><b>'+percent+'%</b> <small>'+tr('de afinidad','affinity')+'</small></span></button>').join('');
  const more=rows?'<div class="meta"><strong>'+tr('Siguientes afinidades','More matches')+'</strong></div>'+rows:'';
  const origin=from.t?tr('Canción de origen','Source song'):tr('Álbum de origen','Source album');
- const basis=graph.guided?tr('entre las canciones nuevas disponibles para Affinity Loop','among new songs available for Affinity Loop')
-  :p.depth?tr('de este nivel','at this level'):graph.disc?tr('entre las sugerencias de las pistas','among the track recommendations')
+ const basis=p.depth?tr('de este nivel','at this level'):graph.disc?tr('entre las sugerencias de las pistas','among the track recommendations')
   :tr('entre las conexiones directas','among direct connections');
- const title=manual?tr('Siguiente en cola','Up next'):graph.guided?tr('Siguiente más afín','Next best match'):tr('Mayor afinidad','Best match');
- const explanation=manual?tr('Elegiste esta canción para que suene a continuación. Affinity Loop seguirá desde ella.',
-  'You chose this song to play next. Affinity Loop will continue from it.'):
-  tr('La estrella indica la mayor afinidad ','The star marks the best match ')+basis+
+ const title=tr('Mayor afinidad','Best match');
+ const explanation=tr('La estrella indica la mayor afinidad ','The star marks the best match ')+basis+
   tr('. Las líneas más gruesas y luminosas indican mayor afinidad.','. Thicker, brighter lines indicate closer matches.');
  function detail(row){
   const {v,criteria=[],reasons=[]}=row;
@@ -221,19 +237,24 @@ function topMatch(){
   const matches=criteria.map(k=>criterionLabels[k].toLowerCase()).join(' · ');
   const count=criteria.length===1?tr('1 criterio en común','1 shared criterion'):
    criteria.length+tr(' criterios en común',' shared criteria');
-  const limited=row===p&&relative?'<p>'+tr('Es la mejor conexión disponible con tus ajustes. La estrella de contorno indica que faltan coincidencias para destacarla con una estrella llena.',
-   'This is the closest available match with your settings. The outlined star means there is not enough supporting evidence for a solid star.')+'</p>':'';
+  const enabled=Object.values(weights).filter(Boolean).length;
+  const coverage=!acoustic&&row.lyricsRevision!=null&&row.assessed<enabled?
+   tr('Hay datos para comparar '+row.assessed+' de los '+enabled+' criterios activos.',
+    'Data is available for '+row.assessed+' of the '+enabled+' active criteria.'):'';
+  const limited=row===p&&relative?tr('La estrella de contorno indica que la evidencia es limitada.',
+   'The outlined star indicates limited evidence.'):'';
+  const evidence=coverage||limited?'<p>'+[coverage,limited].filter(Boolean).join(' ')+'</p>':'';
   const why=reasons.map(musicTerm).map(cap).map(x=>'<span>'+esc(x)+'</span>').join('');
   const action=phoneTabs?.matches?tr('Ver en el mapa','View on map'):v.t?tr('Explorar canción','Explore song'):tr('Explorar álbum','Explore album');
   return '<div class="hero">'+picture(v.a)+'<div><h3 tabindex="-1">'+esc(v.title)+'</h3><p>'+esc(v.artist)+'</p><strong class="bestPercent">'+esc(percent)+'</strong></div></div>'+
-   limited+(matches?'<p><b>'+count+'</b><br>'+esc(cap(matches))+'</p>':'')+'<div class="pills">'+why+'</div><div class="panelBtns">'+(v.t?sampleButton(v):'')+
+   (row===p?loopNote():'')+evidence+(matches?'<p><b>'+count+'</b><br>'+esc(cap(matches))+'</p>':'')+'<div class="pills">'+why+'</div><div class="panelBtns">'+(v.t?sampleButton(v):'')+
    '<button class="primary" id="followBest">'+ic('map')+action+'</button>'+queueNextButton(v)+'</div>'+metadata+
-   (row===p?'':'<button class="smallLink" id="returnBest">'+(manual?tr('Volver a la canción en cola','Back to queued song'):tr('Volver a la mayor afinidad','Back to best match'))+'</button>');
+   (row===p?'':'<button class="smallLink" id="returnBest">'+tr('Volver a la mayor afinidad','Back to best match')+'</button>');
  }
  const body='<div class="instructions affinity"><p>'+origin+'</p><h3>'+esc(from.title)+'</h3><p>'+esc(from.artist)+'</p>'+
   '<div id="affinityDetail" data-panel-video>'+detail(p)+'</div>'+more+'<p>'+explanation+'</p>'+
   '<button class="smallLink" id="changeWeights">'+tr('Ajustar afinidad','Adjust affinity')+'</button></div>';
- showPanel(title,'star',body);
+ showPanel(title,'star',body,{preserve});
  const explore=t=>go(t,true,null,false,!!from.t===!!t.t?from:null);
  function bindActions(row){
   if(row.v.t)panel.querySelector('.sample').sampleItem=row.v;
@@ -244,13 +265,16 @@ function topMatch(){
  }
  // Conservar el origen y la lista al comparar. Solo «Ver en el mapa» navega.
  const options=panel.querySelectorAll('[data-alternative]');
- function select(row){
+ let selected=p;
+ function select(row,focus=true){
+  selected=row;
   const box=$('affinityDetail');
   $('panelTitle').innerHTML=ic('star')+esc(row===p?title:tr('Afinidad','Affinity'));
   box.innerHTML=detail(row);
   options.forEach(el=>el.setAttribute('aria-pressed',String(next[+el.dataset.alternative]===row)));
   bindActions(row);
   loadArt(box);syncPlayer();
+  if(!focus)return;
   $('details').scrollTop=0;
   box.querySelector('h3').focus({preventScroll:true});
  }
@@ -260,6 +284,20 @@ function topMatch(){
   if(phoneTabs?.matches)el.setAttribute('aria-pressed','false');
   el.onclick=()=>phoneTabs?.matches?select(row):explore(row.v);
  });
+ // Si llega una letra mientras la ficha está abierta, conservar la
+ // alternativa elegida a mano y el foco, y actualizar la clasificación.
+ const net=graph;
+ $('affinityDetail').refreshMatch=()=>{
+  if(graph!==net)return;
+  if(graph.leader<0)return dismiss();
+  const focus=document.activeElement;
+  const option=next[focus?.dataset?.alternative];
+  topMatch({preserve:true,selectedId:selected===p?undefined:selected.v.id,focusedId:option?.v.id});
+  if(focus?.id)$(focus.id)?.focus({preventScroll:true});
+ };
+ const prior=selectedId&&next.find(row=>row.v.id===selectedId);
+ if(prior)select(prior,false);
+ if(focusedId)options[next.findIndex(row=>row.v.id===focusedId)]?.focus({preventScroll:true});
  $('changeWeights').onclick=settings;
 }
 $('bestMatch').onclick=topMatch;

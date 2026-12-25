@@ -39,7 +39,7 @@ function compositionEditor(pair,refresh){
    refresh();
    if(mode==='style'||mode==='tracks'){
     ++renderId;
-    active=mode==='tracks'?albumTracks(cur.a):keepOrigin(cur,related(cur),trail[at]?.origin);
+    active=mode==='tracks'?albumTracks(cur.a):keepOrigin(cur,mapMatches(cur),trail[at]?.origin);
     suggestionCache=null;draw(false);
    }
    $('partsStatus').textContent=persisted?tr('Afinidad actualizada.','Affinity updated.'):

@@ -27,7 +27,7 @@ function go(v,push=true,start=null,disc=false,via=null,resetZoom=false,shared=nu
  if(shared)trail[at].selection={weights,active:shared,mode:'galaxy'};
  const selection=shared?trail[at].selection:!push&&trail[at]?.selection?.weights===weights&&trail[at].selection;
  active=refreshLyrics?refreshViewLyrics(view,v,selection,origin):
-  stored?view.active:selection?selection.active:disc?albumTracks(v.a):keepOrigin(cur,related(cur),origin);
+  stored?view.active:selection?selection.active:disc?albumTracks(v.a):keepOrigin(cur,mapMatches(cur),origin);
  if(selection)mode=selection.mode;
  if(!push&&trail[at]?.atlas)mode=trail[at].atlas.kind;
  if(stored||refreshLyrics){mode=view.mode;savedGraphs.delete(view);delete view.net}
@@ -62,7 +62,7 @@ function go(v,push=true,start=null,disc=false,via=null,resetZoom=false,shared=nu
    apple('lookup',{id:v.a.storeArtist,entity:'album',limit:15}).then(res=>{
     if(id!==renderId)return;
     res.filter(t=>t.wrapperType==='collection').forEach(fromStore);
-    active=keepOrigin(v,related(v),trail[at]?.origin);draw(false)
+    active=keepOrigin(v,mapMatches(v),trail[at]?.origin);draw(false)
    }).catch(()=>{});
  }
 }
@@ -71,7 +71,16 @@ async function listen(id=renderId,manual=true){
  const v=cur;
  if(manual)notify(tr('Buscando conexiones en ListenBrainz…','Looking for connections on ListenBrainz…'),13000);
  try{
-  const matches=await neighbors(v,()=>renderId!==id);if(id!==renderId)return;
+  let matches=await neighbors(v,()=>renderId!==id);if(id!==renderId)return;
+  const accept=!manual&&mapArtistFilter(v);
+  if(accept){
+   const artists=new Set();
+   matches=matches.filter(m=>{
+    const key=primaryArtistKey(m.v);
+    if(!accept(m.v)||artists.has(key))return false;
+    artists.add(key);return true;
+   });
+  }
   if(!matches.length)throw Error('empty');
   const rows=keepOrigin(v,matches.slice(0,8),trail[at]?.origin,true);
   // Una búsqueda automática no debe borrar afinidades verificables con
@@ -88,6 +97,6 @@ async function listen(id=renderId,manual=true){
  }catch{
   if(id!==renderId)return;
   if(manual)notify(tr('Sin coincidencias disponibles en ListenBrainz. Se mantiene el mapa actual.','No matches on ListenBrainz. Your current map is unchanged.'),4000);
-  if(!active.length&&!v.a.complete)fetchTracks(v.a).then(()=>{if(renderId===id&&mode==='style'){active=keepOrigin(v,related(v),trail[at]?.origin);draw(false)}}).catch(()=>{});
+  if(!active.length&&!v.a.complete)fetchTracks(v.a).then(()=>{if(renderId===id&&mode==='style'){active=keepOrigin(v,mapMatches(v),trail[at]?.origin);draw(false)}}).catch(()=>{});
  }
 }

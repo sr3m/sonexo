@@ -8,11 +8,11 @@ const genres=[
  [/pop latino|latin pop|pop in spanish|pop en espanol/,['pop']],
  [/latino|latin|espanol|mexican/,[]],
  [/metal|deathcore|djent|post hardcore/,['metal','guitarras','distorsión']],
+ [/\b(?:r b|rnb|rhythm (?:and )?blues|soul|funk)\b/,['r&b','funk','bajo']],
  [/indie|alternative|alternativa/,['rock alternativo','indie rock','indie pop','guitarras']],
  [/singer|songwriter|cantautor|country|folk/,['acústico','guitarras','piano']],
  [/rock|punk|blues/,['rock alternativo','guitarras','indie rock']],
  [/dance|electronic|house|techno|trance/,['electrónica','sintetizadores','dance pop']],
- [/r b|soul|funk/,['r&b','funk','bajo']],
  [/hip hop|rap|trap/,['hip hop','urbano','bajo']],
  [/classical|piano|jazz|instrumental/,['piano','acústico']],
  [/pop/,['pop','synth pop','dance pop']]
@@ -44,17 +44,20 @@ function fromStore(x){
   if(a.releaseDates?.[key]!==x.releaseDate)neighborsCache.clear();
   (a.releaseDates??=Object.create(null))[key]=x.releaseDate;
  }
- if(a.i==null&&a.origin==='apple'&&x.trackName&&x.kind==='song'){
-  if(a.complete&&!a.tracks.includes(x.trackName))return a;
-  if(!a.tracks.includes(x.trackName)){a.tracks.push(x.trackName);neighborsCache.clear()}
-  (a.artists||={})[clean(x.trackName)]=x.artistName;
-  // Una recopilación puede tener un género distinto para cada pista.
+ // Las búsquedas por nombre también pueden encontrar otra edición. Solo
+ // actualizar el género de la pista concreta de esta edición de Apple.
+ if(g&&a.id===id&&x.trackName&&x.kind==='song'){
   const key=clean(x.trackName);
-  if(g&&clean(g)!==clean(a.storeGenres?.[key]||a.storeGenre)){
+  if(clean(g)!==clean(a.storeGenres?.[key]||a.storeGenre)&&(!a.complete||a.tracks.some(t=>clean(t)===key))){
    if(clean(g)===clean(a.storeGenre))delete a.storeGenres[key];
    else (a.storeGenres??=Object.create(null))[key]=g;
    neighborsCache.clear();
   }
+ }
+ if(a.i==null&&a.origin==='apple'&&x.trackName&&x.kind==='song'){
+  if(a.complete&&!a.tracks.includes(x.trackName))return a;
+  if(!a.tracks.includes(x.trackName)){a.tracks.push(x.trackName);neighborsCache.clear()}
+  (a.artists||={})[clean(x.trackName)]=x.artistName;
   if(Number.isSafeInteger(x.artistId)&&x.artistId>0)(a.storeArtists||={})[clean(x.trackName)]=x.artistId;
   if(Number.isSafeInteger(x.trackId))(a.storeIds||={})[clean(x.trackName)]=x.trackId;
  }

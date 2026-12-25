@@ -9,9 +9,8 @@
   z-index: -1;
   contain: strict;
   color: #cedaff;
-  /* Misma atenuación para el cielo y la bruma que en orbit-surface.js. */
-  opacity: .1;
-  --starlight: .95;
+  /* Atenuar las capas del cielo como en orbit-surface.js, sin apagar la estela. */
+  --sky-opacity: .1;
   overflow: hidden;
 }
 /* Ambos modos comparten el polvo de fondo. La cámara solo cambia la
@@ -21,7 +20,7 @@
   inset: 0;
   pointer-events: none;
 }
-.sky { inset: -7%; }
+.sky { inset: -7%; opacity: var(--sky-opacity) }
 .sky::before {
   content: "";
   background: center / 100% 100% no-repeat url("./nebula-soft.webp");
@@ -33,7 +32,7 @@
   width: 118%;
   height: 118%;
   display: block;
-  opacity: .82;
+  opacity: calc(.82 * var(--sky-opacity));
 }
 /* El movimiento del fondo recorre pocos píxeles por segundo. Reservar
    las tres capas animadas grandes para pantallas con puntero preciso. */
@@ -54,8 +53,8 @@ main.calmSky .soundscape :is(svg,.starSheet,.sky > img),
 main.calmSky #plane.wide ~ .galacticMist > img { animation: none }
 .audible .soundscape { color: #e1e5f2 }
 @keyframes distantLight {
-  from { opacity: calc(var(--starlight, .64) * .74); translate: -.6% -.4% }
-  to { opacity: var(--starlight, .64); translate: .6% .4% }
+  from { opacity: calc(.7 * var(--sky-opacity)); translate: -.6% -.4% }
+  to { opacity: calc(.95 * var(--sky-opacity)); translate: .6% .4% }
 }
 @keyframes skyDrift {
   from { transform: translate3d(-1%, -.7%, 0) scale(1.01) }
@@ -95,8 +94,8 @@ main.calmSky #plane.wide ~ .galacticMist > img { animation: none }
 /* Un paso dura alrededor de 1.2 s. El resto del ciclo está en reposo. */
 @keyframes meteorFlight {
   0% { opacity: 0; transform: rotate(var(--course)) translateX(0) scaleX(.08) }
-  2.8% { opacity: var(--starlight, .55); transform: rotate(var(--course)) translateX(125%) scaleX(.9) }
-  6% { opacity: .36; transform: rotate(var(--course)) translateX(255%) scaleX(1) }
+  2.8% { opacity: .26; transform: rotate(var(--course)) translateX(125%) scaleX(.9) }
+  6% { opacity: .1; transform: rotate(var(--course)) translateX(255%) scaleX(1) }
   9.5%, 100% {
     opacity: 0;
     transform: rotate(var(--course)) translateX(354%) scaleX(.18);
@@ -254,9 +253,9 @@ main.backgrounded #plane * {
   transition: none !important;
 }
 
-/* Si el dispositivo pierde cuadros, reservar el dibujo para la galaxia,
-   sus conexiones y el reproductor. El cielo conserva la posición actual. */
-main.orbitLite .soundscape :is(.shootingStar,svg,.starSheet),
+/* En el modo ligero solo se detienen las capas grandes del cielo.
+   La estela pequeña termina su recorrido sin quedar inmóvil en pantalla. */
+main.orbitLite .soundscape :is(svg,.starSheet),
 main.orbitLite .soundscape .sky > img,
 main.orbitLite #plane.wide ~ .galacticMist > img {
   animation-play-state: paused;

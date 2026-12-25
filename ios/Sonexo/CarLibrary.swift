@@ -105,12 +105,13 @@ struct CarCatalog: Sendable {
         let page = await OfflineCatalog.shared.page(for: "")
         let source: [CatalogAlbum]
         if case let .albums(albums, _) = page { source = albums } else { source = [] }
-        let data = Bundle.main.url(forResource: "AffinityMaps", withExtension: "json")
-            .flatMap { try? Data(contentsOf: $0) }
-        return Self(albums: source, maps: data)
+        func resource(_ name: String) -> Data? {
+            Bundle.main.url(forResource: name, withExtension: "json").flatMap { try? Data(contentsOf: $0) }
+        }
+        return Self(albums: source, maps: resource("AffinityMaps"), genres: resource("CarGenres"))
     }
 
-    init(albums source: [CatalogAlbum], maps data: Data?) {
+    init(albums source: [CatalogAlbum], maps data: Data?, genres genreData: Data?) {
         let routes = data.flatMap { try? JSONDecoder().decode([[CarSong]].self, from: $0) } ?? []
         maps = routes.compactMap { songs in
             guard let first = songs.first, songs.allSatisfy(\.valid) else { return nil }
@@ -137,11 +138,16 @@ struct CarCatalog: Sendable {
             ("funk", "hifispeaker.fill"), ("disco", "opticaldisc.fill"),
             ("merengue", "figure.dance"), ("metalcore", "flame.fill")
         ]
-        let indexed = Array(zip(source, albums))
+        let membership = genreData.flatMap { try? JSONDecoder().decode([String: [String: [Int]]].self, from: $0) } ?? [:]
+        let indexed = zip(source, albums)
         genres = styles.compactMap { style, symbol in
-            let discs = indexed.filter { $0.0.tags?.map({ $0.lowercased() }).contains(style) == true }.map(\.1)
-            let songs = (0..<(discs.map { $0.songs.count }.max() ?? 0)).flatMap { index in
-                discs.compactMap { $0.songs.indices.contains(index) ? $0.songs[index] : nil }
+            let discs = indexed.compactMap { album, disc -> [CarSong]? in
+                guard let indices = membership[style]?[album.id],
+                      indices.allSatisfy(disc.songs.indices.contains) else { return nil }
+                return indices.map { disc.songs[$0] }
+            }
+            let songs = (0..<(discs.map(\.count).max() ?? 0)).flatMap { index in
+                discs.compactMap { $0.indices.contains(index) ? $0[index] : nil }
             }
             guard !songs.isEmpty else { return nil }
             return CarCollection(title: style == "r&b" ? "R&B" : style.capitalized, subtitle: nil,

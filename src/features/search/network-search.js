@@ -115,6 +115,10 @@ async function directoryTracks(node,dead,refresh){
  for(const row of data.results.slice(0,150)){
   let a,title;
   if(row?.source==='apple'&&row.kind==='song'&&row.trackName){
+   // Comprobar la clasificación antes de que una lista antigua pueda
+   // reemplazar la categoría que ya teníamos para esta grabación.
+   const existing=byId.get(String(row.collectionId));
+   if(existing?.tracks.some(t=>clean(t)===clean(row.trackName))&&node.accepts?.(item(existing,row.trackName))===false)continue;
    a=fromStore(row);title=row.trackName;
   }else if(row?.source==='lb'&&uuid(row.id)&&uuid(row.release)&&row.artist&&row.album&&row.title){
    a=albumFromMB({artist:row.artist,title:row.album,release:row.release,group:row.group,year:row.year,origin:'lb',tags:[tag]});
@@ -125,7 +129,7 @@ async function directoryTracks(node,dead,refresh){
   }
   if(!a||!title)continue;
   const v=item(a,title);
-  if(node.accepts?.(v)!==false)songs.push(tagGenreTrack(v,tag));
+  if(node.accepts?.(v)!==false)songs.push(row.source==='apple'&&row.primaryGenreName?v:tagGenreTrack(v,tag));
  }
  return songs;
 }

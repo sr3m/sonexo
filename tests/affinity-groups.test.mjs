@@ -44,7 +44,7 @@ function fixture(){
  return {...app,album,start,seed:app.item(start,start.tracks[0])};
 }
 
-test('Los grupos y sus pistas priorizan dos criterios aunque una sola señal obtenga el máximo',()=>{
+test('Los grupos y sus pistas siguen el porcentaje aunque la mayor afinidad tenga una sola señal',()=>{
  const {album,seed,weights,affinityGroups}=fixture();
  weights.era=0;weights.tempo=100;
  seed.bpm=35;
@@ -53,11 +53,11 @@ test('Los grupos y sus pistas priorizan dos criterios aunque una sola señal obt
  album('Sol','Dos señales',2003,{tempos:[38]});
  album('Noche','Otra',2001,{tempos:[36]});
  const groups=affinityGroups(seed,'artists');
- assert.deepEqual(names(groups),['Noche','Sol','Alba']);
+ assert.deepEqual(names(groups),['Alba','Sol','Noche']);
  const [a,b]=groups[1].matches;
- assert.deepEqual(a.criteria,['genre','tempo']);
- assert.deepEqual(b.criteria,['genre']);
- assert(a.score<b.score);
+ assert.deepEqual(a.criteria,['genre']);
+ assert.deepEqual(b.criteria,['genre','tempo']);
+ assert(a.score>b.score&&!a.starEligible&&b.starEligible);
  weights.tempo=0;
  assert.deepEqual(names(affinityGroups(seed,'artists')),['Alba','Noche','Sol']);
  weights.genre=0;

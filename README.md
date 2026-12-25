@@ -78,7 +78,7 @@ The guides work without JavaScript. Examples open the corresponding song, artist
 
 Press **/** to search. In Artists or Genres, search for a performer or genre. In Songs and Albums, enter a title, an artist or both. Hover or focus a control to see its name. The transparent [header](src/styles/header.css) moves actions into **More options** as space runs out. **Map type** groups the four views on compact layouts. Phones put Albums, Songs, Genres and Artists in the bottom bar, with Search in its own circle and More at the top.
 
-Open **More options → Customization** just below your profile. Under **Theme**, choose **Classic**, **Neon**, **Carina** or **Trifid**. Soft clouds of dust pick up the theme color along the edges, leaving the center dark. Carina pairs orange connections with a photograph from Webb. Trifid pairs pink connections with a Hubble view. Both photos stay still while the map turns. Tall screens use a separate portrait crop. Under **Covers**, choose **Circle** or **Square**. Each choice takes effect immediately and leaves the other setting unchanged.
+Open **More options → Customization** just below your profile. Under **Theme**, choose **Classic**, **Neon**, **Carina** or **Trifid**. Soft clouds of dust pick up the theme color along the edges, leaving the center dark. With motion enabled, an occasional shooting star crosses the sky in all four themes. Carina pairs orange connections with a photograph from Webb. Trifid pairs pink connections with a Hubble view. Both photos stay still while the map turns. Tall screens use a separate portrait crop. Under **Covers**, choose **Circle** or **Square**. Each choice takes effect immediately and leaves the other setting unchanged.
 
 Choose English, Spanish or **Device language** in the header or More options. Automatic mode tries device preferences in order, falling back to Spanish. Switching languages keeps playback and scores intact. Titles and artist credits retain their original spelling. The [song language filter](src/core/song-language.js) operates independently.
 
@@ -148,7 +148,7 @@ The header and browser tab use the same orbital wave. Classic uses Sonexo red or
 1. Open Sonexo or select the logo to draw a song. With saved songs, each pair of home draws includes a random favorite or bookmark and a random related song outside your saved library, in random order. Refreshing a personal home suggestion draws again. Explicit selections and active loops keep their playback state. Guests and accounts without saved songs draw from Spotify's global Top 50. Select the badge to inspect the dated chart.
 2. Search by song, album or artist. The empty box shows up to ten recent selections, newest first. Clearing recent searches restores the Top 50. Published stream counts and chart rank break equivalent text matches when available. Otherwise provider order applies.
 3. Click a cover to center it. On touchscreens, tap once for the card and again to center it. Press ▶ to listen. You can explore another branch while the current recording continues.
-4. Drag to move. Zoom out to reveal more songs. In smaller catalogs, Sonexo spreads tracks across layers so the same recording never appears twice in view. If a branch runs out, Sonexo waits for pending results and tries other artists without changing your affinity settings. Direct links are stronger near the center. Inspect an indirect card to compare its score against the center and its parent. Gold marks the strongest eligible direct match.
+4. Drag to move. Zoom out to reveal more songs. In smaller catalogs, Sonexo spreads tracks across layers so the same recording never appears twice in view. If a branch runs out, Sonexo waits for pending results and tries other artists without changing your affinity settings. Direct links are stronger near the center. Inspect an indirect card to compare its score against the center and its parent. In **Songs**, the gold star marks the highest-scoring direct match. Check **Up next** for the playback choice.
 5. In **Compare**, choose two songs or two albums. Check how many criteria contributed, then adjust their weights. Double-click or double-tap a centered album to see its tracks. Use **View album → Play album** to start at track one.
 6. Choose **Shuffle Affinity** to refresh suggestions without interrupting playback. **Restore affinity** returns to the original selection. The back arrow retraces one step.
 7. Enable **∞ Affinity Loop** to follow eligible connections automatically. To choose a specific next track, inspect a cover and select the queue action or focus it and press **Shift+Enter**.
@@ -227,7 +227,7 @@ Songs have elliptical moon orbits. When enough candidates exist, each planet sta
 
 Open a song planet and hover over a moon or focus it with the keyboard. The moons hold still so you can choose **Play** or **Like**. Choose **Pause** to pause the song, or select the cover to see its details and explore its map.
 
-Zoom out or choose **Discover** to see the outer branches. As you zoom out, most moons shrink to points of light and then disappear. Larger collections make this change sooner. Zoom in, hover over a planet or focus it with the keyboard to see its moons again. The current song and the next track keep their controls.
+Zoom out or choose **Discover** to see the outer branches. In 3D, the dust curves with the paths from the Sun to your planets, even when you turn the galaxy edge-on. As you zoom out, most moons shrink to points of light and then disappear. Larger collections make this change sooner. Zoom in, hover over a planet or focus it with the keyboard to see its moons again. The current song and the next track keep their controls.
 
 In large collections, distant planets appear as selectable dots. Pink dots mark likes. Pan to bring another group into view. Sonexo prioritizes recommendations for up to 24 groups at a time. Albums, Genres and Artists keep their own views. Saving an album preserves it as a unit. Switching tabs keeps the queue.
 
@@ -237,9 +237,11 @@ In large collections, distant planets appear as selectable dots. Pink dots mark 
 
 ### Different artist
 
-Open **Adjust affinity** on the map or in My Orbit. On mobile, open **More options → Your music** and select **Adjust affinity** just below **Saved**. Pinch with two fingers to zoom on the map. Turn on **Different artist** and select **Apply**. If Tame Impala is playing and the two strongest choices are Tame Impala and MGMT, Loop selects MGMT. On the next step MGMT is excluded and Tame Impala is eligible again.
+Open **Adjust affinity** on the map or in My Orbit. On mobile, use **More options → Your music → Adjust affinity**. Turn on **Different artist** and select **Apply**. After Tame Impala plays, Sonexo waits until you’ve heard **ten other distinct main artists** before suggesting Tame Impala again. MGMT counts once even if you play two MGMT songs.
 
-This option defaults to off. Both views share the switch, eight weights, presets and language filter. Changes update **Next** without restarting playback. Manual choices take priority. If no eligible match remains, the route ends.
+New song maps and **Shuffle Affinity** skip recent artists and recommend at most one track per main artist. The map also skips the last ten distinct artists you centered, even when you browse without audio. **Origin** keeps a way back. Affinity Loop, My Orbit’s loop and automatic YouTube PiP suggestions follow the same rule. You can still queue any artist manually. Once that track starts, the wait for that artist starts over.
+
+The switch is off by default. Both views share it, the eight weights, presets and language filter. Applying changes updates **Up next** while the current song plays. If no eligible match remains, the loop ends and suggests adjusting the filter.
 
 ### 3D navigation
 
@@ -453,7 +455,7 @@ At genre weight 70 or higher, generic instruments across unrelated genres count 
 3. **Track evidence.** When tempo, lyrics or composition are active, require an enabled track signal such as a gap ≤ 10 BPM, a supported double pulse within 6 BPM of twice the slower tempo, shared instrumentation, lyric themes ≥ 25%, sequence or progression ≥ 50%, or structure ≥ 80%.
 4. **Catalog estimate.** Distinct external releases without instrumental profiles or comparable tempo, chord, progression or structure data can qualify with style and genre both ≥ 75% and total ≥ 80%. The card labels this estimate.
 
-The star stays tied to the first layer. If no song meets the filled-star requirements, an outline marks the best positive valid direct match. No valid links means no star. Expanded albums highlight the best numbered track and suggestion pair. Loop highlights the next eligible candidate.
+In **Songs**, the star goes to the valid direct link with the highest unrounded score. Exact ties favor stronger evidence, then stable map order. The winner gets an outline if it lacks the evidence for a filled star. When data is incomplete, the detail panel shows how many active criteria could be compared. With no valid direct links, the star disappears. Listening history and queue choices leave the star in place. Expanded albums highlight the best numbered track and suggestion pair.
 
 ### Recording versions
 
@@ -461,7 +463,7 @@ The [version filter](src/core/versions.js) normalizes the main artist and title,
 
 ### Why the network changes
 
-A and B can have a symmetric score and different competitors. Sonexo starts with one candidate per album and prioritizes star eligibility, score and the number of matching musical criteria. When equally rated tracks share just one musical criterion, the reference song breaks the tie reproducibly. Sonexo varies primary artists, fills up to eight slots and orders the selected covers by match strength. Automatic recommendations skip titles marked as intros, skits, interludes or outros. **Origin** retains the return link for like types. Loop excludes that origin.
+A and B can have a symmetric score and different competitors. Sonexo starts with one candidate per album, varies primary artists, fills up to eight slots and orders the selected covers by match strength. When equally rated tracks share just one musical criterion, the reference song breaks the tie reproducibly. Automatic recommendations skip titles marked as intros, skits, interludes or outros. **Origin** retains the return link for like types. Loop excludes that origin.
 
 ListenBrainz contributes candidates that Sonexo scores locally. Acoustic comparison uses a separate scale. Tempo weighs twice as much as onset, danceability or dynamic complexity. Matching key and mode weigh 0.35 when both are known. Tempo and at least one rhythmic or dynamic measure are required. The filled star still requires local musical evidence.
 
@@ -471,7 +473,9 @@ ListenBrainz contributes candidates that Sonexo scores locally. Acoustic compari
 
 Select **Genres** to follow a style or search by English or Spanish name or alias. Try Latin → Tropical → Bachata → Urban Bachata. Parent genres include their descendants. Cross-links such as Post-rock to Shoegaze allow navigation without merging repertoires.
 
-Each of the 101 genres and subgenres has a distinct [icon](src/shared/icons.js). Follow the maracas for Latin music, the palm tree for Tropical music and the guitar for Bachata. The same symbols appear in search, the song panel and My Orbit. Read the text below each node to see how it relates to the center. The 14 CarPlay genres use native system symbols.
+**Where genres come from.** The map and My Orbit use the Apple Music category for the track when available, with the release category as a fallback. Sonexo adds editorial detail such as bachata and merengue on a tropical album. Spotify charts supply rankings and play counts. A style can help explain a recommendation without changing the genre. For example, [Blinding Lights](https://www.sonexo.app/#ejemplo=blinding-lights) opens **R&B** because Apple lists [After Hours](https://music.apple.com/us/album/after-hours/1499385848) under R&B/Soul. Its synth-pop and new wave influences still help find similar songs.
+
+Each of the 104 genres and subgenres has a distinct [icon](src/shared/icons.js). Follow the maracas for Latin music, the palm tree for Tropical music and the guitar for Bachata. The same symbols appear in search, the song panel and My Orbit. Read the text below each node to see how it relates to the center. The 14 CarPlay genres use native system symbols.
 
 Select the center to filter tracks by title, artist or album. The [genre directory](server/genre-catalog.js) combines up to 100 iTunes entries and 50 unique ListenBrainz IDs. The browser also checks up to 30 MusicBrainz results for matching tags with positive votes. Results overlap. Tags attach to recordings and late responses cannot replace a new selection. A failed request differs from an empty search. Retry or visit the parent genre. **Surprise me** picks another node with songs.
 
@@ -489,13 +493,13 @@ $$
 q = -\log(1-U)\frac{(1+2a)^2}{s^3}
 $$
 
-Choose the lowest value, remove that track and repeat. Previously seen candidates fill remaining slots only after fresh ones run out. History retains up to 48 reference and weight combinations. The first shuffle saves the original choice for restoration across subsequent shuffles.
+Choose the lowest value, remove that track and repeat. With [Different artist](#different-artist) on, skip further tracks by that artist for this draw. Previously seen candidates fill remaining slots only after fresh ones run out. History retains up to 48 reference and weight combinations. The first shuffle saves the original choice for restoration across subsequent shuffles.
 
 ### Affinity Loop and alternatives
 
-The [session controller](src/features/player/affinity-loop.js) separates a confirmed song from a loading candidate. The [next-track selector](src/features/player/next-in-loop.js) excludes the reference, origin, scheduled recordings and failed attempts. It can expand the search before accepting less evidence. The queue, animation and indicator use the same selection.
+The [next-track selector](src/features/player/next-in-loop.js) checks the visible direct links in one pass. It takes the highest score left after skipping the reference, origin, recently heard or scheduled recordings, failed attempts and songs ruled out by the language or artist filter. It searches the wider catalog only when no visible choice remains. A manual queue choice takes priority.
 
-The winning song and up to five alternatives all use the same branch origin. During Loop, visited and unavailable tracks are excluded. Selecting an alternative centers it at the current scale. Press ▶ to play. See [Different artist](#different-artist) and [queue logic](docs/README.md#shuffle-and-loop).
+Before starting Affinity Loop, open the star in **Songs** to see which direct match would play next. The panel previews the choice without reserving it. If the starred song is eligible, Loop plays it. Otherwise, the panel explains why and identifies the next eligible match or tells you Loop will search the catalog. Switching Loop on or off keeps the star and its percentage in place, even when the next song comes from the catalog. The panel also compares up to five alternatives with the same source. See [Different artist](#different-artist) and [queue logic](docs/README.md#advance-without-repeats).
 
 ## Map engine
 
@@ -507,7 +511,7 @@ Each cover is an HTML button. SVG curves share `#plane` with those buttons. The 
 |---|---|
 | `records[i]` | Item `v`, parent index, depth, local `x,y`, size `s`, label width `l` and relationship data |
 | `bands[d]` | Indices in a layer |
-| `leaders[d]` | Best eligible index or −1 when no link qualifies |
+| `leaders[d]` | Index of the layer’s best match or −1 when there is none |
 
 [Origin](src/features/map/origin.js) keeps the parent when reference types match. A return path without evidence can carry `linked: false` and score zero. [History](src/features/map/history.js) keeps up to five graphs without visual elements across 80 steps. [Navigation](src/features/map/navigation.js) reuses a graph when dimensions and weights match.
 
@@ -753,7 +757,7 @@ Simulated service tests cover responses and failures. Real subscriptions, territ
 | Symptom | Check |
 |---|---|
 | Old ranking | Compare the badge date with `/api/chart` and the source. |
-| No star | Check language, active criteria, positive direct links and remaining unplayed candidates. |
+| No star in Songs | Check the language filter and active criteria. The map needs a valid direct link with a positive score. |
 | Text cover | The image is loading or unavailable. The score uses musical data. |
 | Only a preview | Check provider, site authorization and edition. External player sessions are independent. |
 | Language resets | Check local storage permission for the domain. |

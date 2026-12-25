@@ -34,7 +34,7 @@ const seasonalTracks = [
   {
     id:'720861443', title:'Wrapped In Red', artist:'Kelly Clarkson',
     year:2013, storeGenre:'Christmas: Pop',
-    tracks:['Underneath the Tree'], storeIds:{'underneath the tree':720861445},
+    tracks:['Underneath the Tree'], storeIds:{'underneath the tree':720861445}, storeGenres:{'underneath the tree':'Holiday'},
     tags:['navidad','pop','coros','campanas','saxofón','baile'],
     profileGenres:['pop','música navideña','soul'],
     topics:['navidad','amor','soledad','compañía'],
@@ -64,7 +64,7 @@ const seasonalTracks = [
   {
     id:'1358462130', title:'Jingle Bell Rock / Captain Santa Claus (And His Reindeer Space Patrol) - Single',
     artist:'Bobby Helms', year:1957, storeGenre:'Christmas: Classic',
-    tracks:['Jingle Bell Rock'], storeIds:{'jingle bell rock':1358462132},
+    tracks:['Jingle Bell Rock'], storeIds:{'jingle bell rock':1358462132}, storeGenres:{'jingle bell rock':'Holiday'},
     tags:['navidad','guitarras','campanas','baile','coros'],
     profileGenres:['música navideña','rock and roll','country'],
     topics:['navidad','fiesta','baile'],

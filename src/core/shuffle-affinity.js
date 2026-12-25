@@ -2,6 +2,7 @@
 // pistas individuales para poder descubrir más de una canción de cada álbum.
 function shuffleAffinity(seed,current,seen,limit=8,random=Math.random,extra=[]){
  if(!seed?.t||!(limit>0))return [];
+ const accept=mapArtistFilter(seed);
  const excluded=new Set([affinityKey(seed)]),visible=new Map(),candidates=new Map();
  for(const row of current){
   const key=affinityKey(row.v);
@@ -11,10 +12,10 @@ function shuffleAffinity(seed,current,seen,limit=8,random=Math.random,extra=[]){
  function consider(v){
   if(!v?.t||interlude(v.t)||v.a.id===seed.a.id)return;
   const title=affinityKey(v);
-  if(excluded.has(title)||!allowsSong(seed,v))return;
+  if(excluded.has(title)||accept&&!accept(v)||!allowsSong(seed,v))return;
   const score=linkedScore(seed,v);
   if(score>0&&score>(candidates.get(title)?.score??0))
-   candidates.set(title,{v,key:keyOf(v),title,score,artist:clean(v.artist)});
+   candidates.set(title,{v,key:keyOf(v),title,score,artist:affinityOtherArtist?primaryArtistKey(v):clean(v.artist)});
  }
  // Las filas externas aportan grabaciones, no puntuaciones de otra escala.
  for(const row of extra)consider(row.v);
@@ -44,12 +45,14 @@ function shuffleAffinity(seed,current,seen,limit=8,random=Math.random,extra=[]){
   // Sorteo sin reemplazo. Una repetición de artista pierde prioridad, sin
   // eliminar los géneros en los que solo hay uno o dos artistas disponibles.
   while(rows.length&&selected.length<limit){
-   let best=Infinity,index=0;
+   let best=Infinity,index=-1;
    for(let i=0;i<rows.length;i++){
     const {score,artist}=rows[i],uses=artists.get(artist)||0;
+    if(affinityOtherArtist&&uses)continue;
     const rank=-Math.log1p(-random())*(1+2*uses)**2/score**3;
     if(rank<best){index=i;best=rank}
    }
+   if(index<0)break;
    const [next]=rows.splice(index,1);
    artists.set(next.artist,(artists.get(next.artist)||0)+1);
    selected.push(next);

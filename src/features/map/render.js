@@ -35,6 +35,12 @@ function lightPath(i){
 function affinityPercentLabel(percent,acoustic){
  return percent+(acoustic?tr('% de afinidad acústica','% acoustic affinity'):tr('% de afinidad','% affinity'));
 }
+function mapPercent(p,source){
+ if(Number.isFinite(p.seedBpm))return Math.round(100*p.score);
+ // La ficha, la estrella y las líneas leen la misma puntuación de la capa.
+ if(p.parent===-1&&p.v.t&&p.linked===true&&p.score>0&&p.score<=24)return scorePercent(p.score);
+ return match(source,p.v,true).percent;
+}
 // Cada enlace compara sus dos extremos. La ficha también puede mostrar
 // la afinidad de una recomendación indirecta con el centro del mapa.
 function branchDetails(net,i){
@@ -44,7 +50,7 @@ function branchDetails(net,i){
  const acoustic=Number.isFinite(p.seedBpm)&&Number.isFinite(p.score);
  // Las pistas numeradas pertenecen al álbum, no son recomendaciones.
  // ListenBrainz puede devolver solo un orden, usar el comparador local.
- const percent=p.number?null:acoustic?Math.round(100*p.score):match(source,v,true).percent;
+ const percent=p.number?null:mapPercent(p,source);
  const affinity=p.number?tr('Pista ','Track ')+p.number:percent===null?tr('Sin datos de afinidad','No affinity data'):
   affinityPercentLabel(percent,acoustic);
  const count=p.criteria?.length;
@@ -54,6 +60,7 @@ function branchDetails(net,i){
  if(p.parent>=0)reasons.unshift(tr('Con «','With “')+source.title+tr('»','”'));
  if(Number.isFinite(p.lyricScore)&&weights.lyrics)reasons.push(tr('Letra','Lyrics')+' · '+Math.round(p.lyricScore*100)+'%');
  if(p.catalogOnly)reasons.unshift(tr('Según datos del catálogo','Based on catalog metadata'));
+ if(net.loopIndex===i)reasons.unshift(net.manualNext?tr('Siguiente en cola','Up next'):tr('Siguiente en Affinity Loop','Up next in Affinity Loop'));
  const context=reasons.join(' · ');
  let reference='';
  if(p.parent>=0&&!net.disc&&!net.artistTree&&!!net.root.t===!!v.t){
@@ -264,17 +271,35 @@ function overviewLabels(level,first,depth){
   if(tagWidth)el.style.setProperty('--tagW',tagWidth+'px');
  }
 }
+// Si el historial o la cola cambian el destino, señalarlo por separado.
+function markLoopTarget(i){
+ const prior=graph.records[graph.markedNext]?.el;
+ const el=graph.records[i]?.el;
+ if(prior===el&&graph.markedNext===i&&(!el||el.classList.contains('loopTarget')))return;
+ if(prior){
+  prior.classList.remove('loopTarget');
+  prior.querySelector('.loopNextMark')?.remove();
+  const btn=prior.querySelector('.coverlink');
+  btn.setAttribute('aria-label',btn.dataset.beforeQueue);
+ }
+ graph.markedNext=i;
+ if(!el)return;
+ const btn=el.querySelector('.coverlink');
+ btn.dataset.beforeQueue=btn.getAttribute('aria-label');
+ btn.setAttribute('aria-label',btn.dataset.beforeQueue+' · '+tr('Siguiente en cola','Up next'));
+ el.classList.add('loopTarget');
+ btn.insertAdjacentHTML('beforeend','<span class="loopNextMark" aria-hidden="true">'+ic('skip')+'</span>');
+}
 // La estrella siempre responde a la referencia elegida. Si la primera
 // capa ya no está montada, conservar una miniatura junto al centro.
 function showLeader(depth,force=false){
  const guided=graph.loopIndex!==undefined&&!graph.atlas;
- const manual=guided&&graph.manualNext;
- const next=graph.records[graph.loopIndex];
- // Una elección explícita puede ser el origen u otra rama ya escuchada.
- const i=manual?graph.loopIndex:guided?(next&&!next.origin&&(qualifies(next)||directSongMatch(next))?graph.loopIndex:-1)
-  :(graph.leaders[graph.artistTree&&depth?1:0]??-1);
+ const i=graph.leaders[graph.artistTree&&depth?1:0]??-1;
  const p=graph.records[i],old=graph.records[graph.leader];
  const badge=$('bestMatch');
+ const target=guided&&graph.loopIndex>=0&&graph.loopIndex!==i?graph.loopIndex:undefined;
+ if(graph.markedNext!==undefined&&graph.markedNext!==target)markLoopTarget(undefined);
+ if(target>=0&&old===p)markLoopTarget(target);
  const pin=graph.centerEl?.querySelector?.('.bestPin');
  if(!force&&pin&&old===p&&!p?.el&&graph.guided===guided)return;
  pin?.remove();
@@ -285,17 +310,17 @@ function showLeader(depth,force=false){
   const btn=old.el.querySelector('.coverlink');
   btn.setAttribute('aria-label',btn.dataset.originalLabel);
  }
+ if(target>=0&&old!==p)markLoopTarget(target);
  $('wires').querySelector('.wire.best')?.classList.remove('best');
  graph.guided=guided;graph.leader=i;
  badge.hidden=!p;
- const relative=!!p&&!manual&&!qualifies(p);
+ const relative=!!p&&!qualifies(p);
  badge.classList?.toggle('relativeMatch',relative);
  if(!p){
   if(typeof watchLeader==='function')watchLeader(null);
   return;
  }
- const label=manual?tr('Siguiente en cola','Up next'):guided?tr('Siguiente en Affinity Loop','Up next in Affinity Loop'):
-  relative?tr('Mayor afinidad disponible','Best available match'):tr('Mayor afinidad','Best match');
+ const label=relative?tr('Mayor afinidad disponible','Best available match'):tr('Mayor afinidad','Best match');
  const star='<span aria-hidden="true" class="winner'+(relative?' relativeMatch':'')+'">'+ic('star')+'</span>';
  if(p.el){
   const btn=p.el.querySelector('.coverlink');
@@ -315,7 +340,7 @@ function showLeader(depth,force=false){
   b.onfocus=()=>{if(b.matches(':focus-visible'))describeBranch(i,b)};
   graph.centerEl.append(b);loadArt(b);
  }
- if(badge.lastChild?.nodeType===3)badge.lastChild.textContent=manual?label:guided?tr('Siguiente más afín','Next best match'):tr('Mayor afinidad','Best match');
+ if(badge.lastChild?.nodeType===3)badge.lastChild.textContent=tr('Mayor afinidad','Best match');
  badge.title=label+' · '+p.v.title+' · '+p.v.artist;
  badge.setAttribute('aria-label',badge.title);
  if(typeof watchLeader==='function')watchLeader(graph.root?.t&&p.v.t?p.el:null);
@@ -490,7 +515,7 @@ function showBranches(continuous=false,automatic=false){
  $('live').textContent=tr('Mapa de ','Map of ')+cur.title+tr(' de ',' by ')+cur.artist+'. '+count+
   (count===1?tr(' conexión visible. ',' visible connection. '):tr(' conexiones visibles. ',' visible connections. '))+tr('Nivel ','Level ')+depth+'.';
 }
-function draw(animate=true,depth=-1,stored=null){
+function draw(animate=true,depth=-1,stored=null,arrival=null){
  if(motion.backgrounded)animate=false;
  // Reserve the song bar before projecting the first orbit, including on reload.
  let measured;
@@ -515,7 +540,7 @@ function draw(animate=true,depth=-1,stored=null){
  const planets=(carryOrbit||graph?.root===cur)&&graph.planetTime;
  if(atlas){
   graph=buildNetwork(atlas,w,h);g=graph.g;
- }else if(stored){
+ }else if(stored&&!stored.arrival){
   graph=stored;g=graph.g;
   // Cambiar de idioma reutiliza la red visible. Sus elementos se volverán
   // a crear en el idioma nuevo sin alterar la cámara ni los vecinos.
@@ -525,8 +550,10 @@ function draw(animate=true,depth=-1,stored=null){
   suggestionCache??=songBranches(active,cur.a);
   graph=albumLayout(w,h,active,suggestionCache,cur);g=graph.g;
  }else{
-  g=geometry(w,h,active.length,displayMode.tvScale);
-  graph=chartRoot(g,cur,active,w,h,cur.id===currentSample?.id?queuedNext?.id:null);
+  const direct=arrival||active;
+  g=geometry(w,h,direct.length,displayMode.tvScale);
+  graph=chartRoot(g,cur,direct,w,h,cur.id===currentSample?.id?queuedNext?.id:null);
+  if(arrival)graph.arrival=arrival.at(-1).v;
  }
  graph.g=g;visibleDepth=-1;
  graph.tagSize=Math.round(displayMode.tvScale*16);

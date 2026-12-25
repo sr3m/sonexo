@@ -121,6 +121,19 @@ test('El mapa conserva el pulso dorado con menos capas, luces y polvo en móvil'
  assert(small.background.innerHTML.length<full.background.innerHTML.length*.6);
 });
 
+test('La estrella fugaz se conserva en todos los temas sin iluminar el cielo entero',()=>{
+ const css=readFileSync(new URL('../src/features/motion/motion.css',import.meta.url),'utf8');
+ const themes=readFileSync(new URL('../src/styles/appearance.css',import.meta.url),'utf8');
+ assert.doesNotMatch(themes,/\.shootingStar[^{]*\{[^}]*display:\s*none/);
+ assert.doesNotMatch(css,/\.orbitLite[^{}]*\.shootingStar[^{}]*\{[^}]*animation-play-state:\s*paused/);
+ const sky=css.match(/^\.soundscape\s*\{([^}]+)\}/m)[1];
+ assert.doesNotMatch(sky,/^\s*opacity:/m);
+ assert.match(sky,/--sky-opacity:\s*\.1;/);
+ assert.match(css,/\.meteorEnabled \.shootingStar\s*\{\s*animation: meteorFlight/);
+ const peak=Number(css.match(/2\.8%\s*\{\s*opacity:\s*([\d.]+)/)[1]);
+ assert(peak>.1 && peak<=.3);
+});
+
 test('El pulso de la canción en móvil respeta el movimiento reducido, el ahorro y los equipos limitados',()=>{
  const f=fixture({mobile:true});
  assert(f.app.classList.contains('songPulse'));

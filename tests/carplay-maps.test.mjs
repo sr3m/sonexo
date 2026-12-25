@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {carMusicLinks, carPlayMaps} from '../scripts/ios-carplay.mjs';
+import {carGenres, carMusicLinks, carPlayMaps} from '../scripts/ios-carplay.mjs';
 import {youtubePicks} from '../src/data/youtube.js';
 
 const read = file => JSON.parse(readFileSync(new URL('../' + file, import.meta.url), 'utf8'));
@@ -14,6 +14,33 @@ test('The bundled CarPlay maps reproduce Sonexo’s default affinity ranking', (
   assert.deepEqual(bundled, maps, 'Refresh the maps with node scripts/ios-carplay.mjs');
   assert.equal(bundled.length, 12);
   assert.equal(new Set(bundled.map(([center]) => center.artist)).size, 12);
+});
+
+test('CarPlay classifies individual recordings with the genre map and explicit style lists', () => {
+  const genres = read('ios/Sonexo/CarGenres.json');
+  assert.deepEqual(genres, carGenres(), 'Refresh the genre index with node scripts/ios-carplay.mjs');
+  assert.equal(Object.keys(genres).length, 14);
+  const albums = new Map(read('src/data/catalog.json').map(a => [a.url, a]));
+  for (const discs of Object.values(genres)) {
+    assert.ok(Object.keys(discs).length);
+    for (const [url, indices] of Object.entries(discs)) {
+      assert.deepEqual(indices, [...new Set(indices)].sort((a, b) => a - b));
+      assert.ok(indices.length && indices.every(i => Number.isInteger(i) && albums.get(url)?.tracks[i]));
+    }
+  }
+  const titles = (style, album) => {
+    const a = [...albums.values()].find(a => a.title === album);
+    return (genres[style][a.url] || []).map(i => a.tracks[i]);
+  };
+  assert.deepEqual(titles('bachata', 'MOTOMAMI'), ['LA FAMA']);
+  assert.deepEqual(titles('merengue', 'Un Verano Sin Ti'), ['Después de la Playa']);
+  assert.deepEqual(titles('rock alternativo', 'After Hours'), []);
+  assert.deepEqual(titles('r&b', 'Fórmula, Vol. 1'), []);
+  assert.equal(titles('r&b', 'After Hours').length, 14);
+  assert.equal(titles('r&b', 'Dawn FM').length, 16);
+  assert.deepEqual(titles('funk', 'Dawn FM'), []);
+  assert.equal(titles('disco', 'Dawn FM').length, 16);
+  assert.equal(titles('metalcore', 'Heroine').length, 11);
 });
 
 test('Each offline map has a center and eight distinct catalog connections without album IDs', () => {

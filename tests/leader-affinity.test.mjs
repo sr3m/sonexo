@@ -5,12 +5,14 @@ import {readFileSync} from 'node:fs';
 import {engineFiles} from '../build.mjs';
 
 const read=f=>readFileSync(new URL('../src/'+f,import.meta.url),'utf8');
-const script=[...engineFiles,'features/map/render.js','features/settings/affinity.js'].map(read).join('\n');
+const script=[...engineFiles,'features/map/render.js','features/player/next-in-loop.js','features/player/affinity-loop.js',
+ 'features/settings/affinity.js'].map(read).join('\n');
 function setup(mobile=false){
  const view={},buttons={affinityDetail:{querySelector:()=>({focus(){}})}},visits=[],SEED=JSON.parse(read('data/catalog.json'));
- const env={SEED,matchMedia:()=>({matches:false}),phoneTabs:{matches:mobile},$:id=>buttons[id]??={},
+ const storage=new Map();
+ const env={SEED,localStorage:{getItem:key=>storage.get(key)},matchMedia:()=>({matches:false}),phoneTabs:{matches:mobile},$:id=>buttons[id]??={},
   ic:()=>'',sampleButton:()=>'',picture:()=>'',cap:s=>s,esc:s=>s,
-  go:(...args)=>visits.push(args),loadArt(){},syncPlayer(){},canQueueNext:()=>false,
+  go:(...args)=>visits.push(args),loadArt(){},syncPlayer(){},
   panel:{querySelector:s=>s==='.sample'?(buttons.sample??={}):null,querySelectorAll:()=>view.options},
   showPanel(title,icon,body){
    view.title=title;view.body=body;
@@ -19,7 +21,7 @@ function setup(mobile=false){
   }};
  const locale={language:'es'};
  const api=localizedModule(locale,...Object.keys(env),script+`
- let graph,cur,active,mode,loopOn,at=0,trail=[],loopVisited=new Set(),loopUnavailable=new Set();
+ let graph,cur,active,mode,at=0,trail=[],currentSample=null;
  function open(root,records,options={}){
   cur=root;graph={root,records,leader:0,...options.graph};active=options.active||records;
   mode=options.mode||'style';trail=[options.step||{}];loopOn=!!graph.guided;topMatch();
@@ -32,19 +34,37 @@ function setup(mobile=false){
  const song=title=>item(SEED.find(a=>a.tracks.includes(title)),title);
  return {open,item,related,match,keyOf,qualifies,loopVisited,loopUnavailable,affinityGroups,phone,song,weightBand};
  `)(...Object.values(env));
- return {...api,locale,SEED,view,visits,buttons};
+ return {...api,locale,SEED,view,visits,buttons,storage};
 }
 const direct=m=>({...m,parent:-1,depth:0});
 const byScore=(a,b)=>b.score-a.score;
 
+test('La ficha anticipa la misma pista antes de activar Loop sin reservarla ni cambiar la estrella',()=>{
+ const {open,song,related,view,storage,keyOf,loopVisited}=setup();
+ const root=song('MERCURIO'),rows=related(root).map(direct).slice(0,2);
+ const [winner,second]=rows;
+ open(root,rows);
+ assert.match(view.body,/Será la siguiente si activas Affinity Loop/);
+ storage.set('sonexo.v1.heardKeys',JSON.stringify([keyOf(winner.v)]));
+ open(root,rows);
+ assert(view.body.includes('Si activas Affinity Loop</b> · '+second.v.title));
+ assert.match(view.body,/evita repetir canciones ya escuchadas/);
+ assert.equal(loopVisited.size,0);
+ storage.set('sonexo.v1.heardKeys',JSON.stringify(rows.map(m=>keyOf(m.v))));
+ open(root,rows);
+ assert.match(view.body,/se buscará en el catálogo/);
+ assert.equal(loopVisited.size,0);
+ assert(view.body.includes('tabindex="-1">'+winner.v.title));
+});
+
 test('La ficha distingue el destino elegido de la mayor afinidad',()=>{
  const {song,related,open,view}=setup();
  const root=song('MERCURIO'),rows=related(root).map(direct).sort(byScore);
- open(root,rows,{graph:{guided:true,manualNext:true,leader:rows.length-1}});
- assert.equal(view.title,'Siguiente en cola');
- assert.match(view.body,/Affinity Loop seguirá desde ella/);
- assert.doesNotMatch(view.body,/mejor conexión disponible|estrella indica la mayor afinidad/);
- assert(view.options.some(row=>row.html.includes(rows[0].v.title)));
+ open(root,rows,{graph:{guided:true,manualNext:true,leader:0,loopIndex:rows.length-1}});
+ assert.equal(view.title,'Mayor afinidad');
+ assert.match(view.body,/Elegiste esta canción para la cola/);
+ assert(view.body.includes('Siguiente en cola</b> · '+rows.at(-1).v.title));
+ assert(view.body.includes('tabindex="-1">'+rows[0].v.title));
 });
 
 test('MERCURIO muestra Moscow Mule al 74 % y explica la estrella de contorno',()=>{
@@ -88,7 +108,8 @@ test('La afinidad relativa solo se ofrece para una canción directa con vínculo
  assert.equal(winner([{...row}],{atlas:{kind:'genres'}}),-1);
  assert.equal(winner([{...row}],{root:{...root,t:''}}),-1);
  assert.equal(winner([{...row,score:5},{...row,score:8}]),1);
- assert.equal(winner([{...row,score:21},{...row,score:14,starEligible:true}]),1);
+ assert.equal(winner([{...row,score:21},{...row,score:14,starEligible:true}]),0);
+ assert.equal(winner([{...row,score:14},{...row,score:14,starEligible:true}]),1);
 });
 
 test('El mapa móvil puntúa todas las sugerencias antes de elegir dos o cuatro portadas',()=>{
@@ -105,7 +126,7 @@ test('El mapa móvil puntúa todas las sugerencias antes de elegir dos o cuatro 
    const {records,leaders}=phone(root,rows,height);
    assert.equal(records.length,count);
    const winner=records[leaders[0]];
-   assert.equal(winner.v,ranked[0].v);
+   assert.equal(winner.v,[...rows].find(row=>ranked.find(m=>m.v===row.v).score===ranked[0].score).v);
    assert.equal(winner.score,ranked[0].score);
    assert.equal(qualifies(winner),title==='Yellow');
    for(const [i,row] of rows.entries())if(row.origin||row.planned)assert.equal(records[i].v,row.v);
@@ -120,6 +141,19 @@ test('Cuando el reproductor reduce el mapa se conservan el origen y la canción 
  const {records}=phone(root,rows,230,chosen.id);
  assert.deepEqual(records.map(row=>row.v),[rows[0].v,chosen]);
  assert.equal(rows.at(-1).v,chosen);
+});
+
+test('Cuatro espacios conservan la mejor afinidad aunque la cola elija otra portada',()=>{
+ const {song,related,phone}=setup();
+ const root=song('Yellow'),ranked=related(root).map(direct).sort(byScore);
+ const best=ranked[0],chosen=ranked.at(-1),origin={...ranked[1],origin:true};
+ for(const rows of [[chosen,origin,ranked[2],ranked[3],best],[ranked[2],origin,ranked[3],best,chosen]]){
+  const {records,leaders}=phone(root,rows,339,chosen.v.id);
+  assert.equal(records.length,4);
+  assert.equal(records[leaders[0]].v,best.v);
+  assert(records.some(p=>p.v===chosen.v));
+  assert(records.some(p=>p.origin&&p.v===origin.v));
+ }
 });
 
 test('El detalle mantiene los motivos, muestra el porcentaje real y ordena las cinco siguientes opciones',()=>{
@@ -144,7 +178,7 @@ test('El detalle mantiene los motivos, muestra el porcentaje real y ordena las c
 
 test('En móvil se comparan varias canciones con el mismo origen sin navegar hasta pedir el mapa',()=>{
  const {open,song,related,match,buttons,view,visits}=setup(true);
- const root=song('MERCURIO'),[best,...choices]=related(root,20);
+ const root=song('MERCURIO'),[best,...choices]=related(root,20).sort(byScore);
  open(root,[best,...choices].map(direct));
  const options=view.options;
  assert.equal(options.length,5);
@@ -190,20 +224,22 @@ test('La ficha móvil respeta el porcentaje acústico y los motivos propios de c
  assert.equal(visits.length,0);
 });
 
-test('Affinity Loop completa desde el catálogo sin origen, escuchadas, fallidas ni versiones repetidas',()=>{
+test('La ficha conserva el ranking del mapa al saltar escuchadas y fallidas, sin duplicar versiones',()=>{
  const {open,item,SEED,related,loopVisited,loopUnavailable,keyOf,visits,view}=setup();
  const root=item(SEED[0],SEED[0].tracks[1]);
  const [best,origin,heard,failed,next]=related(root,24);
  const live=item(next.v.a,next.v.title+' (Live)');
  assert.equal(keyOf(live),keyOf(next.v));
- loopVisited.add(keyOf(heard.v));loopUnavailable.add(keyOf(failed.v));
- open(root,[best,{...origin,origin:true},heard,failed,next,{...next,v:live}].map(direct),{graph:{guided:true}});
- assert.equal(view.title,'Siguiente más afín');assert.equal(view.options.length,5);
+ loopVisited.add(keyOf(best.v));loopVisited.add(keyOf(heard.v));loopUnavailable.add(keyOf(failed.v));
+ open(root,[best,{...origin,origin:true},heard,failed,next,{...next,v:live}].map(direct),{graph:{guided:true,loopIndex:4}});
+ assert.equal(view.title,'Mayor afinidad');assert.equal(view.options.length,4);
+ assert.match(view.body,/evita repetir canciones ya escuchadas/);
+ assert(view.body.includes('Siguiente en cola</b> · '+next.v.title));
  for(const row of view.options)row.onclick();
  const ids=new Set(visits.map(args=>keyOf(args[0])));
- assert.equal(ids.size,5);
- for(const excluded of [root,best.v,origin.v,heard.v,failed.v])assert(!ids.has(keyOf(excluded)));
- assert(ids.has(keyOf(next.v)));
+ assert.equal(ids.size,4);
+ for(const excluded of [root,best.v])assert(!ids.has(keyOf(excluded)));
+ for(const visible of [origin,heard,failed,next])assert(ids.has(keyOf(visible.v)));
 });
 
 test('Al explorar una rama exterior se usa su propia pista de origen',()=>{
@@ -251,7 +287,7 @@ test('Cambiar de idioma mantiene la estrella, los cinco resultados y sus porcent
   const scores=view.options.map(r=>r.percent);
   assert.equal(scores.length,5);
   locale.language='en';show();
-  assert.equal(view.title,guided?'Next best match':'Best match');
+  assert.equal(view.title,'Best match');
   assert(view.body.includes('More matches'));
   assert(view.body.includes('shared criteria'));
   assert(view.body.includes(percent+'% affinity'));

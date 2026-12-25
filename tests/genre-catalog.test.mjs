@@ -39,11 +39,55 @@ test('Jazz combina la lista de iTunes y la selección de ListenBrainz en un solo
  assert.deepEqual(a.data,b.data);
  assert.deepEqual(a.data.results.map(t=>t.source),['apple','lb']);
  assert.equal(a.data.results[0].collectionId,98999);
+ assert.equal(a.data.results[0].primaryGenreName,'jazz');
  assert.equal(a.data.results[0].artworkUrl100,'');
  assert.equal(a.data.results[1].title,'Arena');
  assert.equal(a.data.results[1].release,release);
  assert.equal(urls.length,3);
  assert.match(a.headers['Vercel-CDN-Cache-Control'],/s-maxage=900/);
+});
+
+test('La lista de Rock respeta la categoría de cada pista aunque el feed sea válido',async t=>{
+ const entry=attributes=>({...chart,category:{attributes}});
+ t.mock.method(globalThis,'fetch',async path=>{
+  const u=new URL(path);
+  if(u.hostname==='api.listenbrainz.org')return Response.json([]);
+  assert.match(u.pathname,/genre=21\/json/);
+  return Response.json({feed:{id:{label:path},entry:[
+   entry({'im:id':'15',label:'R&B/Soul'}),entry({'im:id':'15'}),entry({term:'Pop'}),
+   entry({'im:id':'21',label:'R&B/Soul'}),entry({'im:id':'21',label:'Rock'})
+  ]}});
+ });
+ const res=await request('genre=Rock');
+ assert.deepEqual(res.data.results.map(row=>row.primaryGenreName),['Rock']);
+});
+
+test('R&B conserva el nombre R&B/Soul de Apple y descarta filas sin categoría de otra lista',async t=>{
+ t.mock.method(globalThis,'fetch',async path=>{
+  const u=new URL(path);
+  if(u.hostname==='api.listenbrainz.org')return Response.json([]);
+  assert.match(u.pathname,/genre=15\/json/);
+  return Response.json({feed:{id:{label:path.replace('genre=15','genre=21')},entry:[
+   chart,{...chart,category:{attributes:{'im:id':'15',term:'R&B/Soul'}}}
+  ]}});
+ });
+ const res=await request('genre=R%26B');
+ assert.deepEqual(res.data.results.map(row=>row.primaryGenreName),['R&B/Soul']);
+});
+
+test('Si la lista solo trae categorías ajenas, la búsqueda acepta el alias exacto de Apple',async t=>{
+ const base={kind:'song',artistName:'Brisa',trackName:'Norte',collectionName:'Este',trackId:123,collectionId:345};
+ t.mock.method(globalThis,'fetch',async path=>{
+  const u=new URL(path);
+  if(u.hostname==='api.listenbrainz.org')return Response.json([]);
+  if(u.pathname.includes('/rss/'))return Response.json({feed:{id:{label:path},entry:[
+   {...chart,category:{attributes:{label:'Rock'}}}
+  ]}});
+  assert.equal(u.searchParams.get('term'),'hip hop');
+  return Response.json({results:['Hip-Hop/Rap','Alternative Hip Hop','Rock'].map(primaryGenreName=>({...base,primaryGenreName}))});
+ });
+ const res=await request('genre=Hip+hop');
+ assert.deepEqual(res.data.results.map(row=>row.primaryGenreName),['Hip-Hop/Rap']);
 });
 
 test('Post-rock no hereda la lista de Rock ni canciones que solo coinciden por título',async t=>{

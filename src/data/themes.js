@@ -1,3 +1,7 @@
+function trackStoreGenre(a,t){
+ const value=t&&a?.storeGenres?.[clean(t)];
+ return typeof value==='string'?value.trim():'';
+}
 // Etiquetas editoriales del catálogo inicial, en el orden de cada edición.
 // Cada cadena representa una pista. La cadena vacía indica que no se asignó
 // un tema, por ejemplo en piezas instrumentales. No se almacenan letras.
@@ -131,7 +135,7 @@ const {lyricalThemes,musicalGenres,editorialGenres}=(()=>{
    'desamor|celos|nostalgia','enamoramiento|incertidumbre','superación|esperanza|amor propio'
   ]],
   // The Weeknd · After Hours
-  ['pop|synth pop|r&b|new wave',[
+  ['r&b|pop|synth pop|new wave',[
    'soledad|excesos|identidad','culpa|ruptura','culpa|relación conflictiva',
    'ruptura|aceptación','fama|pasado|ambición','fama|excesos|huida',
    'excesos|dinero|soledad','adicción|soledad','noche|soledad|anhelo',
@@ -139,7 +143,7 @@ const {lyricalThemes,musicalGenres,editorialGenres}=(()=>{
    'arrepentimiento|soledad|reconciliación','adicción|dolor'
   ]],
   // The Weeknd · Dawn FM
-  ['pop|synth pop|r&b|disco',[
+  ['r&b|pop|synth pop|disco',[
    'muerte|transición','adicción|dependencia','deseo|amor no correspondido',
    'deseo|peligro','independencia|compromiso','familia|infancia|pérdida',
    'arrepentimiento|desamor|paso del tiempo','fama|compromiso',
@@ -263,10 +267,15 @@ const {lyricalThemes,musicalGenres,editorialGenres}=(()=>{
  function musicalGenres(a,t=''){
   const curated=editorialGenres(a,t);
   if(curated)return curated;
-  const data=catalogTopics[a?.i];
-  if(data)return data.genres;
+  const data=catalogTopics[a?.i],store=trackStoreGenre(a,t);
+  if(data)return store?[store.toLowerCase()]:data.genres;
   if(typeof t==='string'&&t&&a){
-   const title=clean(t),store=a.storeGenres?.[title],tags=a.trackGenres?.[title];
+   const tags=a.trackGenres?.[clean(t)];
+   // Las etiquetas de una consulta anterior no sustituyen el género
+   // publicado al volver a abrir una canción de la biblioteca.
+   if(a.origin==='apple'&&(store||a.storeGenre)&&!a.profileGenres){
+    return [(store||a.storeGenre).toLowerCase().trim()];
+   }
    if(store||Array.isArray(tags)&&tags.length){
     const labels=[store,...(Array.isArray(tags)?tags:[])].filter(tag=>typeof tag==='string'&&tag.trim());
     if(labels.length)return unique(labels.map(tag=>tag.toLowerCase().trim()));

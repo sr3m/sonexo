@@ -122,7 +122,7 @@ const galaxies=(()=>{
   const root=decodeTrack(data[0]);
   const edges=data[1].map(([track,score,origin,starEligible,criteria,linked])=>{
    const v=decodeTrack(track);
-   return {...match(root,v),score:score/1000,origin,starEligible,criteria,linked};
+   return {...match(root,v),score:score/1000,origin,starEligible,criteria,linked,lyricsRevision:undefined};
   });
   go(root,true,null,false,null,true,edges);
   if(!initial)followServiceSelection(root);
