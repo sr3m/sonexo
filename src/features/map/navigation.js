@@ -56,7 +56,6 @@ function go(v,push=true,start=null,disc=false,via=null,resetZoom=false,shared=nu
  }
  if(push&&v.t&&!disc&&!via&&!resetZoom&&!graph.atlas&&typeof followServiceSelection==='function')followServiceSelection(v);
  if(disc||stored||refreshLyrics||selection||graph.atlas)return;
- if(v.t&&v.a.i==null&&active.length<5)listen(id,false);
  if(!v.t&&v.a.mbid&&v.a.i==null&&active.length<5)moreAlbums(v,id);
  if(v.a.i==null&&v.a.storeArtist&&active.length<5&&!v.t){
    apple('lookup',{id:v.a.storeArtist,entity:'album',limit:15}).then(res=>{
@@ -81,18 +80,15 @@ async function listen(id=renderId,manual=true){
     artists.add(key);return true;
    });
   }
+  // Las grabaciones ya están en el catálogo. Conservar la escala de
+  // afinidad y completar el mapa sin sustituirlo por una lista más corta.
+  if(!manual&&active.some(m=>m.linked)){
+   if(active.length<8)expandSongMap();
+   return;
+  }
   if(!matches.length)throw Error('empty');
   const rows=keepOrigin(v,matches.slice(0,8),trail[at]?.origin,true);
-  // Una búsqueda automática no debe borrar afinidades verificables con
-  // resultados que solo tienen un recuento de escuchas.
-  if(!manual&&active.some(m=>m.linked!==false&&m.score>0)){
-   const hasStar=active.some(qualifies);
-   if(!rows.some(m=>{
-    if(m.origin)return false;
-    const local=match(v,m.v);
-    return hasStar?qualifies(local):local.linked;
-   }))return;
-  }
+  if(!manual&&rows.length<=active.length)return;
   mode='community';active=rows;draw();notify(tr('Conexiones de ListenBrainz','ListenBrainz connections'));
  }catch{
   if(id!==renderId)return;

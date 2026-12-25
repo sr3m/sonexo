@@ -56,10 +56,6 @@ const scripts = [
   'features/library/soundcloud.js',
   'features/player/music-services.js',
   'features/player/player.js',
-  'data/related-releases.js',
-  'data/seasonal.js',
-  'data/chart-artists.js',
-  'data/chart-global.js',
   'features/charts/global.js',
   'features/map/viewport.js',
   'features/map/leader-visibility.js',
@@ -278,7 +274,8 @@ self.postMessage(textures,textures);`);
     "const $=id=>document.getElementById(id), app=document.querySelector('main');",
     // Agrupar las tablas que comparten artistas y títulos para que gzip
     // pueda reutilizarlos sin añadir solicitudes ni procesarlos al arrancar.
-    bundle(['data/youtube.js']),
+    bundle(['data/related-releases.js','data/seasonal.js','data/chart-artists.js',
+      'data/chart-global.js','data/youtube.js']),
     'const spotifyTracks = ' + JSON.stringify(JSON.parse(source('data/spotify-tracks.json'))) + ';',
     'const SEED = ' + JSON.stringify(catalog) + ';',
     'const streamSources = ' + JSON.stringify(JSON.parse(source('data/stream-reports.json'))) + ';',

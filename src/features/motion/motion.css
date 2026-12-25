@@ -57,7 +57,7 @@ main.calmSky #plane.wide ~ .galacticMist > img { animation: none }
   to { opacity: calc(.95 * var(--sky-opacity)); translate: .6% .4% }
 }
 @keyframes skyDrift {
-  from { transform: translate3d(-1%, -.7%, 0) scale(1.01) }
+  from { transform: translate3d(-1%, -.7%, 0) scale(1.035) }
   to { transform: translate3d(1.4%, 1.1%, 0) scale(1.055) }
 }
 /* Girar la bruma en vertical conserva su proporción sin recortar una esquina. */
@@ -70,6 +70,19 @@ main.calmSky #plane.wide ~ .galacticMist > img { animation: none }
     translate: -50% -50%;
     rotate: -90deg;
   }
+}
+.twinkle {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: #eff5ff;
+  box-shadow: 0 0 4px #a9ccff;
+  opacity: .12;
+}
+@keyframes twinkle {
+  45% { opacity: .52 }
+  70% { opacity: .19 }
 }
 .shootingStar {
   position: absolute;
@@ -103,11 +116,22 @@ main.calmSky #plane.wide ~ .galacticMist > img { animation: none }
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .meteorEnabled .shootingStar { animation: meteorFlight 13s 2.2s linear infinite }
+  .skyMotion .shootingStar { animation: meteorFlight 13s 2.2s linear infinite }
+  .skyMotion .twinkle { animation: twinkle ease-in-out infinite }
+  /* Sumar la deriva al encuadre vertical y a la proyección de la cámara. */
+  @supports (animation-composition: add) {
+    main.skyMotion::before { animation: skyDrift 32s -12s ease-in-out infinite alternate; animation-composition: add }
+    .skyMotion .orbitDust { animation: dustDrift 34s -17s ease-in-out infinite alternate; animation-composition: add }
+  }
 }
-main:is(.sleeping,.orbitGesture,:has(> #stage:is(.drag,.gesturing,.quickMap))) .soundscape :is(.shootingStar,svg,.starSheet),
-main:is(.sleeping,.orbitGesture,:has(> #stage:is(.drag,.gesturing,.quickMap))) .soundscape .sky > img {
-  animation-play-state: paused;
+@keyframes dustDrift {
+  from { transform: rotate(-1.6deg) scale(.976) }
+  to { transform: rotate(1.6deg) scale(1.024) }
+}
+main:is(.sleeping,.orbitGesture,:has(> #stage:is(.drag,.gesturing,.quickMap))) {
+  &::before, & .orbitDust, & .soundscape :is(.twinkle,.shootingStar,svg,.starSheet,.sky > img) {
+    animation-play-state: paused;
+  }
 }
 
 /* La luz de Mi Órbita se centra en la portada, sin incluir su rótulo.
@@ -255,6 +279,7 @@ main.backgrounded #plane * {
 
 /* En el modo ligero solo se detienen las capas grandes del cielo.
    La estela pequeña termina su recorrido sin quedar inmóvil en pantalla. */
+main.orbitLite::before,
 main.orbitLite .soundscape :is(svg,.starSheet),
 main.orbitLite .soundscape .sky > img,
 main.orbitLite #plane.wide ~ .galacticMist > img {

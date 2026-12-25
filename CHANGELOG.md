@@ -22,6 +22,8 @@
 - **Important** Improve song affinity with genre aliases, independent evidence for stars, half-time and double-time pulses, recurring progressions and lyrics that resist repetition.
 - **Minor** Keep a subtle shooting star visible across all four map themes without brightening the clouds.
 - **Minor** Curve the dust in My Orbit with the planetary paths and preserve the galaxy's depth when viewed edge-on.
+- **Minor** Give each theme subtle color accents, let the dust drift and keep distant stars twinkling and meteors visible in Discover.
+- **Minor** Fill sparse song maps with locally scored genre matches and show more recommendations on phones and at the first zoom.
 
 ## 1.1.12 · 2026-12-24
 

@@ -100,7 +100,7 @@ function tagGenreTrack(v,tag){
  }
  return v;
 }
-async function directoryTracks(node,dead,refresh){
+async function directoryTracks(node,dead,refresh,limit=150){
  const tag=node.tag||node.name;
  const endpoint=location.hostname.endsWith('.chatgpt.site')?'https://sonexo-music.vercel.app/api/search':'./api/search';
  const url=endpoint+'?'+new URLSearchParams({genre:tag.toLowerCase()});
@@ -130,6 +130,7 @@ async function directoryTracks(node,dead,refresh){
   if(!a||!title)continue;
   const v=item(a,title);
   if(node.accepts?.(v)!==false)songs.push(row.source==='apple'&&row.primaryGenreName?v:tagGenreTrack(v,tag));
+  if(songs.length>=limit)break;
  }
  return songs;
 }

@@ -27,7 +27,7 @@ function setup(mobile=false){
   mode=options.mode||'style';trail=[options.step||{}];loopOn=!!graph.guided;topMatch();
  }
  function phone(root,rows,h,queuedId){
-  const net=chartRoot(phoneGeometry(390,h,rows.length),root,rows,390,h,queuedId);
+  const net=chartRoot(phoneGeometry(390,h,rows.length,true),root,rows,390,h,queuedId);
   initLayers(net);
   return net;
  }
@@ -141,6 +141,27 @@ test('Cuando el reproductor reduce el mapa se conservan el origen y la canción 
  const {records}=phone(root,rows,230,chosen.id);
  assert.deepEqual(records.map(row=>row.v),[rows[0].v,chosen]);
  assert.equal(rows.at(-1).v,chosen);
+});
+
+test('La ficha móvil completa cinco alternativas solo con la selección directa que recortó el visor',()=>{
+ const {song,related,phone,open,view,visits}=setup(true);
+ const root=song('Yellow'),rows=related(root).map(direct);
+ for(const height of [230,339]){
+  const net=phone(root,rows,height);
+  const graph={...net,leader:net.leaders[0]};
+  const visible=graph.records.length-1;
+  open(root,graph.records,{graph,active:rows});
+  assert.equal(view.options.length,5);
+  assert(view.options.some(o=>o.html.includes(rows[5].v.title)));
+  assert.equal(visits.length,0);
+  assert.equal(graph.records.length,visible+1);
+  open(root,graph.records,{graph,active:rows.slice(0,visible+2)});
+  assert.equal(view.options.length,visible+1);
+  for(const extra of [{mode:'galaxy'},{graph:{...graph,guided:true}},{graph:{...graph,arrival:rows[0].v}}]){
+   open(root,graph.records,{graph,active:rows,...extra});
+   assert.equal(view.options.length,visible);
+  }
+ }
 });
 
 test('Cuatro espacios conservan la mejor afinidad aunque la cola elija otra portada',()=>{

@@ -28,7 +28,7 @@ function session({width=1300,origin=false,remote=false}={}){
   if(remote)shuffleAffinity=()=>[];
   function draw(a,d,stored){
    const w=app.clientWidth,h=app.clientHeight;
-   graph=stored||chartRoot(geometry(w,h,active.length),cur,active,w,h);
+   graph=stored||chartRoot(geometry(w,h,active.length,0,!!cur.t),cur,active,w,h);
    if(!stored)initLayers(graph);
    updates.push(graph);
   }

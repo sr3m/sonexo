@@ -1209,7 +1209,7 @@ const myOrbit=(()=>{
  }
  function clearDrift(){
   if(!drift)return;
-  for(const layer of drift.layers)layer.cancel();
+  for(const layer of drift)layer.cancel();
   drift=null;
  }
  function moveWorld(sky,world){
@@ -1477,12 +1477,8 @@ const myOrbit=(()=>{
    el.light?.remove();el.moons?.remove();el.remove();mounted.delete(i);
   }
   syncZoom(zoom,far,maxMagnification(),minimum());
-  const dust=space||lean||screenWidth*screenHeight>1600000?null:sky.dust;
-  if(overview&&(!drift||drift.dust!==dust)){
-   const elapsed=drift?.layers[0].currentTime;
-   clearDrift();
-   drift={dust,layers:orbitDrift(world,dust)};
-   if(elapsed)for(const layer of drift.layers)layer.currentTime=elapsed;
+  if(overview&&!drift){
+   drift=orbitDrift(world);
    idleOrbit.sync();
   }else if(!overview&&drift){
    clearDrift();
@@ -1533,7 +1529,7 @@ const myOrbit=(()=>{
  // El reloj del mapa se ocupa de la rampa, el tempo y el presupuesto de
  // dibujo. Esta cámara conserva su fase sin tocar la red que quedó detrás.
  const camera={
-  get moonAnimations(){return system?.animations||drift?.layers},
+  get moonAnimations(){return system?.animations||drift},
   get count(){return groups.length+visibleSongs},
   get playing(){return !!currentSample&&isRunning()},
   get canMove(){

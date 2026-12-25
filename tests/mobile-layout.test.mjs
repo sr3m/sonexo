@@ -42,6 +42,37 @@ test('El video deja libres la portada y las seis acciones en las dos vistas del 
  }
 });
 
+test('En Canciones caben seis u ocho portadas sin invadir las acciones, los títulos ni la portada central',()=>{
+ for(const [w,h,capacity] of [[390,230,2],[390,459,4],[345,500,4],[346,460,6],[375,499,6],[360,500,6],
+  [375,544,6],[390,576,6],[390,580,6],[430,649,6],[374,680,6],[375,650,8],[430,664,8],[440,688,8],[430,818,8]]){
+  for(const n of [5,6,7,8]){
+   const g=geometry(w,h,n,0,true);
+   assert.equal(g.spots.length,Math.min(n,capacity));
+   if(capacity<6)continue;
+   // El empate acerca todas las portadas salvo la última al centro.
+   for(const tied of [false,true]){
+    const rows=Array.from({length:n},(_,i)=>({score:tied?Number(i<n-1):n-i}));
+    const net={...chartRoot(g,{},rows,w,h),g};
+    const top=g.cy+g.size/2+(h<500?56:60);
+    checkFront(net,{top,bottom:top+40,width:w-12});
+    const cam=mapCamera(net,1,0,0,0);
+    for(const flat of [true,false]){
+     const boxes=[];
+     for(const [i,p] of net.records.entries()){
+      const {x,y,size=1}=flat?p:cam.point(p,i),r=p.s*size/2;
+      const half=Math.max(p.l*size/2,r),bottom=y+r+(h<500?23:38)*size;
+      const where=JSON.stringify({w,h,n,i,flat,tied});
+      assert(bottom<=h,where);
+      assert(Math.abs(x-g.cx)>=half+g.label/2||bottom<=g.cy+g.size/2||y-r>=top,where);
+      for(const b of boxes)assert(Math.abs(x-b.x)>=half+b.half||bottom<=b.top||y-r>=b.bottom,where);
+      boxes.push({x,half,top:y-r,bottom});
+     }
+    }
+   }
+  }
+ }
+});
+
 test('En un disco móvil cada pista comparte su órbita con la sugerencia sin ocultar el centro',()=>{
  for(const [w,h] of [[320,111],[375,196],[392,213],[390,364],[430,436]]){
   for(const n of [1,2,5,12]){

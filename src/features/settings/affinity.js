@@ -214,9 +214,10 @@ function topMatch({preserve=false,selectedId,focusedId}={}){
  }else{
   const direct=p.parent===-1&&graph.bands?.[0];
   collect(direct?direct.map(i=>graph.records[i]):graph.records.filter(row=>row.parent===p.parent));
-  // En Canciones bastan las conexiones del mapa. No completar una vista
-  // recortada con resultados de otra selección ni recorrer el catálogo.
-  if(!from.t&&p.parent===-1)collect(active,true);
+  // En pantallas pequeñas también caben en la ficha las conexiones de
+  // la misma selección que no entraron en el mapa. No cambiar la cola.
+  if(p.parent===-1&&(!from.t||mode==='style'&&direct&&direct.length<active.length&&
+     !graph.guided&&!graph.arrival&&alternatives.length<5))collect(active,true);
   if(!acoustic&&(!from.t||p.parent>=0)&&alternatives.length<5)collect(related(from,Math.max(32,albums.length)),true);
  }
  const next=alternatives.sort((a,b)=>b.score-a.score).slice(0,5);

@@ -47,7 +47,7 @@ async function refreshAffinity(){
  const id=++renderId,button=$('shuffleAffinity');
  const dead=()=>renderId!==id||cur!==seed;
  const origin=trail[at]?.origin;
- const capacity=geometry(graph.w,graph.h,8).spots.length-(origin?1:0);
+ const capacity=geometry(graph.w,graph.h,8,0,true).spots.length-(origin?1:0);
  const seen=shuffleMemory(seed);
  const choose=extra=>shuffleAffinity(seed,active,seen,capacity,Math.random,extra);
  pendingShuffle=id;

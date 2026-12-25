@@ -9,7 +9,8 @@ const start=spanishModule('SEED','matchMedia','limit','innerHeight',[
  ...engineFiles.map(read),read('data/related-releases.js'),
  `indexRelatedReleases();
  const root=item(byId.get('1487438250'),'Two-Way Mirror');
- return {root,related,geometry,chartRoot,extendChart,keyOf,retained,match};`
+ const latinRock=byId.get('1198607077');
+ return {root,small:item(latinRock,latinRock.tracks[0]),related,geometry,chartRoot,extendChart,keyOf,retained,match};`
 ].join('\n'));
 
 for(const [w,h] of [[2048,1152],[393,739]])test('Two-Way Mirror keeps expanding offline at '+w,()=>{
@@ -25,6 +26,23 @@ for(const [w,h] of [[2048,1152],[393,739]])test('Two-Way Mirror keeps expanding 
    const row=net.records[i],parent=net.records[row.parent];
    assert.equal(parent.depth,d-1);
    assert.ok(match(parent.v,row.v).linked);
+  }
+ }
+});
+
+test('A small Latin rock catalog offers eight songs on the first zoom and keeps growing offline',()=>{
+ const {small,related,geometry,chartRoot,extendChart,keyOf,retained,match}=start(
+  JSON.parse(read('data/catalog.json')),()=>({matches:false}),(x,a,b)=>Math.max(a,Math.min(x,b)),830);
+ const direct=related(small),net=chartRoot(geometry(1440,830,direct.length),small,direct,1440,830);
+ for(let depth=1;depth<=20;depth++){
+  const added=extendChart(net);
+  if(depth===1)assert.equal(added.length,8);
+  assert(added.length,'Missing layer '+depth);
+  const ids=net.bands.slice(-retained-1).flat().map(i=>keyOf(net.records[i].v));
+  assert.equal(new Set([keyOf(small),...ids]).size,ids.length+1);
+  for(const i of added){
+   const {parent,v}=net.records[i];
+   assert(match(net.records[parent].v,v).linked);
   }
  }
 });

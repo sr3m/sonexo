@@ -551,7 +551,7 @@ function draw(animate=true,depth=-1,stored=null,arrival=null){
   graph=albumLayout(w,h,active,suggestionCache,cur);g=graph.g;
  }else{
   const direct=arrival||active;
-  g=geometry(w,h,direct.length,displayMode.tvScale);
+  g=geometry(w,h,direct.length,displayMode.tvScale,!!cur.t);
   graph=chartRoot(g,cur,direct,w,h,cur.id===currentSample?.id?queuedNext?.id:null);
   if(arrival)graph.arrival=arrival.at(-1).v;
  }
@@ -643,6 +643,7 @@ function draw(animate=true,depth=-1,stored=null,arrival=null){
   tr('Por ahora faltan datos para vincular esta selección con otros títulos.','There isn’t enough data yet to find connections for this selection.');
  const top=app.getBoundingClientRect().top;
  if(typeof scheduleLyricAffinity==='function')scheduleLyricAffinity();
+ if(!stored&&!arrival&&typeof scheduleSongDiscovery==='function')scheduleSongDiscovery();
  graph.controls=[...app.querySelectorAll('.mapNav,.bottom .round,.hint,#bestMatch')].map(el=>{
   const r=el.getBoundingClientRect();
   if(el.id==='hint'&&getComputedStyle(el).display!=='none'){

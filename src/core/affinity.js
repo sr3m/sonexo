@@ -129,7 +129,9 @@ function genreCompatible(v,w){
 // Compartir los alias y las relaciones directas del árbol sin crear
 // nodos de interfaz. Mantener los nombres publicados en el comparador.
 let affinityAliases;
-const parentGenres=new Map();
+// Los perfiles editoriales de metal conservan su especialidad aunque
+// la tienda solo publique la familia para la otra grabación.
+const parentGenres=new Map([['metalcore','metal'],['metal alternativo','metal'],['metal progresivo','metal']]);
 function affinityGenre(label){
  if(!affinityAliases){
   affinityAliases=new Map();
@@ -383,7 +385,7 @@ function rankNeighbors(v,max,eligible=null,distinct=false){
   return (a.tie??=tieOrder(seed,keyOf(a.v)))-(b.tie??=tieOrder(seed,keyOf(b.v)));
  }
  for(const a of albums){
-  if(a===v.a || (clean(a.title)===clean(v.a.title)&&clean(a.artist)===clean(v.a.artist)))continue;
+  if(!distinct&&(a===v.a || (clean(a.title)===clean(v.a.title)&&clean(a.artist)===clean(v.a.artist))))continue;
   if(!v.t){
    const album=item(a);
    if(allowsSong(v,album))choices.push(match(v,album));
@@ -397,7 +399,10 @@ function rankNeighbors(v,max,eligible=null,distinct=false){
     if((eligible&&!eligible(u))||!allowsSong(v,u))continue;
     const candidate=evaluateMatch(v,u,'rank');
     if(!candidate)continue;
-    if(!distinct)tracks.push(candidate);
+    // En una recopilación puede haber varios intérpretes. Conservar
+    // también su segunda opción si otro artista gana el mismo título.
+    if(distinct){choices.push(candidate);continue}
+    tracks.push(candidate);
     if(!best||bestFirst(candidate,best)<0)best=candidate;
    }
    // Una pasada basta para el primer puesto. Ordenar reservas solo
@@ -411,8 +416,9 @@ function rankNeighbors(v,max,eligible=null,distinct=false){
  for(const m of sorted){
   const key=affinityKey(m.v);
   if(seenTitles.has(key))continue;
-  seenTitles.add(key);
   const artist=primaryArtistKey(m.v)||clean(m.v.artist);
+  if(distinct&&seen.has(artist))continue;
+  seenTitles.add(key);
   if(seen.has(artist)){rest.push(m);continue}
   r.push(m);seen.add(artist);
  }
@@ -432,7 +438,7 @@ function rankNeighbors(v,max,eligible=null,distinct=false){
   if(!round.length)break;
   for(const m of round.sort(bestFirst))if(append(m)&&r.length+extra.length>=target)break;
  }
- if(v.t&&(v.a.i==null||genreProfile(v))&&r.length<4&&r.length+rest.length+extra.length<target){
+ if(v.t&&r.length+rest.length+extra.length<target){
   const siblings=[];
   for(const t of v.a.tracks){
    if(interlude(t))continue;
@@ -441,8 +447,7 @@ function rankNeighbors(v,max,eligible=null,distinct=false){
    const m=evaluateMatch(v,u,'rank');
    if(m)siblings.push(m);
   }
-  let count=0;
-  for(const m of siblings.sort(bestFirst))if(append(m)&&++count===3)break;
+  for(const m of siblings.sort(bestFirst))if(append(m)&&r.length+rest.length+extra.length>=target)break;
  }
  // Una portada nueva solo sirve para desempatar entre canciones.
  const first=r.slice(0,target);

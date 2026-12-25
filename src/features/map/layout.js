@@ -6,9 +6,11 @@ function phoneMap(w,h){
 }
 // En el teléfono, el lienzo ya excluye las barras y el reproductor. Las
 // portadas comparten con la cámara frontal los límites de su primera órbita.
-function phoneGeometry(w,h,n){
+function phoneGeometry(w,h,n,song=false){
  const cx=w/2;
- const count=h<260||n<=2?2:h>=580&&w>=346&&n>4?6:4;
+ const phoneSong=song&&w<=680;
+ const count=h<260||n<=2?2:phoneSong&&h>=650&&w>=375&&n>6?8:
+  h>=(phoneSong?460:580)&&w>=346&&n>4?6:4;
  let cy,size,s,high,low,x,side;
  if(count===2){
   // Con el video abierto en pantallas pequeñas queda una sola fila.
@@ -19,7 +21,7 @@ function phoneGeometry(w,h,n){
   s=Math.round(Math.min(w*.18,size*.7,84));
   x=Math.round(w*.154);
   high=low=cy;
- }else if(h<500){
+ }else if(count===4&&h<500){
   // Las cuatro portadas flanquean el título. Las dos inferiores terminan
   // antes de la fila de acciones incluso con el rótulo de la canción.
   size=Math.round(Math.min(w*.305,h*.30,138));
@@ -29,13 +31,14 @@ function phoneGeometry(w,h,n){
   low=Math.round(cy+size/2-s/2+(h<320?-4:12));
   x=Math.round(w*.14);
  }else{
-  // En vertical quedan dos filas completas, una a cada lado del bloque
-  // central. Si hay altura, se añaden los dos extremos del diámetro.
-  size=Math.round(Math.min(w*.305,h*.18,146));
-  s=Math.round(Math.min(w*.19,h*.122,96));
-  cy=Math.round(h*.45);
-  high=Math.round(h*.123);
-  low=Math.round(h*.862);
+  // Ocho portadas dejan una franja entre las dos parejas laterales
+  // para las acciones del centro, incluso al proyectar la órbita en 3D.
+  const eight=count===8,compact=count===6&&h<580;
+  size=Math.round(Math.min(w*.305,h*(eight?.14:compact?.164:.18),146));
+  s=Math.round(Math.min(w*.19,h*(eight?.09:compact?.115:.122),96));
+  cy=Math.round(h*(eight?.35:.45));
+  high=Math.round(h*(eight?.078:compact?.108:.123));
+  low=Math.round(h*(eight?.887:.862));
   x=Math.round(w*.26);
   side=Math.round(w*.145);
  }
@@ -49,10 +52,14 @@ function phoneGeometry(w,h,n){
  pair(high,x,width);
  if(count>2)pair(low,x,width);
  if(count===6)pair(cy,side,width);
+ if(count===8){
+  pair(Math.round(h*.32),side,width);
+  pair(Math.round(h*.67),side,width);
+ }
  return {cx,cy,size,label,spots,orbit:spots.length?{count,high,low}:null};
 }
 // En escritorio el alto ya descuenta el espacio ocupado por el reproductor.
-function geometry(w,h,n,tvScale=0){
+function geometry(w,h,n,tvScale=0,song=false){
  // En TV la altura libre depende del video. Reservar la franja superior
  // para el zoom y la inferior para los títulos de la primera órbita.
  if(tvScale&&h>=240*tvScale){
@@ -77,7 +84,7 @@ function geometry(w,h,n,tvScale=0){
   return {cx:w/2,cy,size:Math.round(Math.min(w*.112,h*.285)),label:w*.31,spots,tvScale};
  }
 
- if(phoneMap(w,h))return phoneGeometry(w,h,n);
+ if(phoneMap(w,h))return phoneGeometry(w,h,n,song);
  const short=h<430,tablet=w<900;
  const spec={cx:w*.5,cy:h*.442,size:Math.round(Math.min(w*.168,h*.209,198)),label:Math.min(w*.273,334),spots:[]};
  let pts=[],s,width;
