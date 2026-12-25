@@ -1,6 +1,6 @@
 // Perfil local por grabación. Guarda frecuencias numéricas y rasgos agregados,
 // sin guardar el texto ni pasarlo por clean(), que memoriza las entradas.
-const {registerLyrics,lyricLanguage,compareLyrics,lyricRevision,lyricVector,compareLyricVectors}=(()=>{
+const {registerLyrics,commitLyricProfiles,lyricLanguage,compareLyrics,lyricRevision,lyricVector,compareLyricVectors}=(()=>{
  const profiles=new Map(),maxProfiles=128;
  let revision=0;
  function key(v){
@@ -135,16 +135,37 @@ const {registerLyrics,lyricLanguage,compareLyrics,lyricRevision,lyricVector,comp
   }
   return true;
  }
- function registerLyrics(v,text,instrumental=false){
+ function registerLyrics(v,text,instrumental=false,batch){
   const id=key(v);
   if(!id)return false;
   const profile=instrumental?{language:'zxx',vocab:new Map(),themes:new Map(),phrases:new Map()}:analyse(text);
   if(!profile||equal(profiles.get(id),profile))return false;
+  // El mapa reúne solo vectores numéricos. El lector y Comparar pueden
+  // compartir la petición y registrar su respuesta de forma independiente.
+  if(batch){
+   batch.set(id,{profile,prior:profiles.get(id)});
+   return false;
+  }
+  storeProfile(id,profile);
+  revision++;
+  return true;
+ }
+ function storeProfile(id,profile){
   profiles.delete(id);
   if(profiles.size>=maxProfiles)profiles.delete(profiles.keys().next().value);
   profiles.set(id,profile);
-  revision++;
-  return true;
+ }
+ function commitLyricProfiles(batch){
+  let changed=false;
+  for(const [id,{profile,prior}] of batch){
+   // Una consulta explícita más reciente tiene prioridad.
+   if(profiles.get(id)!==prior)continue;
+   storeProfile(id,profile);
+   changed=true;
+  }
+  batch.clear();
+  if(changed)revision++;
+  return changed;
  }
  function lyricLanguage(v){
   return profiles.size?profiles.get(key(v))?.language||'':'';
@@ -183,5 +204,5 @@ const {registerLyrics,lyricLanguage,compareLyrics,lyricRevision,lyricVector,comp
   if(x.repeat!=null&&y.repeat!=null)add(.075,1-Math.abs(x.repeat-y.repeat));
   return Math.min(1,value/weight);
  }
- return {registerLyrics,lyricLanguage,compareLyrics,lyricVector,compareLyricVectors,lyricRevision:()=>revision};
+ return {registerLyrics,commitLyricProfiles,lyricLanguage,compareLyrics,lyricVector,compareLyricVectors,lyricRevision:()=>revision};
 })();

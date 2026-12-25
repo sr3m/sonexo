@@ -305,6 +305,14 @@ For the December 25 catalog, the same script in a separate checkout of `8f6c8d0`
 
 The last row covers 365 song and descriptor combinations across 145 songs. Removing all profiles left the total number of matching results unchanged, but the number of queries with at least one hit fell from 248 to 244 out of 268. These checks helped select the scoring weights, so the results describe this catalog and need validation on new recordings.
 
+### Keeping the first match visible
+
+The [map scheduler](../src/features/map/lyric-affinity.js) groups automatic lookups by navigation revision, center and active list. It displays the initial ranking from the catalog immediately. The [lyrics client](../src/services/lyrics.js) shares requests with the reader and Compare. The map stages only [numeric profiles](../src/core/lyric-profile.js) for its batch. An empty map can use the center language immediately to find its first neighbors. An explicit lookup can still register its result independently.
+
+When the map already has a match, [catalog discovery](../src/features/map/discovery.js) uses the provisional list to decide whether to look for more recordings. The scheduler waits for both tasks to finish and for the map to be free of gestures, crossfades and native sheets. It commits the available profiles in one revision, recomputes the ranking and refreshes the star, the open detail panel and the automatic queue. Failures leave available evidence usable. A new center invalidates the old batch. Manual queue choices and the alternative a listener is inspecting retain priority.
+
+Run `node --test tests/lyric-map.test.mjs` to replay nine synthetic responses, redraw during the batch, navigate away and check both manual and automatic queues. The iPhone and iPad app loads this logic from the live site. Bundled CarPlay maps change with a native build.
+
 ### A worked comparison
 
 To check the default calculation, select the bundled recordings below and clear personal edits. A missing composition profile leaves five comparable criteria. Each contribution is its similarity multiplied by its weight.

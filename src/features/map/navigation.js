@@ -66,11 +66,12 @@ function go(v,push=true,start=null,disc=false,via=null,resetZoom=false,shared=nu
  }
 }
 function navigate(dir){if(!trail[at+dir])return;rememberView();at+=dir;go(trail[at].v,false,null,trail[at].disc)}
-async function listen(id=renderId,manual=true){
+async function listen(id=renderId,manual=true,expand){
  const v=cur;
+ const stale=()=>id!==renderId||cur!==v||!manual&&(mode!=='style'||!!trail[at]?.selection);
  if(manual)notify(tr('Buscando conexiones en ListenBrainz…','Looking for connections on ListenBrainz…'),13000);
  try{
-  let matches=await neighbors(v,()=>renderId!==id);if(id!==renderId)return;
+  let matches=await neighbors(v,stale);if(stale())return;
   const accept=!manual&&mapArtistFilter(v);
   if(accept){
    const artists=new Set();
@@ -83,7 +84,7 @@ async function listen(id=renderId,manual=true){
   // Las grabaciones ya están en el catálogo. Conservar la escala de
   // afinidad y completar el mapa sin sustituirlo por una lista más corta.
   if(!manual&&active.some(m=>m.linked)){
-   if(active.length<8)expandSongMap();
+   if(active.length<8)(expand||expandSongMap)();
    return;
   }
   if(!matches.length)throw Error('empty');
@@ -91,8 +92,12 @@ async function listen(id=renderId,manual=true){
   if(!manual&&rows.length<=active.length)return;
   mode='community';active=rows;draw();notify(tr('Conexiones de ListenBrainz','ListenBrainz connections'));
  }catch{
-  if(id!==renderId)return;
+  if(stale())return;
   if(manual)notify(tr('Sin coincidencias disponibles en ListenBrainz. Se mantiene el mapa actual.','No matches on ListenBrainz. Your current map is unchanged.'),4000);
-  if(!active.length&&!v.a.complete)fetchTracks(v.a).then(()=>{if(renderId===id&&mode==='style'){active=keepOrigin(v,mapMatches(v),trail[at]?.origin);draw(false)}}).catch(()=>{});
+  if(active.length||v.a.complete)return;
+  try{await fetchTracks(v.a)}catch{return}
+  if(stale()||mode!=='style'||active.length)return;
+  if(expand)expand();
+  else{active=keepOrigin(v,mapMatches(v),trail[at]?.origin);draw(false)}
  }
 }

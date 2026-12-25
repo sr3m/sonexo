@@ -156,7 +156,7 @@ function settings(){
   if(!v.t)el.ondblclick=ev=>doubleCover(ev,v);
  });
 }
-function topMatch({preserve=false,selectedId,focusedId}={}){
+function topMatch({preserve=false,selectedSong,focusedId}={}){
  const p=graph.records[graph.leader];
  if(!p)return;
  const relative=!qualifies(p);
@@ -288,17 +288,27 @@ function topMatch({preserve=false,selectedId,focusedId}={}){
  // Si llega una letra mientras la ficha está abierta, conservar la
  // alternativa elegida a mano y el foco, y actualizar la clasificación.
  const net=graph;
- $('affinityDetail').refreshMatch=()=>{
-  if(graph!==net)return;
+ $('affinityDetail').refreshMatch=(previous=graph)=>{
+  if(previous!==net||graph.root!==net.root)return;
   if(graph.leader<0)return dismiss();
   const focus=document.activeElement;
   const option=next[focus?.dataset?.alternative];
-  topMatch({preserve:true,selectedId:selected===p?undefined:selected.v.id,focusedId:option?.v.id});
+  const control=['.sample','.queueSong','h3'].find(selector=>focus?.matches('#affinityDetail '+selector));
+  topMatch({preserve:true,selectedSong:selected===p?undefined:selected.v,focusedId:option?.v.id});
   if(focus?.id)$(focus.id)?.focus({preventScroll:true});
+  else if(control)$('affinityDetail').querySelector(control)?.focus({preventScroll:true});
  };
- const prior=selectedId&&next.find(row=>row.v.id===selectedId);
- if(prior)select(prior,false);
- if(focusedId)options[next.findIndex(row=>row.v.id===focusedId)]?.focus({preventScroll:true});
+ // Seguir mostrando la comparación elegida aunque salga de las cinco
+ // alternativas. No sustituir a la ganadora ni alterar el orden de la lista.
+ if(selectedSong&&selectedSong.id!==p.v.id){
+  const prior=next.find(row=>row.v.id===selectedSong.id);
+  if(prior)select(prior,false);
+  else if(mode==='style'&&from.t&&allowsSong(from,selectedSong)){
+   const updated=match(from,selectedSong,true);
+   if(updated.percent!=null)select(updated,false);
+  }
+ }
+ if(focusedId)(options[next.findIndex(row=>row.v.id===focusedId)]||$('affinityDetail').querySelector('h3'))?.focus({preventScroll:true});
  $('changeWeights').onclick=settings;
 }
 $('bestMatch').onclick=topMatch;

@@ -52,7 +52,7 @@ const getLyrics=(()=>{
   cache.set(key,{row,expires:Date.now()+600000});
   return row;
  }
- return async function getLyrics(v,stale=()=>false){
+ return async function getLyrics(v,stale=()=>false,batch){
   if(!v?.t||!v.artist||stale())return null;
   const q=new URLSearchParams({artist:v.artist,title:v.t});
   if(v.a?.title)q.set('album',v.a.title);
@@ -74,7 +74,7 @@ const getLyrics=(()=>{
    row=await entry.job;
   }
   if(stale())return null;
-  if(row&&registerLyrics(v,row.lyrics,row.instrumental)&&typeof scheduleLyricAffinity==='function')scheduleLyricAffinity.changed(v);
+  if(row&&registerLyrics(v,row.lyrics,row.instrumental,batch)&&typeof scheduleLyricAffinity==='function')scheduleLyricAffinity.changed(v);
   return row;
  };
 })();

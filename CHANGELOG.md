@@ -4,6 +4,8 @@
 
 ## Pending changes
 
+- **Minor** Keep the first song match visible until background comparisons finish, then update the star, details and Affinity Loop together.
+
 ## 1.2.0 · 2026-12-25
 
 - **Important** Link Spotify playback to an eligible Sonexo profile with encrypted renewal and a separate unlink control.

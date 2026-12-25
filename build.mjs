@@ -276,9 +276,9 @@ self.postMessage(textures,textures);`);
     // pueda reutilizarlos sin añadir solicitudes ni procesarlos al arrancar.
     bundle(['data/related-releases.js','data/seasonal.js','data/chart-artists.js',
       'data/chart-global.js','data/youtube.js']),
-    'const spotifyTracks = ' + JSON.stringify(JSON.parse(source('data/spotify-tracks.json'))) + ';',
     'const SEED = ' + JSON.stringify(catalog) + ';',
     'const streamSources = ' + JSON.stringify(JSON.parse(source('data/stream-reports.json'))) + ';',
+    'const spotifyTracks = ' + JSON.stringify(JSON.parse(source('data/spotify-tracks.json'))) + ';',
     'const services = ' + JSON.stringify(config) + ';',
     // Production OAuth is registered only for the canonical origin.
     process.env.VERCEL_ENV==='production' && config.spotifyId
