@@ -24,6 +24,7 @@
 - **Minor** Curve the dust in My Orbit with the planetary paths and preserve the galaxy's depth when viewed edge-on.
 - **Minor** Give each theme subtle color accents, let the dust drift and keep distant stars twinkling and meteors visible in Discover.
 - **Minor** Fill sparse song maps with locally scored genre matches and show more recommendations on phones and at the first zoom.
+- **Minor** Double the frequency of shooting stars in all four themes while preserving the speed and brightness of each pass.
 
 ## 1.1.12 · 2026-12-24
 
