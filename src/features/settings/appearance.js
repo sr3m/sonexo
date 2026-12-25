@@ -22,27 +22,14 @@ const appearance=(()=>{
  }
  apply();
  const title=()=>tr('Personalización','Customization');
- function controls(key){
-  const [label,...items]=key==='theme'
-   ?[tr('Tema','Theme'),tr('Clásico','Classic'),tr('Neón','Neon'),'Carina',tr('Trífida','Trifid')]
-   :[tr('Portadas','Covers'),tr('Circulares','Circle'),tr('Cuadradas','Square')];
-  return '<div class="lookRow" role="group" aria-label="'+label+'"><span>'+label+'</span><div>'+
-   choices[key].map((id,i)=>'<button type="button" data-look="'+key+'" data-pick="'+id+
-    '" aria-pressed="'+(prefs[key]===id)+'"><i aria-hidden="true"></i>'+items[i]+'</button>').join('')+
-   '</div><small role="status"></small></div>';
+ function change(key,id){
+  prefs[key]=id;
+  apply();
+  return save(key,id);
  }
  function open(){
-  showPanel(title(),'palette','<div class="customization">'+controls('theme')+controls('covers')+'</div>');
-  const buttons=panel.querySelectorAll('[data-look]');
-  for(const btn of buttons)btn.onclick=()=>{
-   const {look:key,pick:id}=btn.dataset;
-   if(!Object.hasOwn(choices,key)||id!==value(key,id)||prefs[key]===id)return;
-   prefs[key]=id;
-   apply();
-   for(const option of buttons)if(option.dataset.look===key)option.setAttribute('aria-pressed',String(option===btn));
-   const status=btn.closest('.lookRow').querySelector('small');
-   status.textContent=save(key,id)?'':tr('El cambio solo durará esta sesión.','This change will last for this session only.');
-  };
+  return openLazyPanel(title(),'palette',loadCustomization,
+   show=>show({title:title(),tr,anchor,panel,showPanel,choices,prefs,change}));
  }
  return {title,open,syncBrand};
 })();

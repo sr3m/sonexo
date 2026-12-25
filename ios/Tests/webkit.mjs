@@ -455,6 +455,7 @@ async function check(device, width, height, locale) {
   assert.equal(await page.locator('#panelTitle').textContent(), title);
   const theme = page.locator('#panel [data-look="theme"]');
   const covers = page.locator('#panel [data-look="covers"]');
+  await theme.first().waitFor();
   assert.deepEqual(await theme.allTextContents(), locale === 'es-DO' ?
     ['Clásico','Neón','Carina','Trífida'] : ['Classic','Neon','Carina','Trifid']);
   assert.deepEqual(await covers.allTextContents(), locale === 'es-DO' ? ['Circulares','Cuadradas'] : ['Circle','Square']);
@@ -464,15 +465,22 @@ async function check(device, width, height, locale) {
     ['classic','classic','original'], ['round','classic','round']
   ]) {
     const button = page.locator('#panel [data-pick="' + pick + '"]');
+    const photo = pick === 'carina' || pick === 'trifid'
+      ? page.waitForResponse(r => new URL(r.url()).pathname === '/assets/' + pick + '-portrait.webp')
+      : null;
     await button.tap();
     assert.equal(await button.getAttribute('aria-pressed'), 'true');
     assert.equal(await page.locator('html').getAttribute('data-theme'), color);
     assert.equal(await page.locator('html').getAttribute('data-covers'), shape);
-    if (color === 'carina' || color === 'trifid') {
+    if (photo) {
+      const response = await photo;
+      assert.ok(response.ok());
       const sky = await page.locator('.soundscape').evaluate(el => ({
         base:getComputedStyle(el).backgroundColor,
+        image:getComputedStyle(el, '::before').backgroundImage,
         opacity:Number(getComputedStyle(el, '::before').opacity)
       }));
+      assert.ok(sky.image.includes(response.url()));
       assert.equal(sky.base, color === 'carina' ? 'rgb(5, 8, 16)' : 'rgb(8, 8, 18)');
       assert.ok(sky.opacity > 0 && sky.opacity <= .2);
     }

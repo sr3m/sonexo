@@ -534,9 +534,11 @@ The player reserves a key **when scheduling**. A track skipped during loading st
 
 ## Playback
 
-Open **Customization** below the profile in [More options](../src/features/mobile/menu.js) on the map or in My Orbit. The [appearance panel](../src/features/settings/appearance.js) saves `theme` (`classic`, `neon`, `carina` or `trifid`) separately from `covers` (`round` for Circle or `original` for Square). Changes leave playback and affinity weights intact. **Back** restores focus to **Customization**.
+Open **Customization** below the profile in [More options](../src/features/mobile/menu.js) on the map or in My Orbit. [Appearance settings](../src/features/settings/appearance.js) apply the saved `theme` (`classic`, `neon`, `carina` or `trifid`) and `covers` (`round` for Circle or `original` for Square) at startup. The [panel](../src/features/settings/customization.js) loads its controls, styles and image credits when opened. Changes leave playback and affinity weights intact. **Back** restores focus to **Customization**.
 
-The [theme styles](../src/styles/appearance.css) place the My Orbit sky texture at 20% opacity over a near-black base for Carina and Trifid. The [rotating map](../src/features/motion/orbit-surface.js) draws stars and links on transparent canvases over this background. Both renderers use 13% opacity for the drifting cloud and reduce zoom mist to 40% of its usual intensity. Classic and Neon use an opaque sky. Keep the canvas colors in sync with the SVG palette and the [TV receiver](../src/features/map/tv-map.js) in sync with the theme identifiers.
+The [theme styles](../src/styles/appearance.css) select one [nebula photograph](../README.md#license-and-attribution) for the active theme. The WebP frames measure 1920 × 2880 in portrait, 1920 × 1200 in landscape and 3840 × 2400 on large or high-density landscape screens. The build fingerprints each image. Classic and Neon skip these files.
+
+The photo stays at 20% opacity over a near-black base and outside the [rotating map](../src/features/motion/orbit-surface.js) canvas. Reducing the canvas resolution leaves the photo sharp. Both renderers omit the synthetic cloud, dim the animated stars and keep zoom mist at 40% intensity. Keep the canvas colors in sync with the SVG palette and the [TV receiver](../src/features/map/tv-map.js) in sync with the theme identifiers.
 
 On phones, **Adjust affinity** appears just below **Saved** under **More options → Your music**. Pinch to zoom on the map. Desktop users can still use the toolbar or mouse wheel.
 

@@ -151,7 +151,6 @@ const styles = [
   'features/map/affinity-tabs.css',
   'features/search/network-search.css',
   'styles/header.css',
-  'features/settings/appearance.css',
   'styles/appearance.css',
   'features/mobile/compact.css',
   'features/mobile/nodes.css',
@@ -189,8 +188,8 @@ function serviceConfig() {
 // Cada URL cambia solo cuando cambia el archivo al que apunta.
 const fingerprint = data => createHash('sha256').update(data).digest('hex').slice(0, 12);
 function versionUrls(text, files) {
-  return text.replace(/"\.\/(assets\/[^"]+|manifest\.webmanifest|favicon\.ico)"/g, (_, path) => {
-    return '"./' + path + '?v=' + fingerprint(files[path]) + '"';
+  return text.replace(/("\.\/|url\("\/)(assets\/[^"]+|manifest\.webmanifest|favicon\.ico)"/g, (_, prefix, path) => {
+    return prefix + path + '?v=' + fingerprint(files[path]) + '"';
   });
 }
 
@@ -232,6 +231,16 @@ self.postMessage(textures,textures);`);
     bundle(['features/settings/guide.js']),
     'return help();}'
   ].join('\n'));
+  // El navegador evalúa cada módulo una sola vez, aunque se reabra el panel.
+  function panelStyles(path) {
+    const css = compact(bundle([path]), 'css');
+    return 'if(typeof document!=="undefined"){const style=document.createElement("style");'+
+      'style.textContent='+JSON.stringify(css)+';document.head.append(style);}';
+  }
+  const customization = compact([
+    panelStyles('features/settings/appearance.css'),
+    bundle(['features/settings/customization.js'])
+  ].join('\n'));
   const editor = compact([
     'export default function create({$,ic,tr,esc,showPanel,onPanelClose,isRunning,toggleAudio,profileSession,unique,validUrl,branchCover,quickSeedCovers,storySun,loadStoryMedia}){',
     bundle(['features/share/story-poster.js','features/share/story-audio.js','features/share/story-video.js','features/share/story-share.js']),
@@ -255,6 +264,7 @@ self.postMessage(textures,textures);`);
     "(async () => {\n'use strict';",
     `const loadFlight=()=>import("/assets/orbit-flight.js?v=${fingerprint(flight)}");`,
     `const loadHelp=()=>import("/assets/help.js?v=${fingerprint(help)}");`,
+    `const loadCustomization=()=>import("/assets/customization.js?v=${fingerprint(customization)}");`,
     `const loadEditor=()=>import("/assets/story-editor.js?v=${fingerprint(editor)}");`,
     `const loadStoryMedia=()=>import("/assets/mediabunny.js?v=${fingerprint(media)}");`,
     `const loudnessUrl="/assets/loudness-processor.js?v=${fingerprint(loudness)}";`,
@@ -263,8 +273,10 @@ self.postMessage(textures,textures);`);
     identityPreview ? readFileSync(new URL('./scripts/identity/preview.js',import.meta.url),'utf8') :
       bundle(['features/account/session.js']),
     "const $=id=>document.getElementById(id), app=document.querySelector('main');",
-    'const SEED = ' + JSON.stringify(catalog) + ';',
+    // El catálogo comparte títulos con ambas tablas. Mantenerlo entre ellas
+    // permite reutilizar más cadenas dentro de la ventana de compresión.
     'const spotifyTracks = ' + JSON.stringify(JSON.parse(source('data/spotify-tracks.json'))) + ';',
+    'const SEED = ' + JSON.stringify(catalog) + ';',
     'const streamSources = ' + JSON.stringify(JSON.parse(source('data/stream-reports.json'))) + ';',
     'const services = ' + JSON.stringify(config) + ';',
     // Production OAuth is registered only for the canonical origin.
@@ -305,12 +317,13 @@ self.postMessage(textures,textures);`);
     'assets/sonexo-wordmark.svg': source('assets/sonexo-wordmark.svg'),
     ...Object.fromEntries([
       'apple-touch-icon.png', 'sonexo-192.png', 'sonexo-512.png', 'sonexo-maskable.png',
+      'carina-wide.webp', 'carina-large.webp', 'carina-portrait.webp',
+      'trifid-wide.webp', 'trifid-large.webp', 'trifid-portrait.webp',
       'nebula-soft.webp', 'nebula-mist.webp', 'orbit-sun.png', 'orbit-sky.webp', 'orbit-dust-384.webp', 'orbit-dust-640.webp', 'flight-disk.webp',
     ].map(name => {
       const path = 'assets/' + name;
       return [path, readFileSync(new URL('./src/' + path, import.meta.url))];
     })),
-    'assets/sonexo.css': compact(bundle(styles),'css'),
     'assets/sonexo.js': js,
     // Older cached pages still request the separate startup script.
     'assets/profile-start.js': profileStart,
@@ -318,9 +331,11 @@ self.postMessage(textures,textures);`);
     'assets/loudness-processor.js': loudness,
     'assets/orbit-flight.js': flight,
     'assets/help.js': help,
+    'assets/customization.js': customization,
     'assets/story-editor.js': editor,
     'assets/mediabunny.js': media,
   };
+  files['assets/sonexo.css'] = compact(versionUrls(bundle(styles), files), 'css');
   // Respaldo para los accesos que buscan el icono de Apple en la raíz.
   files['apple-touch-icon.png'] = files['assets/apple-touch-icon.png'];
   files['manifest.webmanifest'] = versionUrls(source('manifest.webmanifest'), files);

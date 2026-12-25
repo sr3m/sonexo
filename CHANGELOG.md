@@ -21,6 +21,7 @@
 - **Important** Scale My Orbit detail with zoom and collection size, hide distant moons and group peripheral planets during gestures.
 - **Minor** Add the Carina and Trifid themes with orange and pink connections, nebula skies and matching icons.
 - **Minor** Darken Carina and Trifid skies and soften the clouds during rotation and zoom.
+- **Minor** Use high-resolution Webb and Hubble photographs with separate portrait framing for Carina and Trifid.
 
 ## 1.1.11 · 2026-12-24
 
