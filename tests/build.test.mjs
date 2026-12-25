@@ -102,8 +102,8 @@ test('La página carga su CSS, JS y logo por separado', () => {
     const file = name==='features/player/loudness-processor.js' ? output['assets/loudness-processor.js']
       : name==='features/settings/guide.js' ? output['assets/help.js']
       : ['features/settings/customization.js','features/settings/appearance.css'].includes(name) ? output['assets/customization.js']
-      : /^features\/share\/story-(?:poster|video|audio|share)\.js$/.test(name) ? output['assets/story-editor.js']
-      : ['features/share/solar-lens.js','features/share/flight-sky.js','features/share/orbit-flight.js'].includes(name)
+      : name==='features/share/story.css'||/^features\/share\/story-(?:poster|video|audio|share)\.js$/.test(name) ? output['assets/story-editor.js']
+      : ['features/share/solar-lens.js','features/share/flight-sky.js','features/share/orbit-flight.js','features/share/orbit-flight.css'].includes(name)
       ? output['assets/orbit-flight.js'] : name==='features/account/profile-start.js' ? output['assets/profile-start.js'] : output['assets/sonexo.' + path.split('.').pop()];
     assert.equal(file.split('/* ' + path.replaceAll('\\','/') + ' */').length, 2, path);
   }
@@ -120,8 +120,11 @@ test('Las herramientas opcionales se descargan por separado y conservan su versi
       const module=await import('data:text/javascript;base64,'+Buffer.from(files[path]).toString('base64'));
       assert.equal(typeof module.default,'function');
     }
+    assert.doesNotMatch(files['assets/sonexo.css'],/\.storyFrame\b/);
     assert.doesNotMatch(files['assets/sonexo.css'],/\.lookRow\b/);
     assert.match(files['assets/customization.js'],/\.lookRow\b/);
+    assert.match(files['assets/story-editor.js'],/\.storyFrame\b/);
+    assert.match(files['assets/sonexo.css'],/#galaxyStory/);
     assert.doesNotMatch(files['assets/sonexo.js'],/storyComposer|<h3>Explora el mapa/);
   }
 });
@@ -387,5 +390,7 @@ test('The optional flight renderer has a versioned module and stays off the home
  assert.equal(checkedPath(url,files),'assets/orbit-flight.js');
  assert.doesNotMatch(files['assets/sonexo.js'],/function chaseRocket/);
  assert.match(files['assets/orbit-flight.js'],/function chaseRocket/);
+ assert.match(files['assets/orbit-flight.js'],/#orbitFlight::backdrop/);
+ assert.doesNotMatch(files['assets/sonexo.css'],/#orbitFlight::backdrop/);
  assert.equal(JSON.parse(files['manifest.webmanifest']).launch_handler.client_mode,'focus-existing');
 });

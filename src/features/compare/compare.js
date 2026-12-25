@@ -4,9 +4,11 @@ function comparisonReport(a,b,words=null,loading=false){
  const notes=compositionNotes(a,b);
  const both=tr(' y ',' and ');
  const captions={
-  style:[criterionLabels.style,same(unique([...m.specific,...m.tags]))],
-  genre:[criterionLabels.genre,same(m.genre)],
-  tempo:[criterionLabels.tempo,a.bpm+both+b.bpm+' BPM'],
+  style:[criterionLabels.style,same(unique([...m.specific,...m.tags]))+
+   (m.inferredStyle?tr(' · Estilo estimado a partir del género',' · Style estimated from genre'):'')],
+  genre:[criterionLabels.genre,m.genreFamily?tr('Género y subgénero · coincidencia parcial','Genre and subgenre · partial match'):same(m.genre)],
+  tempo:[criterionLabels.tempo,a.bpm+both+b.bpm+' BPM'+
+   (m.doublePulse?tr(' · Pulso a doble tempo',' · Half-time or double-time pulse'):'')],
   lyrics:words!=null?[tr('Vocabulario de las letras','Lyric vocabulary'),tr('Frecuencia de las palabras','Word frequency')]:
    m.lyricScore!=null?[criterionLabels.lyrics+' · LRCLIB',tr('Palabras, temas, fraseo y repetición de versos','Words, themes, phrasing and repeated lines')]:
    [criterionLabels.lyrics,same(m.themes)],

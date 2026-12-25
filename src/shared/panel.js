@@ -53,7 +53,7 @@ function syncPanelVideo(){
  }
  panel.setAttribute('aria-modal',String(!youtubePlayback.floating));
 }
-function showPanel(title,icon,body,{preserve=false,reopen=null,key=reopen}={}){
+function showPanel(title,icon,body,{preserve=false,reopen=null,key=reopen,genreKey}={}){
  const parent=navigatePanel(key,reopen);
  releasePanel();
  syncPanelVideo();
@@ -61,7 +61,7 @@ function showPanel(title,icon,body,{preserve=false,reopen=null,key=reopen}={}){
  const scroll=preserve?$('details')?.scrollTop:0;
  if(overlay.hidden)oldFocus=document.activeElement;
  app.inert=true;document.querySelector('header').inert=true;
- const mark=icon==='artists'?'<a class="artistProfile" target="_blank" rel="noopener noreferrer">'+picture(null,title)+'</a>':ic(icon);
+ const mark=icon==='artists'?'<a class="artistProfile" target="_blank" rel="noopener noreferrer">'+picture(null,title)+'</a>':ic(icon,genreKey);
  const label=tr('Volver atrás','Back');
  const back=parent?'<button class="icon" id="panelBack" aria-label="'+label+'" title="'+label+'">'+ic('prev')+'</button>':'';
  panel.innerHTML='<div class="panelHead">'+back+'<h2 id="panelTitle">'+mark+esc(title)+'</h2><button class="icon" aria-label="'+tr('Cerrar','Close')+'" id="cross">'+ic('x')+'</button></div><div class="scroll" id="details">'+body+'</div>';

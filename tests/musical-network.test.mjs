@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {genrePath,ic} from '../src/shared/icons.js';
 import {engineFiles} from '../build.mjs';
 import {localizedModule} from './localized-module.mjs';
 
@@ -214,4 +215,35 @@ test('Las pestañas parten del tema, conservan la selección y permiten volver a
  assert.equal(view().root.title,'Géneros');
  actions.artists.onclick();
  assert.equal(view().root.title,api.initialWeek().artists[0]);
+});
+
+test('Cada género tiene su propio trazo local, estable en ambos idiomas y al buscar por alias',()=>{
+ const pictograms=new Set(),fallback=genrePath('estilo desconocido');
+ const api=setup(),net=api.musicNetwork('genres');
+ const en=setup('en').musicNetwork('genres');
+ const views=localizedModule({language:'es'},'ic','esc','$','clean',[read('features/map/affinity-tabs.js'),
+  read('features/search/network-search.js'),'return {networkArt,networkOption,networkChoices}'].join('\n'))(ic,s=>s,()=>({}),api.clean);
+ for(const node of net.list){
+  const path=genrePath(node.key),svg=ic('genres',node.key);
+  assert.notEqual(path,fallback,node.name);
+  assert.match(path,/^M[MLHVCSQTAZmlhvcsqtaz0-9 .,-]+$/);
+  assert(!pictograms.has(path),node.name);
+  pictograms.add(path);
+  assert.equal(ic('genres',lookup(en,node.key).key),svg);
+  assert(svg.includes('aria-hidden="true"'));
+  assert(views.networkArt('genres',{key:'genres|'+node.key,node}).includes(svg));
+  const option=views.networkOption({networkKind:'genres',node},0);
+  assert(option.includes(svg)&&option.includes(node.name));
+ }
+ const [alias]=views.networkChoices('genres',en,'Reggaetón');
+ assert(views.networkOption(alias,0).includes(ic('genres','regueton')));
+ for(const key of ['metalcore','metal alternativo','afrobeats']){
+  const path=genrePath(key);
+  assert(path!==fallback&&!pictograms.has(path));
+  pictograms.add(path);
+ }
+ assert.equal(ic('genres',''),ic('genres'));
+ assert.notEqual(ic('genres'),ic('genres','rock'));
+ assert.equal(ic('artists','rock'),ic('artists'));
+ for(const key of ['constructor','__proto__','"><script>'])assert.equal(genrePath(key),fallback);
 });

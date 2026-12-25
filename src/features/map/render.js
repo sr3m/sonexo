@@ -307,7 +307,7 @@ function showLeader(depth,force=false){
  }else if(graph.centerEl){
   const b=document.createElement('button');
   b.className='bestPin';
-  b.innerHTML=picture(p.v.a)+star;
+  b.innerHTML=(graph.atlas?.kind==='genres'?networkArt('genres',p.v):picture(p.v.a))+star;
   b.setAttribute('aria-label',label+' · '+p.v.title);
   b.onclick=()=>{ $('trace').hidden=true;topMatch() };
   b.onpointerenter=e=>{if(e.pointerType==='mouse'&&!e.buttons)describeBranch(i,b)};

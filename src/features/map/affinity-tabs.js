@@ -188,17 +188,11 @@ function extendNetwork(view){
 }
 function networkArt(kind,v){
  if(kind==='artists')return picture(v.a,v.title);
- // Un espectro determinista distinto para cada familia. SVG minúsculo,
- // sin simulación ni filtros por fotograma.
+ // Conservar el color de cada nodo y su halo al cambiar de idioma o de vista.
  let seed=18;
  for(const c of v.key)seed=(Math.imul(seed,31)+c.charCodeAt(0))>>>0;
  const hue=v.node.key?seed%360:348;
- let wave='';
- for(let i=-7;i<=7;i++){
-  const size=3+(1-Math.abs(i)/8)*21*(.6+.4*Math.cos(i*.94+seed%8));
-  wave+='M'+(50+4*i)+' '+(50-size).toFixed(1)+'v'+(2*size).toFixed(1);
- }
- return '<span class="art spectrum" aria-hidden="true" style="--tone:'+hue+'"><svg viewBox="0 0 100 100" fill="none" stroke="currentColor"><circle cx="50" cy="50" r="43" opacity=".24"/><path d="'+wave+'" stroke-width="2.5" stroke-linecap="round"/></svg></span>';
+ return '<span class="art spectrum" aria-hidden="true" style="--tone:'+hue+'">'+ic(kind,v.node.key)+'</span>';
 }
 function networkBox(i,x,y,size,width){
  const center=i<0,p=graph.records[i],v=center?graph.root:p.v,{kind,step}=graph.atlas;

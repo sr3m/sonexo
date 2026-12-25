@@ -145,7 +145,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         if let catalog {
             func category(_ title: String, _ iconName: String, _ groups: [CarCollection], affinity: Bool = false) {
                 guard !groups.isEmpty else { return }
-                let detail = groups.prefix(2).map(\.title).joined(separator: " · ")
+                let detail = groups.prefix(2).map(collectionTitle).joined(separator: " · ")
                 let icon = symbol(iconName)
                 items.append(folder(title, detail, icon) { owner in
                     owner.push(owner.collections(title, groups, affinity: affinity))
@@ -160,14 +160,18 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         maps.updateSections(sections(items))
     }
 
+    private func collectionTitle(_ group: CarCollection) -> String {
+        let name = group.title
+        guard group.genreSymbol != nil else { return name }
+        return localized(name, ["Electrónica": "Electronic", "Rock Alternativo": "Alternative Rock",
+                                "Pop Latino": "Latin Pop", "Reguetón": "Reggaeton"][name] ?? name)
+    }
+
     private func collections(_ title: String, _ groups: [CarCollection], affinity: Bool) -> CPListTemplate {
         let items = groups.map { group in
-            let image = affinity ? CarArtwork.image(songs: group.songs, orbit: false) : symbol("opticaldisc")
-            var name = group.title
-            if title == localized("Géneros", "Genres") {
-                name = localized(name, ["Electrónica": "Electronic", "Rock Alternativo": "Alternative Rock",
-                                         "Pop Latino": "Latin Pop", "Reguetón": "Reggaeton"][name] ?? name)
-            }
+            let image = affinity ? CarArtwork.image(songs: group.songs, orbit: false)
+                                 : group.genreSymbol.flatMap(symbol) ?? symbol("opticaldisc")
+            let name = collectionTitle(group)
             return folder(name, group.subtitle ?? songCount(group.songs.count), image) { owner in
                 let list = CPListTemplate(title: name, sections: [])
                 owner.populate(list, with: group.songs, map: affinity)

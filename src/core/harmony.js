@@ -13,6 +13,21 @@ const harmony = (() => {
     const quality = types[m[3]]||m[3]||(m[4]==='5'?'5':'M');
     return {root,quality};
   }
+  // Una transición conserva el intervalo y la cualidad en ambos extremos.
+  function transition(from,to) {
+    return from.quality+':'+((to.root-from.root+12)%12)+':'+to.quality;
+  }
+  function harmonicCycle(sequence,progression) {
+    if(new Set(sequence.map(c=>c.root)).size<3)return null;
+    // Solo reducir vueltas completas del mismo bloque. Un cambio de tono
+    // dentro del fragmento no equivale a repetir los mismos acordes.
+    for(let n=3;n<=sequence.length/2;n++){
+      if(sequence.length%n===0&&sequence.every(({root,quality},i)=>
+        root===sequence[i%n].root&&quality===sequence[i%n].quality))return progression.slice(0,n);
+    }
+    // El cierre supuesto sirve para comprobar el orden, no como evidencia.
+    return [...progression,transition(sequence.at(-1),sequence[0])];
+  }
   function parse(chords='',form='') {
     const tokens = value => value.trim().split(/[\s,|·→–—-]+/).filter(Boolean);
     const symbols = tokens(chords.replaceAll('♭','b').replaceAll('♯','#'));
@@ -21,13 +36,9 @@ const harmony = (() => {
     if (symbols.length===1) throw Error(tr('Escribe al menos dos acordes o deja el campo vacío.','Enter at least two chords or leave the field blank.'));
     if (parts.length===1||parts.some(s=>!Object.hasOwn(sections,s))) throw Error(tr('Indica la estructura con dos o más códigos separados por espacios.','Use at least two section codes separated by spaces.'));
     const sequence=symbols.map(chord);
-    // Las transiciones conservan la cualidad y el intervalo módulo 12. Por
-    // ejemplo C→Am y D→Bm son el mismo movimiento en tonalidades diferentes.
-    const progression=sequence.slice(1).map(({root,quality},i)=>{
-      const prev=sequence[i];
-      return prev.quality+':'+((root-prev.root+12)%12)+':'+quality;
-    });
+    const progression=sequence.slice(1).map((next,i)=>transition(sequence[i],next));
     return {chords:symbols.join(' '),form:parts.join(' '),parts,progression,
+      cycle:harmonicCycle(sequence,progression),
       sequence:sequence.map(({root,quality})=>root+':'+quality)};
   }
 
@@ -56,6 +67,19 @@ const harmony = (() => {
     }
     return 1-row[b.length]/Math.max(a.length,b.length);
   }
+  function progressionSimilarity(a,b) {
+    const linear=similarity(a.progression,b.progression);
+    const n=a.cycle?.length;
+    if(!n||n!==b.cycle?.length||linear>=.9)return linear;
+    // Cuando dos fragmentos de una sola vuelta arrancan en puntos distintos,
+    // cada uno omite una transición distinta. Comparar solo las observadas
+    // en ambos mediante Dice. Reservar el 100 % para la coincidencia lineal.
+    const missing=Number(a.sequence.length===n)+Number(b.sequence.length===n);
+    const shared=n-missing;
+    if(shared<2)return linear;
+    const rotated=a.cycle.some((_,offset)=>b.cycle.every((step,j)=>step===a.cycle[(j+offset)%n]));
+    return rotated?Math.max(linear,Math.min(.9,2*shared/(2*n-missing))):linear;
+  }
   let index=new WeakMap(),memo=new WeakMap();
   const get=v=>custom.get(key(v))||builtIn.get(key(v));
   function profiles(v) {
@@ -72,7 +96,7 @@ const harmony = (() => {
     if(cached)return cached;
     const result={
       chords:similarity(a.sequence,b.sequence),
-      progression:similarity(a.progression,b.progression),
+      progression:progressionSimilarity(a,b),
       structure:similarity(a.parts,b.parts)
     };
     results.set(b,result);

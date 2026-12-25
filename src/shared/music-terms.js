@@ -8,6 +8,7 @@ const englishMusicTerms={
  'mismo artista':'same artist','época cercana':'similar era','mismo álbum':'same album',
  'conexión de origen':'original connection','escuchas en común':'shared listening sessions',
  'misma tonalidad':'same key','perfil rítmico':'rhythmic profile',
+ 'pulso a doble tempo':'half-time or double-time pulse','género y subgénero':'genre and subgenre',
  // Géneros, instrumentación y estilos.
  'acústico':'acoustic','atmósfera etérea':'ethereal sound',
  'bachata romántica':'romantic bachata','bachata urbana':'urban bachata',

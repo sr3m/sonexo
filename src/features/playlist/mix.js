@@ -4,7 +4,7 @@ function makeMix(seed,initial=[],max=15){
  if(!seed.t)for(const title of seed.a.tracks)included.add(affinityKey(item(seed.a,title)));
  const include=m=>{
   const v=m.v,key=affinityKey(v);
-  if(tracks.length>=max||!v.t||v.a.id===seed.a.id||m.linked===false||included.has(key)||!allowsSong(seed,v))return;
+  if(tracks.length>=max||!v.t||interlude(v.t)||v.a.id===seed.a.id||m.linked===false||included.has(key)||!allowsSong(seed,v))return;
   included.add(key);tracks.push(v);
  };
  // Conserva los vínculos de la vista actual antes de completar con el catálogo.
@@ -21,7 +21,7 @@ function makeMix(seed,initial=[],max=15){
   for(const a of albums){
    if(a.id===seed.a.id)continue;
    for(const title of a.tracks){
-    if(/^(intro|outro|skit)\b/i.test(title))continue;
+    if(interlude(title))continue;
     const m=match(seed,item(a,title));
     if(m.linked)extra.push(m);
    }

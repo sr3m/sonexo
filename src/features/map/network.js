@@ -159,7 +159,7 @@ function expandPool(net,depth){
  for(const a of albums){
   if(net.disc&&a.id===net.root.a.id)continue;
   if(!songsOnly)add(a);
-  for(const t of a.tracks)if(!/^(intro|skit|outro)\b/i.test(t))add(a,t);
+  for(const t of a.tracks)if(!interlude(t))add(a,t);
  }
  // Cuando vuelven a estar disponibles títulos antiguos, probar primero
  // los inéditos. El orden de los empates se mantiene en cada conjunto.

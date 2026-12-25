@@ -20,6 +20,28 @@ const event=(i,kind='like',liked=true)=>({
  id:randomUUID(),key:keyOf(songs[i]),track:galaxies.encodeTrack(songs[i]),kind,liked
 });
 
+test('Géneros alterna los rótulos sin mover planetas y recupera el nombre al quedar espacio',()=>{
+ const layout=read('features/account/orbit.js').split('const myOrbit=')[0];
+ const place=new Function(layout+'\nreturn orbitGenreLabels')();
+ const point=x=>{
+  const flags={};
+  return {x,y:0,r:20,half:48,above:false,flags,slot:{classList:{toggle:(name,on)=>{flags[name]=on}}}};
+ };
+ const rows=[point(0),point(80),point(160)];
+ const positions=()=>rows.map(({x,y})=>[x,y]);
+ const before=positions();
+ const covers=()=>rows.map(({x,y,r})=>({x,y,r}));
+ place(rows,[...covers(),{x:160,y:34,r:14}],200,0);
+ assert.deepEqual(rows.map(p=>p.flags),[
+  {above:false,quietLabel:false},{above:true,quietLabel:false},{above:false,quietLabel:true}
+ ]);
+ assert.deepEqual(positions(),before);
+ place(rows,covers(),200,0);
+ assert.deepEqual(rows[2].flags,{above:false,quietLabel:false});
+ place(rows,covers(),200,75);
+ assert.deepEqual(rows[0].flags,{above:true,quietLabel:false});
+});
+
 test('El corazón da entrada inmediata y las búsquedas solo influyen en el orden',()=>{
  const profile={};
  const search=event(0,'search');

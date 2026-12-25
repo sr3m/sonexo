@@ -107,36 +107,9 @@ function artistNetwork(tracks,reference){
  return {list,roots:[],neighbors,focus};
 }
 
-function genreNetwork(tracks,recordingGenres,reference){
- // Árbol editorial de navegación. Un disco puede pertenecer a varias
- // familias. Un enlace lateral nunca copia sus canciones a otro género.
- const list=[],roots=[],aliases=new Map(),links=new Map(),parents=new Map();
- function connect(left,right,label,score){
-  const row=links.get(left),old=row.get(right);
-  if(!old||score>old.score)row.set(right,{node:right,score,label});
- }
- function register(parent,es,en=es,...other){
-  const labels=unique([es,en,...other].map(clean));
-  const node={key:labels[0],name:tr(es,en),tag:en,search:labels.join(' '),tracks:[]};
-  // Un catálogo externo puede etiquetar por artista o por disco. Tampoco
-  // debe contradecir una clasificación editorial al ampliar la lista.
-  node.accepts=track=>{
-   const genres=editorialGenres(track.a,track.t);
-   return !genres||genres.some(tag=>aliases.get(clean(tag))===node);
-  };
-  list.push(node);links.set(node,new Map());
-  for(const key of labels)aliases.set(key,node);
-  if(!parent)roots.push(node);
-  else{
-   const group=aliases.get(clean(parent));
-   parents.set(node,group);
-   connect(group,node,tr('Subgénero','Subgenre'),22);
-   connect(node,group,tr('Familia','Parent genre'),20);
-  }
- }
- function children(parent,...items){
-  for(const item of items)register(parent,...(typeof item==='string'?[item]:item));
- }
+// Una sola lista de nombres y alias para la navegación y la comparación.
+// El motor no necesita crear nodos, enlaces ni traducciones de interfaz.
+function defineGenreTree(children){
  children(null,'Pop','Rock',['Música latina','Latin music','Latin','Latino'],
   ['Electrónica','Electronic','Electronica'],['R&B','R&B','R&B/Soul','Rhythm and blues'],
   ['Hip hop','Hip hop','Hip-Hop/Rap','Rap'],'Jazz','Country','Folk','Reggae','Blues',
@@ -174,6 +147,39 @@ function genreNetwork(tracks,recordingGenres,reference){
  children('Folk','Indie folk','Folk rock');
  children('Jazz','Bebop','Jazz fusion',['Jazz latino','Latin jazz']);
  children('Música clásica',['Barroco','Baroque'],['Romanticismo','Romantic era'],['Minimalismo','Minimalism']);
+}
+
+function genreNetwork(tracks,recordingGenres,reference){
+ // Árbol editorial de navegación. Un disco puede pertenecer a varias
+ // familias. Un enlace lateral nunca copia sus canciones a otro género.
+ const list=[],roots=[],aliases=new Map(),links=new Map(),parents=new Map();
+ function connect(left,right,label,score){
+  const row=links.get(left),old=row.get(right);
+  if(!old||score>old.score)row.set(right,{node:right,score,label});
+ }
+ function register(parent,es,en=es,...other){
+  const labels=unique([es,en,...other].map(clean));
+  const node={key:labels[0],name:tr(es,en),tag:en,search:labels.join(' '),tracks:[]};
+  // Un catálogo externo puede etiquetar por artista o por disco. Tampoco
+  // debe contradecir una clasificación editorial al ampliar la lista.
+  node.accepts=track=>{
+   const genres=editorialGenres(track.a,track.t);
+   return !genres||genres.some(tag=>aliases.get(clean(tag))===node);
+  };
+  list.push(node);links.set(node,new Map());
+  for(const key of labels)aliases.set(key,node);
+  if(!parent)roots.push(node);
+  else{
+   const group=aliases.get(clean(parent));
+   parents.set(node,group);
+   connect(group,node,tr('Subgénero','Subgenre'),22);
+   connect(node,group,tr('Familia','Parent genre'),20);
+  }
+ }
+ function children(parent,...items){
+  for(const item of items)register(parent,...(typeof item==='string'?[item]:item));
+ }
+ defineGenreTree(children);
 
  function link(source,...targets){
   const a=aliases.get(clean(source));

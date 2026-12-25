@@ -614,14 +614,6 @@ main.orbitMode:has(#orbitPlanets.galactic) {
  padding: 0 13px 0 9px; gap: 4px; background: #38291b; border: 1px solid #ffd88355;
 }
 #orbit.visiting #orbitClose:hover { background: #513520 }
-body.inFlight main :is(.sky > img,.starSheet,.shootingStar,.signalLight,#orbitSun canvas) { animation-play-state: paused !important }
-#orbitWorld.launching :is(.orbitLabel,.moonSlot,.signalLight) { opacity: 0; transition: opacity .48s }
-#orbitWorld.landing :is(#orbitPlanets,#orbitWires,#orbitSun b,.signalLight) { opacity: var(--flight-focus,0) !important }
-/* The whole collection fades in together. Avoid animating each hidden cover. */
-body:not(.flightArrived) #orbitWorld.landing .art > :is(img,.substitute) { transition: none }
-#orbitWorld.falling :is(.moonSlot,.orbitLabel,#orbitWires,.signalLight,#orbitSun,.orbitEllipse,.systemInfo,#systemPlay,#systemExplore,#systemSave) {
- opacity: 0 !important; transition: opacity .46s;
-}
 @container (max-width: 960px) {
  #orbit.visiting .orbitModes button { padding-inline: 0; font-size: 0; gap: 0 }
 }
@@ -639,31 +631,6 @@ body:not(.flightArrived) #orbitWorld.landing .art > :is(img,.substitute) { trans
  #orbit.visiting .orbitBar,#orbit.visiting .orbitModes { --tap: 35px; gap: 1px }
  #orbit.visiting #orbitClose .ic { display: none }
 }
-#stage.landing {
- opacity: var(--flight-focus,0);
- scale: calc(.96 + .04 * var(--flight-focus,0));
-}
-body.inFlight :is(#orbitReturn,#trace,#noMatch) { visibility: hidden }
-body.inFlight :is(header,#player,#youtubeDock,#lyricDock,.bottom,.orbitBar,.orbitEmpty,#toast) {
- opacity: 0 !important; transition: opacity .26s;
-}
-body.inFlight.flightArrived :is(header,#player,#youtubeDock,#lyricDock,.bottom,.orbitBar,.orbitEmpty,#toast) {
- opacity: 1 !important; transition: opacity .48s;
-}
-#orbitFlight {
- position: fixed; inset: 0; margin: 0; padding: 0; border: 0; width: 100%; height: 100%;
- max-width: none; max-height: none; overflow: hidden; color: #fff;
- background: transparent;
-}
-#orbitFlight::backdrop { background: transparent }
-#orbitFlight canvas { position: absolute; inset: 0; width: 100%; height: 100% }
-#orbitFlight div {
- position: absolute; bottom: 12%; inset-inline: 0; text-align: center; display: grid; gap: 9px;
- text-shadow: 0 2px 12px #050410; pointer-events: none;
-}
-#orbitFlight small { font-size: 11px; letter-spacing: .34em; color: #ffce84; font-weight: 700 }
-#orbitFlight strong { font-size: clamp(19px,4vw,30px); letter-spacing: -.04em }
-#orbitFlight button { position: absolute; right: 18px; top: max(18px,env(safe-area-inset-top)); background: #181929ed }
 
 #orbitWires .orbitDots {
  stroke: #afd6ff; stroke-opacity: .83; stroke-width: 5;
@@ -680,3 +647,5 @@ body.inFlight.flightArrived :is(header,#player,#youtubeDock,#lyricDock,.bottom,.
  inset: -105%; background: radial-gradient(closest-side,#8bbafa46,transparent);
 }
 #orbitWorld:has(> #orbitPlanets.opening) { will-change: transform }
+
+#orbit #orbitStory { color: var(--gold) }

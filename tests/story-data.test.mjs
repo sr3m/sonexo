@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {genrePath} from '../src/shared/icons.js';
 import {engineFiles} from '../build.mjs';
 import {localizedModule} from './localized-module.mjs';
 
@@ -8,7 +9,7 @@ const read=path=>readFileSync(new URL('../src/'+path,import.meta.url),'utf8');
 function setup(language='es',apple,navigator={},catalogRows){
  const source=[...engineFiles,'shared/ui.js','shared/artwork.js','features/playlist/mix.js',
   'features/library/galaxies.js','features/share/story-data.js','services/itunes.js','data/seasonal.js'].map(read).join('\n');
- return localizedModule({language},'SEED','matchMedia','apple','navigator','catalogRows',[source,
+ return localizedModule({language},'genrePath','SEED','matchMedia','apple','navigator','catalogRows',[source,
   read('core/orbit.js').replace('export function','function'),
   `function rememberSample(){}
   function sleighRide(){
@@ -20,7 +21,7 @@ function setup(language='es',apple,navigator={},catalogRows){
   }
   return {storyData,related,item,match,orbitRanking,orbitGroups,orbitSongSystems,orbitBonds,albums,
    minOrbitAffinity,sleighRide,songs:SEED.map(a=>item(a,a.tracks[0]))}`
- ].join('\n'))(JSON.parse(read('data/catalog.json')),()=>({matches:false}),apple,navigator,catalogRows);
+ ].join('\n'))(genrePath,JSON.parse(read('data/catalog.json')),()=>({matches:false}),apple,navigator,catalogRows);
 }
 
 test('La historia conserva el centro y la estrella del mapa, sin alterar el orden de reproducción',()=>{
@@ -227,6 +228,11 @@ test('Las pestañas personales muestran sus propios grupos, incluso con un únic
   assert.equal(data.title,'My Orbit');
   assert.equal(data.stats[1],kind==='albums'?'1 artist':'2 songs');
   assert.deepEqual(data.bonds,[]);
+  if(kind==='genres')for(const [i,entry] of data.items.entries()){
+   assert.equal(entry.genrePath,genrePath(groups[i].key));
+   assert.deepEqual(entry.art,[]);
+   assert.equal(entry.seedId,undefined);
+  }
   assert.ok(data.branches.flat().length>0);
   for(const [i,branch] of data.branches.entries())for(const moon of branch){
    assert.ok(groups[i].members.some(r=>r.v.title===moon.title));

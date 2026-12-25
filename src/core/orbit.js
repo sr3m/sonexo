@@ -299,7 +299,7 @@ function* orbitSystemSteps(groups,indices=groups.keys(),{discover=false,previous
  function scan(a,limit){
   for(let i=0;i<Math.min(limit,a.tracks.length);i++){
    const t=a.tracks[i];
-   if(!t||/^(intro|skit|outro)\b/i.test(t))continue;
+   if(!t||interlude(t))continue;
    const v=branchItem(a,t),title=affinityKey(v),key=keyOf(v);
    if(!seen.has(title)&&!personal.has(key))pool.push({v,title,key});
   }

@@ -92,6 +92,7 @@ struct CarCollection: Sendable {
     let title: String
     let subtitle: String?
     let songs: [CarSong]
+    var genreSymbol: String? = nil
 }
 
 struct CarCatalog: Sendable {
@@ -126,16 +127,25 @@ struct CarCatalog: Sendable {
         }
         // Each list starts with one song per album before returning to the
         // same album. Instrument and mood tags are not genres.
-        let styles = ["bachata", "reguetón", "pop latino", "synth pop", "indie pop", "rock alternativo",
-                      "electrónica", "dance pop", "hip hop", "r&b", "funk", "disco", "merengue", "metalcore"]
+        // Associate the symbol with the catalog tag before localizing the row.
+        let styles = [
+            ("bachata", "guitars.fill"), ("reguetón", "metronome.fill"),
+            ("pop latino", "star.fill"), ("synth pop", "pianokeys"),
+            ("indie pop", "camera.macro"), ("rock alternativo", "bolt.fill"),
+            ("electrónica", "cpu.fill"), ("dance pop", "sparkles"),
+            ("hip hop", "music.mic"), ("r&b", "headphones"),
+            ("funk", "hifispeaker.fill"), ("disco", "opticaldisc.fill"),
+            ("merengue", "figure.dance"), ("metalcore", "flame.fill")
+        ]
         let indexed = Array(zip(source, albums))
-        genres = styles.compactMap { style in
+        genres = styles.compactMap { style, symbol in
             let discs = indexed.filter { $0.0.tags?.map({ $0.lowercased() }).contains(style) == true }.map(\.1)
             let songs = (0..<(discs.map { $0.songs.count }.max() ?? 0)).flatMap { index in
                 discs.compactMap { $0.songs.indices.contains(index) ? $0.songs[index] : nil }
             }
             guard !songs.isEmpty else { return nil }
-            return CarCollection(title: style == "r&b" ? "R&B" : style.capitalized, subtitle: nil, songs: songs)
+            return CarCollection(title: style == "r&b" ? "R&B" : style.capitalized, subtitle: nil,
+                                 songs: songs, genreSymbol: symbol)
         }
     }
 }
