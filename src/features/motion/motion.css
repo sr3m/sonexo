@@ -104,19 +104,19 @@ main.calmSky #plane.wide ~ .galacticMist > img { animation: none }
   border-radius: 50%;
   box-shadow: 0 0 4px 1px #d6e4ff, 0 0 11px 3px #819dff85;
 }
-/* Un paso dura alrededor de 1.2 s. El resto del ciclo está en reposo. */
+/* El vuelo ocupa los primeros 1.235 s del ciclo de 6.5 s. */
 @keyframes meteorFlight {
   0% { opacity: 0; transform: rotate(var(--course)) translateX(0) scaleX(.08) }
-  2.8% { opacity: .26; transform: rotate(var(--course)) translateX(125%) scaleX(.9) }
-  6% { opacity: .1; transform: rotate(var(--course)) translateX(255%) scaleX(1) }
-  9.5%, 100% {
+  5.6% { opacity: .26; transform: rotate(var(--course)) translateX(125%) scaleX(.9) }
+  12% { opacity: .1; transform: rotate(var(--course)) translateX(255%) scaleX(1) }
+  19%, 100% {
     opacity: 0;
     transform: rotate(var(--course)) translateX(354%) scaleX(.18);
     animation-timing-function: step-end;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .skyMotion .shootingStar { animation: meteorFlight 13s 2.2s linear infinite }
+  .skyMotion .shootingStar { animation: meteorFlight 6.5s 2.2s linear infinite }
   .skyMotion .twinkle { animation: twinkle ease-in-out infinite }
   /* Sumar la deriva al encuadre vertical y a la proyección de la cámara. */
   @supports (animation-composition: add) {

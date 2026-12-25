@@ -170,9 +170,13 @@ test('La estrella fugaz se conserva en todos los temas y en Descubrir sin ilumin
  const sky=css.match(/^\.soundscape\s*\{([^}]+)\}/m)[1];
  assert.doesNotMatch(sky,/^\s*opacity:/m);
  assert.match(sky,/--sky-opacity:\s*\.1;/);
- assert.match(css,/\.skyMotion \.shootingStar\s*\{\s*animation: meteorFlight/);
- const peak=Number(css.match(/2\.8%\s*\{\s*opacity:\s*([\d.]+)/)[1]);
- assert(peak>.1 && peak<=.3);
+ const period=Number(css.match(/\.skyMotion \.shootingStar\s*\{\s*animation: meteorFlight ([\d.]+)s/)[1]);
+ assert.equal(period,6.5);
+ const flight=css.split('@keyframes meteorFlight')[1].split('\n}')[0];
+ const frames=[...flight.matchAll(/([\d.]+)%(?:,\s*100%)?\s*\{\s*opacity:\s*([\d.]+)/g)];
+ // Reducir la espera conserva los tiempos y el brillo de la estela.
+ assert.deepEqual(frames.map(([,percent,opacity])=>[Math.round(percent*period*10),Number(opacity)]),
+  [[0,0],[364,.26],[780,.1],[1235,0]]);
 });
 
 test('El pulso de la canción en móvil respeta el movimiento reducido, el ahorro y los equipos limitados',()=>{
