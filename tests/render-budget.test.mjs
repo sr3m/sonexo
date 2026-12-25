@@ -284,16 +284,17 @@ test('Los haces y el lienzo consumen la misma cúbica sin analizar SVG y restitu
  assert.equal(light.style.offsetDistance,'50.00%');
 });
 
-test('Los temas espaciales conservan los colores del SVG durante el giro incluso con Spotify',()=>{
+test('Las fotos no acumulan estrellas ni bruma y los trazos conservan sus colores al girar con Spotify',()=>{
  const css=readFileSync(new URL('../src/styles/appearance.css',import.meta.url),'utf8');
- const colors=[],dataset={music:'spotify'};
- const ctx={setTransform(){},save(){},restore(){},clearRect(){},rotate(){},translate(){},drawImage(){},setLineDash(){},
+ const colors=[],dataset={music:'spotify'},stars={getContext(){}},mist={naturalWidth:640},cloud={naturalWidth:640},images=[];
+ const ctx={setTransform(){},save(){},restore(){},clearRect(){},rotate(){},translate(){},setLineDash(){},
+  drawImage(image){images.push(image)},
   stroke(){colors.push(this.strokeStyle)}};
  const classes={contains:key=>key==='orbitMoving',add(){},remove(){}};
  const env={graph:{w:390,h:720,mounted:new Map([[0,{}],[1,{}]]),leader:1},window:{},Path2D:class{},
   document:{documentElement:{dataset},createElement:()=>({style:{},setAttribute(){},addEventListener(){},remove(){},getContext:()=>ctx})},
-  app:{classList:classes},stage:{prepend(){}},plane:{classList:classes},level:0,zoom:1,tx:0,ty:0,quickMap:false};
- const surface=Function(...Object.keys(env),surfaceSource+';return orbitSurface')(...Object.values(env))({getContext(){}},{},{});
+  app:{classList:classes},stage:{prepend(){}},plane:{classList:classes},level:0,zoom:.6,tx:0,ty:0,quickMap:false};
+ const surface=Function(...Object.keys(env),surfaceSource+';return orbitSurface')(...Object.values(env))(stars,cloud,mist);
  const wire=(i,lit=false,side=false)=>{
   const path={getAttribute:()=>'M0 0L1 1',classList:{contains:key=>lit&&key==='lit'},parentNode:{style:{getPropertyValue:()=>1},classList:classes}};
   return {i,path,side};
@@ -306,6 +307,7 @@ test('Los temas espaciales conservan los colores del SVG durante el giro incluso
   const token=name=>block.split('--'+name+': ')[1].split(';')[0];
   colors.length=0;
   surface.paint(paths,0,0);
+  assert.deepEqual(images,[]);
   const common=['#ffcc60',token('lit'),token('branch')];
   assert.deepEqual(colors,[token('red'),...common,token('indirect'),...common]);
  }
@@ -315,7 +317,10 @@ test('El cielo permanece bajo los trazos sin copiarse y se libera al subir la re
  const stars={getContext(){}},cloud={},layers=[],dataset={};
  let renders=0,clears=0,lost=false;
  const ctx={setTransform(){},save(){},restore(){},fillRect(){},rotate(){},translate(){},
-  drawImage(image){if(image===stars)renders++;else assert.equal(image,cloud)},clearRect(){clears++}};
+  drawImage(image){
+   assert.ok(this.globalAlpha>0 && this.globalAlpha<=.1);
+   if(image===stars)renders++;else assert.equal(image,cloud);
+  },clearRect(){clears++}};
  const canvas=()=>({style:{},setAttribute(){},addEventListener(){},remove(){layers.splice(layers.indexOf(this),1)},
   before(layer){layers.splice(layers.indexOf(this),0,layer)},getContext(type,options){
    this.alpha=options?.alpha;
@@ -351,14 +356,16 @@ test('El cielo permanece bajo los trazos sin copiarse y se libera al subir la re
  lost=false;paint();
  const next=layers[0];
  assert.equal(next.alpha,false);
- dataset.theme='carina';paint();
- const nebula=layers[0];
- assert.equal(next.width,0);
- assert.equal(nebula.alpha,true);
- dataset.theme='trifid';paint();
- assert.equal(layers[0],nebula);
+ const beforePhotos=renders;
+ for(const theme of ['carina','trifid']){
+  dataset.theme=theme;paint();
+  assert.equal(next.width,0);
+  assert.deepEqual(layers.map(l=>l.className),['orbitSurfaceLayer']);
+  assert.equal(renders,beforePhotos);
+ }
  dataset.theme='classic';paint();
- assert.equal(nebula.width,0);
+ assert.equal(renders,beforePhotos+1);
+ assert.equal(layers.length,2);
  assert.equal(layers[0].alpha,false);
  surface.clear();
  assert.deepEqual([next.width,next.height,layers.length],[0,0,0]);

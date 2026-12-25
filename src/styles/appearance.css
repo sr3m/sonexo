@@ -29,7 +29,6 @@
   --theme-surface: #171930;
   --selected: #113442;
 }
-[data-theme="neon"] main { --ambient: #3b26ba29 }
 [data-theme="neon"] .sky::after {
   background-image:
     radial-gradient(ellipse 40% 30% at 23% 74%, #1ddfff1f, transparent),
@@ -87,26 +86,23 @@
   }
 }
 :is([data-theme="carina"],[data-theme="trifid"]) {
-  & main { --ambient: transparent }
-  & .soundscape { z-index: -3; background: var(--bg) }
+  & .soundscape { z-index: -3; background: var(--bg); opacity: 1 }
   & .soundscape::before {
     content: "";
     position: absolute;
     inset: 0;
     background:
-      radial-gradient(ellipse 35% 32% at 50% 47%, #030414a5 8%, transparent),
+      radial-gradient(ellipse 58% 60% at 50% 47%, var(--bg) 12%, transparent),
       linear-gradient(#0406218c, transparent 23% 74%, #0508148f),
       var(--tint, none),
       var(--photo) center / cover no-repeat;
     background-blend-mode: normal, normal, hue, normal;
-    filter: contrast(1.19) saturate(1.24);
-    opacity: .2;
+    filter: saturate(.45);
+    opacity: .035;
   }
-  /* Las fotos ya contienen nubes y estrellas. Solo queda una capa tenue
-     de estrellas animadas para acompañar el desplazamiento. */
-  & .sky { display: none }
-  & .soundscape :is(svg,.starSheet) { --starlight: .3; opacity: .26 }
-  & .galacticMist > img { opacity: .4 }
+  /* La foto aporta todo el fondo, incluso al girar o alejar el mapa. */
+  & .soundscape :is(.sky,svg,.starSheet,.shootingStar),
+  & .galacticMist { display: none }
   & :is(.orbitBar, .bottom #mobileMore, .bottom #pager) { background-color: var(--theme-surface) }
   & #orbitWires .outerLink { stroke: color-mix(in srgb, var(--branch) 55%, transparent) }
   & #orbitWires .branchLinks { stroke: color-mix(in srgb, var(--indirect) 65%, transparent) }

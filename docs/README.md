@@ -548,7 +548,7 @@ Open **Customization** below the profile in [More options](../src/features/mobil
 
 The [theme styles](../src/styles/appearance.css) select one [nebula photograph](../README.md#license-and-attribution) for the active theme. The WebP frames measure 1920 × 2880 in portrait, 1920 × 1200 in landscape and 3840 × 2400 on large or high-density landscape screens. The build fingerprints each image. Classic and Neon skip these files.
 
-The photo stays at 20% opacity over a near-black base and outside the [rotating map](../src/features/motion/orbit-surface.js) canvas. Reducing the canvas resolution leaves the photo sharp. Both renderers omit the synthetic cloud, dim the animated stars and keep zoom mist at 40% intensity. Keep the canvas colors in sync with the SVG palette and the [TV receiver](../src/features/map/tv-map.js) in sync with the theme identifiers.
+Carina and Trifid use a static photo at 3.5% opacity and 45% saturation over a near-black base. The center fades into the base color. The [rotating map](../src/features/motion/orbit-surface.js) skips the sky canvas and draws only the connections and beams above the photo. Neither renderer adds stars, shooting stars or mist to these themes. Classic and Neon scale their sky and mist to 10% of the original intensity. Keep the canvas colors in sync with the SVG palette and the [TV receiver](../src/features/map/tv-map.js) in sync with the theme identifiers.
 
 On phones, **Adjust affinity** appears just below **Saved** under **More options → Your music**. Pinch to zoom on the map. Desktop users can still use the toolbar or mouse wheel.
 
