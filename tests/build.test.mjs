@@ -201,6 +201,23 @@ test('Los temas comparten una máscara de polvo versionada con el centro despeja
  assert.ok(left>center*3 && right>center*3);
 });
 
+test('El polvo que cruza las portadas comparte una textura pequeña con tres franjas separadas',async()=>{
+ const files=compile({minify:true});
+ const urls=files['assets/sonexo.css'].match(/\/assets\/dust-streams\.webp\?v=[a-f0-9]{12}/g);
+ assert.equal(urls?.length,1);
+ const bytes=files[checkedPath(urls[0],files)];
+ assert.ok(bytes.length<32*1024);
+ const {data,info:{width,height}}=await sharp(bytes).extractChannel('alpha').raw().toBuffer({resolveWithObject:true});
+ const rows=height/3;
+ assert.equal(width/rows,20/7);
+ for(let i=0;i<3;i++){
+  const band=data.subarray(i*rows*width,(i+1)*rows*width);
+  assert.ok(band.some(alpha=>alpha>128));
+  assert.ok(band.subarray(0,width).every(alpha=>!alpha));
+  assert.ok(band.subarray(-width).every(alpha=>!alpha));
+ }
+});
+
 test('Cada nebulosa tiene encuadres propios en alta resolución, versionados y fuera de la carga inicial',async()=>{
  const files=compile({minify:true});
  const sizes={wide:[1920,1200],large:[3840,2400],portrait:[1920,2880]};

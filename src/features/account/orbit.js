@@ -445,6 +445,7 @@ const myOrbit=(()=>{
   }
   discover.hidden=!total;
   if(total){
+   dustStreams($('orbitWorld'));
    $('orbitList').onclick=()=>kind==='songs'?list():groupList();
    $('orbitStory').setAttribute('aria-haspopup','dialog');
    $('orbitStory').onclick=()=>{
@@ -592,6 +593,7 @@ const myOrbit=(()=>{
   }
   const slots=moons.map(systemMoon);
   view.append(...slots);
+  dustStreams(view);
   // El zoom puede sacar la luna de debajo del puntero sin otro pointermove.
   view.onpointerout=e=>{
    if(hovered&&!(e.relatedTarget instanceof Node&&hovered.contains(e.relatedTarget)))holdPoint(null);
