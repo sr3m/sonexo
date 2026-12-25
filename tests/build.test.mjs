@@ -4,6 +4,7 @@ import {readdirSync,readFileSync} from 'node:fs';
 import {compile} from '../build.mjs';
 import {createHash} from 'node:crypto';
 import {gzipSync,inflateSync} from 'node:zlib';
+import sharp from 'sharp';
 
 function checkedPath(url, output) {
   const {pathname, search} = new URL(url, 'https://sonexo.app');
@@ -100,6 +101,7 @@ test('La página carga su CSS, JS y logo por separado', () => {
     const name=path.replaceAll('\\','/');
     const file = name==='features/player/loudness-processor.js' ? output['assets/loudness-processor.js']
       : name==='features/settings/guide.js' ? output['assets/help.js']
+      : ['features/settings/customization.js','features/settings/appearance.css'].includes(name) ? output['assets/customization.js']
       : /^features\/share\/story-(?:poster|video|audio|share)\.js$/.test(name) ? output['assets/story-editor.js']
       : ['features/share/solar-lens.js','features/share/flight-sky.js','features/share/orbit-flight.js'].includes(name)
       ? output['assets/orbit-flight.js'] : name==='features/account/profile-start.js' ? output['assets/profile-start.js'] : output['assets/sonexo.' + path.split('.').pop()];
@@ -110,7 +112,7 @@ test('La página carga su CSS, JS y logo por separado', () => {
 test('Las herramientas opcionales se descargan por separado y conservan su versión',async()=>{
   for(const minify of [false,true]){
     const files=compile({minify});
-    for(const name of ['help','story-editor']){
+    for(const name of ['help','customization','story-editor']){
       const path='assets/'+name+'.js';
       assert.ok(!files['index.html'].includes(path));
       const hash=createHash('sha256').update(files[path]).digest('hex').slice(0,12);
@@ -118,6 +120,8 @@ test('Las herramientas opcionales se descargan por separado y conservan su versi
       const module=await import('data:text/javascript;base64,'+Buffer.from(files[path]).toString('base64'));
       assert.equal(typeof module.default,'function');
     }
+    assert.doesNotMatch(files['assets/sonexo.css'],/\.lookRow\b/);
+    assert.match(files['assets/customization.js'],/\.lookRow\b/);
     assert.doesNotMatch(files['assets/sonexo.js'],/storyComposer|<h3>Explora el mapa/);
   }
 });
@@ -172,6 +176,24 @@ test('La canción central comparte la luz del planeta activo sin textura solar n
  assert.match(css,/main\.songPulse \.songLight::before\s*\{\s*animation: orbitShine /);
  assert.match(css,/@keyframes orbitShine\s*\{\s*from \{ opacity: [\d.]+ \} to \{ opacity: 1 \} \}/);
  assert.match(css,/\.songLight\s*\{[^}]*pointer-events: none;[^}]*opacity: var\(--loop-rim, 1\)/);
+});
+
+test('Cada nebulosa tiene encuadres propios en alta resolución, versionados y fuera de la carga inicial',async()=>{
+ const files=compile({minify:true});
+ const sizes={wide:[1920,1200],large:[3840,2400],portrait:[1920,2880]};
+ const urls=[...files['assets/sonexo.css'].matchAll(/\/assets\/(carina|trifid)-(\w+)\.webp\?v=[a-f0-9]{12}/g)];
+ assert.equal(urls.length,6);
+ assert.doesNotMatch(files['index.html'],/(carina|trifid)-\w+\.webp/);
+ assert.doesNotMatch(files['assets/sonexo.css'],/\.soundscape[^{}]*\{[^}]*orbit-sky\.webp/);
+ for(const [url,,view] of urls){
+  const bytes=files[checkedPath(url,files)];
+  const {format,width,height}=await sharp(bytes).metadata();
+  assert.equal(format,'webp');
+  assert.deepEqual([width,height],sizes[view]);
+ }
+ for(const view of Object.keys(sizes)){
+  assert.ok(!files['assets/carina-'+view+'.webp'].equals(files['assets/trifid-'+view+'.webp']));
+ }
 });
 
 test('La cámara de fondo acompaña el giro, se reinicia en 2D y respeta reducir movimiento',()=>{

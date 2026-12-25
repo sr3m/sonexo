@@ -78,7 +78,7 @@ The guides work without JavaScript. Examples open the corresponding song, artist
 
 Press **/** to search. In Artists or Genres, search for a performer or genre. In Songs and Albums, enter a title, an artist or both. Hover or focus a control to see its name. The transparent [header](src/styles/header.css) moves actions into **More options** as space runs out. **Map type** groups the four views on compact layouts. Phones put Albums, Songs, Genres and Artists in the bottom bar, with Search in its own circle and More at the top.
 
-Open **More options → Customization** just below your profile. Under **Theme**, choose **Classic**, **Neon**, **Carina** or **Trifid**. Carina and Trifid have near-black skies with faint clouds. Carina highlights connections in orange and Trifid in pink. Under **Covers**, choose **Circle** or **Square**. Each choice takes effect immediately and leaves the other setting unchanged.
+Open **More options → Customization** just below your profile. Under **Theme**, choose **Classic**, **Neon**, **Carina** or **Trifid**. Carina pairs orange connections with a photograph from Webb. Trifid pairs pink connections with a Hubble view. Both skies stay dark and use a separate portrait crop on tall screens. Under **Covers**, choose **Circle** or **Square**. Each choice takes effect immediately and leaves the other setting unchanged.
 
 Choose English, Spanish or **Device language** in the header or More options. Automatic mode tries device preferences in order, falling back to Spanish. Switching languages keeps playback and scores intact. Titles and artist credits retain their original spelling. The [song language filter](src/core/song-language.js) operates independently.
 
@@ -765,6 +765,11 @@ Include version, first seven commit characters, device, browser and reproduction
 ## License and attribution
 
 Sonexo's original code uses the [MIT license](LICENSE). Retain the copyright and license notice when redistributing it. The npm `private` flag prevents accidental package publication.
+
+The two nebula photographs are available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Sonexo crops and resizes the images, dims both skies and tints Trifid in blue, violet and pink.
+
+- [Cosmic Cliffs in Carina, Webb NIRCam](https://esawebb.org/images/weic2205a/) — NASA, ESA, CSA, and STScI
+- [Trifid Nebula, Hubble WFC3](https://esahubble.org/images/heic2608a/) — NASA, ESA, STScI. Image processing: J. DePasquale (STScI)
 
 Frame export loads [Mediabunny](https://github.com/Vanilagy/mediabunny) by Vanilagy and contributors as a separate, unmodified module under [MPL 2.0](https://mozilla.org/MPL/2.0/). The [original package](https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.7.tgz) includes its source.
 

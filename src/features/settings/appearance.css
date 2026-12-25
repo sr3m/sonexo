@@ -60,3 +60,12 @@
 }
 .lookRow [data-look="covers"] i { background: none; border: 1.6px solid currentColor }
 .lookRow [data-pick="original"] i { border-radius: 3px }
+.skyCredits {
+  display: grid;
+  gap: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}

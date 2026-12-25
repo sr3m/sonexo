@@ -51,14 +51,6 @@
   --theme-surface: #101629;
   --selected: #352424;
 }
-[data-theme="carina"] .soundscape::before {
-  background-image:
-    radial-gradient(ellipse 83% 71% at 52% -11%, #b9715b 26%, #e5ae84 68%, #ac83a4 78%,
-      #628cb8 91%, #768dce 110%, #9676c3 135%),
-    url("./orbit-sky.webp");
-  background-blend-mode: color;
-  transform: scaleY(-1);
-}
 
 /* Trífida: luz rosa, franjas índigo y polvo violeta. */
 :root[data-theme="trifid"] {
@@ -75,10 +67,25 @@
   --theme-surface: #15142a;
   --selected: #3b2035;
 }
-[data-theme="trifid"] .soundscape::before { background-image: url("./orbit-sky.webp") }
 
-/* Reutilizar la textura de Mi Órbita bajo las estrellas y los trazos.
-   La mezcla de color permanece estática al girar la cámara. */
+/* Un solo encuadre por pantalla. La foto queda fuera del lienzo de giro,
+   que puede bajar de resolución para mantener la fluidez del mapa. */
+[data-theme="carina"] .soundscape::before { --photo: url("/assets/carina-wide.webp") }
+[data-theme="trifid"] .soundscape::before {
+  --photo: url("/assets/trifid-wide.webp");
+  --tint: linear-gradient(123deg, #2679ec 6%, #7750eb 30%, #d64b83 49%, #ed528d 62%, #5f5dfe 88%);
+}
+@media (min-width: 1850px), (min-resolution: 1.5dppx) {
+  [data-theme="carina"] .soundscape::before { --photo: url("/assets/carina-large.webp") }
+  [data-theme="trifid"] .soundscape::before { --photo: url("/assets/trifid-large.webp") }
+}
+@media (orientation: portrait) {
+  [data-theme="carina"] .soundscape::before { --photo: url("/assets/carina-portrait.webp") }
+  [data-theme="trifid"] .soundscape::before {
+    --photo: url("/assets/trifid-portrait.webp");
+    --tint: linear-gradient(134deg, #3979fd 10%, #8c55f4 24%, #d74174 40%, #f86598 54%, #7740ee 78%);
+  }
+}
 :is([data-theme="carina"],[data-theme="trifid"]) {
   & main { --ambient: transparent }
   & .soundscape { z-index: -3; background: var(--bg) }
@@ -86,13 +93,20 @@
     content: "";
     position: absolute;
     inset: 0;
-    background-position: center;
-    background-size: cover;
+    background:
+      radial-gradient(ellipse 35% 32% at 50% 47%, #030414a5 8%, transparent),
+      linear-gradient(#0406218c, transparent 23% 74%, #0508148f),
+      var(--tint, none),
+      var(--photo) center / cover no-repeat;
+    background-blend-mode: normal, normal, hue, normal;
+    filter: contrast(1.19) saturate(1.24);
     opacity: .2;
   }
-  & .sky::before, & .sky > img { opacity: .13 }
+  /* Las fotos ya contienen nubes y estrellas. Solo queda una capa tenue
+     de estrellas animadas para acompañar el desplazamiento. */
+  & .sky { display: none }
+  & .soundscape :is(svg,.starSheet) { --starlight: .3; opacity: .26 }
   & .galacticMist > img { opacity: .4 }
-  & .sky::after { content: none }
   & :is(.orbitBar, .bottom #mobileMore, .bottom #pager) { background-color: var(--theme-surface) }
   & #orbitWires .outerLink { stroke: color-mix(in srgb, var(--branch) 55%, transparent) }
   & #orbitWires .branchLinks { stroke: color-mix(in srgb, var(--indirect) 65%, transparent) }

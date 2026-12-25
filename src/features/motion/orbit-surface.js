@@ -164,12 +164,12 @@ function orbitSurface(stars,cloud,mist){
     target.fillStyle=bg;
     target.fillRect(0,0,w,h);
    }else target.clearRect(0,0,w,h);
-   if(ready){
-    target.globalAlpha=bg?.4:.13;
+   if(bg&&ready){
+    target.globalAlpha=.4;
     target.drawImage(cloud,cx,cy,w*1.18,h*1.18);
    }
    target.save();
-   target.globalAlpha=alpha;
+   target.globalAlpha=bg?alpha:alpha*.32;
    target.translate(sx,sy);
    target.rotate(rotation);
    const span=Math.max(w,h/.6)*1.32;

@@ -2,10 +2,12 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {localizedModule} from './localized-module.mjs';
+import customization from '../src/features/settings/customization.js';
 const file=f=>readFileSync(new URL('../src/'+f,import.meta.url),'utf8');
 function settings(language='es',storage={}){
  const dataset={},buttons=[],status={theme:{},covers:{}},panel={querySelectorAll:q=>q==='[data-look]'?buttons:[]};
- const factory=localizedModule({language},'document','panel','read','save','showPanel',file('features/settings/appearance.js')+'\nreturn appearance');
+ const factory=localizedModule({language},'document','panel','read','save','showPanel','openLazyPanel','loadCustomization','anchor',
+  file('features/settings/appearance.js')+'\nreturn appearance');
  const brand={src:'red',dataset:{spotify:'green'}},icon={href:brand.src,dataset:{neon:'cyan',carina:'orange',trifid:'pink'}};
  function showPanel(title,glyph,html){
   panel.title=title;
@@ -14,7 +16,8 @@ function settings(language='es',storage={}){
    buttons.push({dataset:{look,pick},pressed:value,closest:()=>({querySelector:()=>status[look]}),
     setAttribute(name,x){assert.equal(name,'aria-pressed');this.pressed=x}});
  }
- const look=factory({documentElement:{dataset},querySelector:q=>q==='.logo img'?brand:icon},panel,(k,def)=>storage[k]||def,(k,v)=>Reflect.set(storage,k,v),showPanel);
+ const look=factory({documentElement:{dataset},querySelector:q=>q==='.logo img'?brand:icon},panel,(k,def)=>storage[k]||def,
+  (k,v)=>Reflect.set(storage,k,v),showPanel,(_title,_icon,load,show)=>show(load()),()=>customization,(_url,label)=>label);
  look.open();
  return {dataset,storage,panel,brand,icon,status,select:id=>buttons.find(el=>el.dataset.pick===id).onclick(),
   service:name=>{dataset.music=name;look.syncBrand()},
