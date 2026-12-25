@@ -104,8 +104,8 @@ test('El destino del bucle y la cola llevan su propio indicador sin desplazar la
  const graph={root:{t:'Actual'},leaders:[0],records:['Origen','Nueva'].map((title,i)=>({
   v:{t:title,title,artist:'Test'},origin:i===0,el:el(),parent:-1,linked:true,score:12,starEligible:true,criteria:['genre','tempo']
  }))};
- const show=spanishModule('graph','$','ic','read','matchMedia',fn+'\nreturn showLeader')
-  (graph,$,()=>'',(_,fallback)=>fallback,()=>({matches:false}));
+ const show=spanishModule('graph','$','ic','read','matchMedia','SEED','trackTags',fn+'\nreturn showLeader')
+  (graph,$,()=>'',(_,fallback)=>fallback,()=>({matches:false}),[],new Map());
  function check(i,chosen,relative=false){
   graph.loopIndex=i;show(0,true);
   assert.equal(badge.hidden,chosen===-1);

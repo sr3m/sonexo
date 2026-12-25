@@ -68,7 +68,11 @@ test('El rock latino mantiene una órbita diversa y el bucle respeta el subgéne
  const rows=related(seed);
  assert(new Set(rows.map(m=>m.v.artist)).size>=6);
  assert(rows.every(m=>m.v.a.profileGenres.includes('rock latino')));
- assert(rows.some(m=>m.starEligible));
+ // Compartir solo guitarras y géneros heredados ya no avala una estrella llena.
+ assert(rows.every(m=>m.linked&&!m.starEligible&&!m.catalogOnly));
+ const best=match(seed,rows[0].v,true);
+ assert.deepEqual(best.tags,['guitarras']);
+ assert(best.broadStyle&&best.values.style<=.65*.9+.1);
  assert(!match(seed,rock).linked);
  const wrong=[{v:rock,score:100,linked:true,starEligible:true,criteria:['style','genre']}];
  assert(nextInLoop(seed,new Set(),new Set(),wrong).a.profileGenres.includes('rock latino'));

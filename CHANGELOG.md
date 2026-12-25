@@ -4,6 +4,8 @@
 
 ## Pending changes
 
+## 1.2.0 · 2026-12-25
+
 - **Important** Link Spotify playback to an eligible Sonexo profile with encrypted renewal and a separate unlink control.
 - **Important** Share My Orbit by link with a skippable rocket flight and let visitors save individual songs and albums.
 - **Important** Add GitHub sign-in with PKCE and separate Sonexo profiles.
@@ -20,6 +22,7 @@
 - **Important** Speed up startup, search and map rotation across screen sizes, and keep damaged library records from blocking the home page.
 - **Important** Scale My Orbit detail with zoom and collection size, hide distant moons and group peripheral planets during gestures.
 - **Important** Improve song affinity with genre aliases, independent evidence for stars, half-time and double-time pulses, recurring progressions and lyrics that resist repetition.
+- **Important** Prioritize track traits in song affinity, learn descriptor associations from the bundled catalog and limit credit for broad album tags and overlapping genre families.
 
 ## 1.1.13 · 2026-12-25
 

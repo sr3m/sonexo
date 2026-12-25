@@ -155,3 +155,82 @@ test('El listado global no genera estrellas a partir de una sola categoría de t
   if(row.criteria.includes('genre'))assert(!row.criteria.includes('style'));
  }
 });
+
+test('Los rasgos de la pista distinguen dos canciones de un disco aunque el tempo favorezca a la otra',()=>{
+ const {SEED,item,check,weights,rankNeighbors}=session();
+ const song=title=>item(SEED.find(a=>a.tracks.includes(title)),title);
+ for(const [root,similar,other] of [
+  ['Kids','Poker Face','Brown Eyes'],
+  ['One More Hour','My Tears Are Becoming a Sea','Midnight City'],
+  ['Blinding Lights','Physical','¿Y Eso?']
+ ]){
+  const v=song(root),a=song(similar),b=song(other);
+  const first=check(v,a),second=check(v,b);
+  assert(first.values.tempo<second.values.tempo);
+  assert(first.values.style>second.values.style&&first.score>second.score,root);
+  const pool=new Set([a,b]),best=()=>rankNeighbors(v,1,w=>pool.has(w))[0].v;
+  assert.equal(best(),a);
+  const saved={...weights};
+  for(const k in weights)weights[k]=k==='tempo'?100:0;
+  assert.equal(best(),b);
+  Object.assign(weights,saved);
+ }
+});
+
+test('Una asociación aprendida da crédito parcial, sin inventar una etiqueta, un vínculo ni un voto',()=>{
+ const {track,check,comparisonReport,locale,weights}=session();
+ const a=track('Pop'),b=track('Jazz'),c=track('Rock');
+ a.profile=['baile'];b.profile=['sintetizadores retro'];c.profile=['inventado'];
+ for(const k in weights)weights[k]=k==='style'?100:0;
+ const related=check(a,b);
+ assert(related.profileContext&&related.values.style>0&&related.values.style<.9);
+ assert.deepEqual(related.specific,[]);
+ assert.deepEqual(related.criteria,[]);
+ assert(!related.linked&&!related.starEligible);
+ assert.equal(check(a,c).values.style,0);
+ assert.equal(check(a,{...c,profile:[]}).values.style,null);
+ assert.match(comparisonReport(a,b),/rasgos que suelen aparecer juntos/);
+ locale.language='en';
+ assert.match(comparisonReport(a,b),/traits that often occur together/);
+});
+
+test('Los géneros específicos pesan más que la región y la familia compartidas',()=>{
+ const {track,check,comparisonReport,locale}=session();
+ const tropical=g=>track([g,'música tropical','música latina']);
+ const a=tropical('salsa'),b=tropical('merengue'),c=tropical('salsa');
+ const cross=check(a,b);
+ assert.equal(check(a,c).values.genre,1);
+ assert(cross.genreContext&&cross.values.genre>0&&cross.values.genre<.5);
+ assert.deepEqual(cross.genre,['música tropical','música latina']);
+ assert.match(comparisonReport(a,b),/géneros más específicos/);
+ locale.language='en';
+ assert.match(comparisonReport(a,b),/specific genres/);
+});
+
+test('La frecuencia de etiquetas se fija en el catálogo inicial y no cambia con las importaciones',()=>{
+ const {track,check,addAlbum}=session();
+ const a=track('Jazz',100,{tags:['guitarras','acústico']});
+ const common=track('Jazz',100,{tags:['guitarras']});
+ const rare=track('Jazz',100,{tags:['acústico']});
+ const before=check(a,rare).values;
+ assert(before.style>check(a,common).values.style);
+ for(let i=0;i<120;i++)addAlbum({id:'x'+i,title:'new'+i,artist:'band',tags:['acústico'],tracks:['a']});
+ const copy=v=>({...v,features:undefined});
+ assert.deepEqual(check(copy(a),copy(rare)).values,before);
+});
+
+test('Se acota el estilo heredado aun entre canciones del mismo artista',()=>{
+ const {track,store,check,comparisonReport,locale,match}=session();
+ const a=track('Rock',0,{tags:['guitarras']}),b=track('Rock',0,{tags:['guitarras']});
+ const pair=check(a,b);
+ assert(pair.broadStyle&&!pair.starEligible&&!pair.catalogOnly);
+ assert.equal(pair.values.style,.65*.9);
+ assert.match(comparisonReport(a,b),/etiquetas generales del álbum/);
+ locale.language='en';
+ assert.match(comparisonReport(a,b),/broad album tags/);
+ const first=store('Pop','same'),second=store('Pop','same');
+ const inferred=check(first,second);
+ assert(inferred.inferredStyle&&!inferred.starEligible);
+ assert.equal(inferred.values.style,.55);
+ assert.equal(match(first,{...first},true).percent,100);
+});

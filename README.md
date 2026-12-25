@@ -12,6 +12,7 @@
   <strong>Home</strong> &nbsp; · &nbsp;
   <a href="docs/README.md"><strong>📖 Documentation</strong></a> &nbsp; · &nbsp;
   <a href="https://raw.githubusercontent.com/sr3m/sonexo/main/docs/Sonexo-Manual.pdf">PDF manual</a> &nbsp; · &nbsp;
+  <a href="https://raw.githubusercontent.com/sr3m/sonexo/main/docs/Sonexo-Manual.epub">EPUB manual</a> &nbsp; · &nbsp;
   <a href="docs/README.md#affinity">Algorithms</a> &nbsp; · &nbsp;
   <a href="docs/README.md#code-index">Code index</a> &nbsp; · &nbsp;
   <a href="CHANGELOG.md">Changelog</a> &nbsp; · &nbsp;
@@ -37,6 +38,12 @@ Built by [sr3m](https://github.com/sr3m) with assistance from **Codex GPT 6.3-As
 | Trace the data behind the results | [Sources and coverage](#data-sources) · [Map engine](#map-engine) |
 | Find out why I hear a preview | [Playback and accounts](#playback-and-accounts) · [Configuration](#project-configuration) |
 | Modify or deploy Sonexo | [Project layout](#project-layout) · [API](#server-api) · [Tests](#tests-and-troubleshooting) |
+
+## What's new in 1.2.0
+
+Songs on the same album can sound very different. [Compare two tracks](#how-affinity-works) to see how their individual traits, the specificity of their tags and related genres affect their ranking. Sonexo learns which descriptors tend to occur together from its bundled catalog. The calculation runs on your device and uses your existing weights. It does not analyze recordings or upload listening history to train the model.
+
+Try [the 86% example](#a-reproducible-example) or [check the evaluation](docs/README.md#song-similarity-models). The [release notes](CHANGELOG.md) also collect the profile, My Orbit, playback and iPhone improvements introduced across earlier updates.
 
 ## What's new in 1.1.13
 
@@ -357,11 +364,13 @@ The engine ranks with full precision on a 0–24 scale and rounds only for displ
 | Harmonic progression | 75 | Root intervals and chord qualities at each transition |
 | Structure | 18 | Order and repetition of sections |
 
-The Sørensen–Dice coefficient is twice the overlap divided by the sum of set sizes. Three shared genres out of four on each side yield 6/8 = 0.75.
+**Song profiles.** The [local models](src/core/affinity.js) learn from the bundled catalog. They give distinctive style tags and lyrical themes more weight than common ones. They also learn which track traits tend to appear together. With *Kids* by MGMT as the reference, Sonexo scores *Poker Face* higher than *Brown Eyes* in the default catalog. *Brown Eyes* is closer in tempo, but *Poker Face* shares both dance and retro synths with *Kids*. The models use metadata and require no additional network calls or listening history.
 
-**Genre and style.** Equivalent labels such as *Electronic* and *Electrónica* count once. When one recording has only one genre, a direct parent and child such as Pop and K-pop can earn a partial match. Two different children of Pop get no credit from their shared parent alone. The comparison panel flags style inferred from a store category. A matching genre and a style inferred from it count as one piece of evidence for the star.
+**Style and instruments.** When both songs have profiles and album tags, the style base is 70% track profile and 30% album tags. Literal overlap accounts for one third of the profile score. The other two thirds come from comparing vectors enriched with associated traits. An association can refine a score but cannot create a link or count as a shared trait on its own. **Compare** lists only observed matches.
 
-When both sides have album tags and track profiles, the style base combines 53% tags and 47% profiles. Profiles alone receive full weight, as do tags when both profiles are absent. If only one track has a profile, Sonexo takes 65% of the better overlap between album tags or between that profile and the other album’s editorial tags. Final style uses 90% of the base plus 0.10 for a shared artist. Across artists, inferred style alone receives half credit at most.
+If only one song has a profile, Sonexo uses 65% of the larger overlap with the other album’s editorial tags or between the album tags. If neither has a profile and only general instruments or genre names match, the style base is capped at 65% for different songs. Style normally takes 90% of the base plus 0.10 for a shared artist. For different songs, a style inferred from the store genre contributes at most 45% before the artist bonus and cannot give that genre a second vote for a filled star.
+
+**Genre.** Equivalent labels such as *Electronic* and *Electrónica* count once. If both songs list a broad category alongside more precise genres, the latter carry more weight. For example, two listings that share tropical and Latin music but differ on salsa and merengue now score about 38% on genre. When one recording has only one genre, a direct parent and child such as Pop and K-pop can earn partial credit. Siblings alone earn none. Albums retain unweighted Sørensen–Dice overlap for their tags.
 
 **Rhythm.** A pair at 86 and 172 BPM can share a pulse. With strong support from genre, style or harmony, these tracks get 50% on tempo. A direct match at 86 and 90 BPM gets about 77%. Album medians and the tempo slider on its own use the direct comparison.
 
@@ -383,13 +392,13 @@ Compare Coldplay's **The Scientist** from *A Rush of Blood to the Head* with **T
 
 | Criterion | Calculation | Weighted contribution |
 |---|---|---:|
-| Style and instruments | Two shared tags in sets of two and three, identical profiles and artist. 0.9 × (0.53 × 0.8 + 0.47 × 1) + 0.1 = 0.9046. | 85.937 |
+| Style and instruments | Album tag cosine 0.658951, identical track profiles and artist. 0.9 × (0.30 × 0.658951 + 0.70 × 1) + 0.1 ≈ 0.907917. | 86.252 |
 | Genre | All four genres match. | 90.000 |
 | Tempo | 74 versus 70 BPM gives $e^{-4/15}$. | 45.956 |
-| Lyric themes | Regret is shared across two sets of three themes. | 6.667 |
+| Lyric themes | Regret is shared. The frequency-weighted cosine is 0.304460. | 6.089 |
 | Era | 2002 versus 2000 gives 1 − 2/24. | 7.333 |
 
-The included edition of *Trouble* lacks a composition profile. The five remaining weights total 273. The result is 100 × 235.893 / 273 ≈ **86.41%**, displayed as **86%**. Adding a profile can change the result.
+The included edition of *Trouble* lacks a composition profile. The five remaining weights total 273. The result is 100 × 235.630 / 273 ≈ **86.31%**, displayed as **86%**. Adding a profile can change the result.
 
 <details>
 <summary>Reproduce the calculation with Node.js from the repository root</summary>
