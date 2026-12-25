@@ -165,7 +165,7 @@ function orbitSurface(stars,cloud,mist){
     target.fillRect(0,0,w,h);
    }else target.clearRect(0,0,w,h);
    if(ready){
-    target.globalAlpha=.4;
+    target.globalAlpha=bg?.4:.13;
     target.drawImage(cloud,cx,cy,w*1.18,h*1.18);
    }
    target.save();
@@ -221,7 +221,7 @@ function orbitSurface(stars,cloud,mist){
   paintSky(w,total,width,height,pad,bg,t,Math.sin(yaw),Math.sin(pitch));
   ctx.translate(0,pad);
   if(zoom<.966&&mist.naturalWidth){
-   ctx.globalAlpha=zoom<.66?.55:.38;
+   ctx.globalAlpha=(zoom<.66?.55:.38)*(bg?1:.4);
    ctx.drawImage(mist,w*(-.075+.085*Math.sin(t*.13)),h*(.1+.14*Math.cos(t*.13)),w*1.15,h*.8);
   }
   const scale=.9+.1*zoom**.78,light=.79+.21*zoom**.82;
