@@ -24,3 +24,73 @@
     }
   }
 }
+
+/* Los granos viajan en arcos, sin repintar la textura. En un sistema
+   abierto los radios de las lunas sustituyen a los del mapa. */
+.dustStream { display: none }
+@media (prefers-reduced-motion: no-preference) {
+  .skyMotion .dustStream {
+    --radius: calc(var(--sweep) * var(--rx,44vw));
+    --offset: calc(var(--radius) + var(--lift) * var(--ry,24dvh));
+    display: block;
+    position: absolute;
+    pointer-events: none;
+    left: 50%;
+    top: 50%;
+    width: clamp(152px,22vw,324px);
+    aspect-ratio: 20 / 7;
+    translate: -50% -50%;
+    rotate: var(--slope);
+    animation: dustPass linear infinite;
+  }
+  .dustStream::before, .dustStream.front::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    mask: url("/assets/dust-streams.webp") 0 var(--slice,0%) / 100% 300% no-repeat;
+    background: linear-gradient(115deg,var(--indirect,#8eaaff),#fff1de 48%,var(--accent));
+  }
+  /* Los granos más cercanos se separan de la nube al cruzarla. */
+  .dustStream.front::after {
+    --slice: 0%;
+    opacity: .54;
+    animation: dustGrains 11s ease-in-out infinite alternate;
+    animation-delay: inherit;
+    animation-play-state: inherit;
+  }
+}
+@keyframes dustGrains {
+  from { transform: translate(-17%,9%) rotate(-8deg) }
+  to { transform: translate(16%,-8%) rotate(9deg) }
+}
+@keyframes dustPass {
+  from {
+    transform: translateY(var(--offset)) rotate(-30deg) translateY(calc(-1 * var(--radius)));
+    opacity: 0;
+  }
+  18%, 82% { opacity: var(--density) }
+  to {
+    transform: translateY(var(--offset)) rotate(30deg) translateY(calc(-1 * var(--radius)));
+    opacity: 0;
+  }
+}
+/* Dejar siempre por encima las portadas activas y los controles. */
+.dustStream.back { --density: .32; z-index: -1 }
+.dustStream.back::before { scale: .76 }
+.dustStream.middle { --density: .4; z-index: 39; --slice: 50% }
+.dustStream.front { --density: .48; z-index: 73; --slice: 100% }
+.dustStream.front::before { scale: 1.12 }
+.dustStream.extra::before { scale: -1 .85 }
+#plane .dustStream.middle { z-index: 2 }
+#plane .dustStream.front { z-index: 5 }
+#plane.spaceView .dustStream.middle { z-index: 1419 }
+#plane.spaceView .dustStream.front { z-index: 2260 }
+#orbitSystem .dustStream { width: clamp(112px,var(--rx),235px) }
+#orbitSystem .dustStream.middle { z-index: 1 }
+#orbitSystem .systemCover { z-index: 2 }
+#orbitSystem .dustStream.front { z-index: 3 }
+#orbitSystem .systemInfo { z-index: 4 }
+main.orbitMode #plane .dustStream,
+#orbitWorld.singleSystem > .dustStream,
+main:is(.orbitLite,.calmSky) .dustStream.extra,
+main:not(.drifting) .dustStream.extra { display: none }

@@ -57,3 +57,32 @@ const rgba=Buffer.alloc(width*height*4);
 for(let i=0;i<density.length;i++)rgba[i*4+3]=Math.min(255,6*Math.round(42.5*density[i]));
 await sharp(rgba,{raw:{width,height,channels:4}}).webp({lossless:true,effort:6})
  .toFile(fileURLToPath(new URL('../src/assets/map-dust.webp',import.meta.url)));
+
+// Three small, transparent wisps share one texture. Each has a fine core,
+// scattered grains and a soft fringe that fades before the tile boundary.
+const w=480,h=168,streams=Buffer.alloc(w*h*3*4);
+for(let band=0;band<3;band++){
+ const alpha=new Float32Array(w*h);
+ const spine=x=>h*(.48+.12*Math.sin(5*x+band*2)+.06*Math.sin(11*x+band));
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+  const x=i/w,y=(j-spine(x))/h;
+  const curl=y+.105*turbulence(5*x,3*y+band*6);
+  const grain=turbulence(11*x+27,6*y+band*5);
+  const rim=Math.sin(Math.PI*x)*Math.sin(Math.PI*j/h);
+  alpha[j*w+i]=rim*Math.min(.24,Math.exp(grain*2.2)*(
+   .055*Math.exp(-25*curl*curl)+.05*Math.exp(-290*(curl+.05*grain)**2)));
+ }
+ for(let i=0;i<190;i++){
+  const t=(random()+random())/2;
+  const x=Math.round(t*w),y=Math.round(spine(t)+h*(random()+random()-1)*.44);
+  if(x<6||x>=w-6||y<6||y>=h-6)continue;
+  const size=.68+1.28*random()**4,power=.32+.68*random();
+  for(let dy=-6;dy<=6;dy++)for(let dx=-6;dx<=6;dx++){
+   const d=(dx*dx+dy*dy)/(size*size);
+   alpha[(y+dy)*w+x+dx]+=power*(Math.exp(-d)+.10*Math.exp(-d*.18));
+  }
+ }
+ for(let i=0;i<alpha.length;i++)streams[4*(band*w*h+i)+3]=Math.min(255,4*Math.round(alpha[i]*64));
+}
+await sharp(streams,{raw:{width:w,height:h*3,channels:4}}).webp({lossless:true,effort:6})
+ .toFile(fileURLToPath(new URL('../src/assets/dust-streams.webp',import.meta.url)));

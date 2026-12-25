@@ -68,6 +68,28 @@ function addHalo(node,album,tints,compact){
  else img.addEventListener('load',sample,{once:true});
 }
 
+// Cada hebra comparte el plano de sus vecinos para que las portadas
+// puedan ocultarla. La altura se mide en radios de la órbita local.
+function dustStreams(host){
+ // Profundidad, altura, inclinación, segundos (el signo elige el sentido), fase.
+ const paths=[
+  ['back', .56,-8, 57,.64], ['middle',-.32, 9,-48,.74], ['front', .04,-7, 39,.32],
+  ['back',-.08,13,-62,.39], ['middle', .82,-9, 51,.27], ['front',-.8, 8,-43,.26],
+  ['back',-.94,-6, 69,.37], ['middle', .11, 6, 53,.84], ['front', .63,10,-46,.68]
+ ];
+ for(const [i,[layer,height,angle,period,phase]] of paths.entries()){
+  const wisp=document.createElement('i');
+  wisp.className='dustStream '+layer+(i>=6?' extra':'');
+  wisp.setAttribute('aria-hidden','true');
+  wisp.style.setProperty('--lift',height);
+  wisp.style.setProperty('--slope',angle+'deg');
+  wisp.style.setProperty('--sweep',period<0?-2.6:2.6);
+  wisp.style.animationDuration=Math.abs(period)+'s';
+  wisp.style.animationDelay=-Math.abs(period)*phase+'s';
+  host.append(wisp);
+ }
+}
+
 const motion=(()=>{
  const device=window.navigator||{};
  const compactView=window.matchMedia?.('(max-width: 680px), (pointer: coarse), (update: slow)');
@@ -147,6 +169,7 @@ const motion=(()=>{
  }
  background.append(meteor);
  app.prepend(background);
+ dustStreams(plane);
  const mist=document.createElement('div');
  mist.className='galacticMist';
  mist.setAttribute('aria-hidden','true');

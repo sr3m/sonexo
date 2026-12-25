@@ -46,6 +46,19 @@ async function check(browser,width,height,touch,count=8){
  const cover=covered=>page.evaluate(covered=>document.dispatchEvent(
   new CustomEvent('sonexo:ios:display',{detail:{covered,saving:false}})),covered);
  const interrupt=()=>page.dispatchEvent('#orbitWorld','pointerdown',{pointerType:'touch',pointerId:77,buttons:1});
+ const checkDust=async (parent,state='running')=>{
+  const streams=await page.evaluate(()=>Array.from(document.querySelectorAll('.dustStream'))
+   .filter(el=>el.getClientRects().length).map(el=>{
+    const style=getComputedStyle(el);
+    return {host:el.parentElement.id,z:Number(style.zIndex),state:style.animationPlayState,
+     transparent:style.pointerEvents==='none'&&el.getAttribute('aria-hidden')==='true',
+     grains:el.matches('.front')?getComputedStyle(el,'::after').animationPlayState:null};
+   }));
+  if(!parent)return assert.equal(streams.length,0);
+  assert.ok(streams.length<=9);
+  assert.equal(new Set(streams.map(s=>s.z)).size,3);
+  assert.deepEqual(streams.filter(s=>s.host!==parent||!s.transparent||s.state!==state||s.grains&&s.grains!==state),[]);
+ };
  const skyMotion=()=>page.evaluate(()=>{
   const styles=[getComputedStyle(document.querySelector('main'),'::before')];
   for(const selector of ['.twinkle','.shootingStar','.orbitDust']){
@@ -78,7 +91,9 @@ async function check(browser,width,height,touch,count=8){
   },{selector,clocks:a.clocks});
  }
  if(!touch&&count<=8)await press('#explore3d');
+ await checkDust('plane');
  await page.dispatchEvent('#stage','gesturestart');
+ await checkDust('plane','paused');
  assert.equal(await page.locator('#stage').evaluate(el=>el.matches('.gesturing')),true);
  await cover(true);await cover(false);
  assert.equal(await page.locator('#stage').evaluate(el=>el.matches('.gesturing,.quickMap')),false);
@@ -111,6 +126,7 @@ async function check(browser,width,height,touch,count=8){
  await press('#orbitDiscover');
  await page.waitForFunction(()=>document.querySelector('#orbitWorld').getAnimations().length>0);
  await advancing('#orbitWorld');
+ await checkDust('orbitWorld');
  const ambient=await skyMotion();
  assert.deepEqual(ambient.map(([name])=>name),['skyDrift','twinkle','meteorFlight','dustDrift']);
  assert.ok(ambient.every(([,state,display])=>state==='running'&&display!=='none'));
@@ -118,6 +134,9 @@ async function check(browser,width,height,touch,count=8){
   const dust=document.querySelector('.orbitDust'),stars=document.querySelectorAll('.twinkle');
   const sky=()=>getComputedStyle(document.querySelector('main'),'::before').transform;
   const light=()=>Array.from(stars,star=>getComputedStyle(star).opacity);
+  const stream=document.querySelector('#orbitWorld > .dustStream.front');
+  const cloud=()=>getComputedStyle(stream).transform,grains=()=>getComputedStyle(stream,'::after').transform;
+  const start=cloud(),inside=grains();
   const mask=sky(),projection=getComputedStyle(dust).transform,opacity=light();
   await new Promise(resolve=>setTimeout(resolve,180));
   const center=el=>{
@@ -126,10 +145,11 @@ async function check(browser,width,height,touch,count=8){
   };
   const [x,y]=center(dust),[sx,sy]=center(document.querySelector('#orbitSun'));
   return {clouds:sky()!==mask,dust:getComputedStyle(dust).transform!==projection,
+   streams:cloud()!==start&&grains()!==inside,
    twinkle:new Set(opacity).size>1&&light().some((value,i)=>value!==opacity[i]),
    centered:Math.hypot(x-sx,y-sy)<1};
  });
- assert.deepEqual(moving,{clouds:true,dust:true,twinkle:true,centered:true});
+ assert.deepEqual(moving,{clouds:true,dust:true,streams:true,twinkle:true,centered:true});
  if(count>8){
   const planets=page.locator('#orbitPlanets > button');
   const marker=await page.locator('#orbitPlanets > .orbitMarker').first().elementHandle();
@@ -191,6 +211,7 @@ async function check(browser,width,height,touch,count=8){
  await page.waitForFunction(()=>document.querySelector('main.backgrounded'));
  assert.ok((await sample('#orbitWorld')).clocks.every(([state])=>state==='paused'));
  assert.ok((await skyMotion()).every(([,state])=>state==='paused'));
+ await checkDust('orbitWorld','paused');
  await cover(false);
  await advancing('#orbitWorld');
  assert.deepEqual(await skyMotion(),ambient);
@@ -211,6 +232,13 @@ async function check(browser,width,height,touch,count=8){
  assert.ok(error<1,'Sun moved '+error+' px during drift');
  await press('#orbitPlanets > button');
  await advancing('#orbitSystem .moonSlot');
+ await page.waitForFunction(()=>!document.querySelector('main.orbitGesture'));
+ await checkDust('orbitSystem');
+ assert.ok(await page.locator('#orbitSystem').evaluate(system=>{
+  const order=selector=>Number(getComputedStyle(system.querySelector(selector)).zIndex);
+  return order('.back')<0&&order('.middle')<order('.systemCover')&&
+   order('.systemCover')<order('.front')&&order('.front')<order('#systemPlay');
+ }));
  await page.setViewportSize({width,height});
  await advancing('#orbitSystem .moonSlot');
  if(!touch){
@@ -251,6 +279,7 @@ async function check(browser,width,height,touch,count=8){
  await page.waitForFunction(()=>!document.querySelector('main.flowing'));
  assert.ok((await sample()).clocks.every(([state])=>!state));
  assert.ok((await skyMotion()).every(([name])=>name==='none'));
+ await checkDust(null);
  await page.emulateMedia({reducedMotion:'no-preference'});
  await page.waitForFunction(()=>document.querySelector('main.flowing'));
  await advancing();

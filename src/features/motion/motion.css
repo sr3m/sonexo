@@ -129,7 +129,7 @@ main.calmSky #plane.wide ~ .galacticMist > img { animation: none }
   to { transform: rotate(1.6deg) scale(1.024) }
 }
 main:is(.sleeping,.orbitGesture,:has(> #stage:is(.drag,.gesturing,.quickMap))) {
-  &::before, & .orbitDust, & .soundscape :is(.twinkle,.shootingStar,svg,.starSheet,.sky > img) {
+  &::before, & .orbitDust, & .dustStream, & .soundscape :is(.twinkle,.shootingStar,svg,.starSheet,.sky > img) {
     animation-play-state: paused;
   }
 }
