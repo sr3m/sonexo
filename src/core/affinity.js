@@ -163,6 +163,32 @@ function genreFamily(a,b){
 function alternativeGenre(key){
  return key==='rock alternativo'||key==='indie rock'||key==='indie pop';
 }
+// La etiqueta que ya engloba un género más preciso no constituye una
+// segunda coincidencia completa. No añadir géneros que no consten en la ficha.
+const genreVectors=new WeakMap();
+function genreVector(labels){
+ if(genreVectors.has(labels))return genreVectors.get(labels);
+ const ancestors=new Set();
+ for(const label of labels){
+  for(let p=parentGenres.get(label);p;p=parentGenres.get(p))ancestors.add(p);
+ }
+ const values=new Map();
+ let norm=0;
+ for(const label of labels){
+  const value=labels.length>1&&label==='musica latina'?.25:ancestors.has(label)?.75:1;
+  values.set(label,value);
+  norm+=value*value;
+ }
+ const result={values,norm};
+ genreVectors.set(labels,result);
+ return result;
+}
+function genreSimilarity(a,b){
+ const x=genreVector(a),y=genreVector(b);
+ let dot=0;
+ for(const label of a)dot+=x.values.get(label)*(y.values.get(label)||0);
+ return 2*dot/(x.norm+y.norm);
+}
 function traits(v){
  const a=v.a,title=v.t&&(a.storeGenres||a.trackGenres)?clean(v.t):'';
  const store=a.storeGenres?.[title],recording=a.trackGenres?.[title];
@@ -187,6 +213,73 @@ function dice(a,b,common){
  }
  return 2*count/(a.length+b.length);
 }
+// Entrenar solo con la edición incluida, antes de las búsquedas y sin
+// historiales. Las importaciones nuevas se proyectan en el mismo espacio.
+function descriptorModel(documents,expand=false){
+ const counts=new Map(),pairs=new Map();
+ for(const row of documents)for(const label of row){
+  counts.set(label,(counts.get(label)||0)+1);
+  if(!expand)continue;
+  if(!pairs.has(label))pairs.set(label,new Map());
+  const near=pairs.get(label);
+  for(const other of row)if(other!==label)near.set(other,(near.get(other)||0)+1);
+ }
+ const size=documents.length;
+ // Exceso de P(y|x) sobre P(y), con cuatro observaciones de regularización.
+ // Una única aparición conjunta no basta para relacionar dos descriptores.
+ for(const [label,near] of pairs)for(const [other,n] of near){
+  const expected=counts.get(label)*counts.get(other)/size;
+  if(n<2||n<=expected)near.delete(other);
+  else near.set(other,(n-expected)/(counts.get(label)+4));
+ }
+ const cache=new WeakMap();
+ function vector(labels){
+  if(cache.has(labels))return cache.get(labels);
+  const entries=new Map();
+  for(const label of labels){
+   entries.set(label,1);
+   // Si varias etiquetas sugieren el mismo rasgo, conservar solo el
+   // indicio más fuerte. Una observación directa siempre vale más.
+   const near=pairs.get(label);
+   if(near)for(const [other,value] of near)if(value>(entries.get(other)||0))entries.set(other,value);
+  }
+  // TF-IDF binario para etiquetas editoriales. En perfiles, la raíz
+  // cuadrada hace que cada peso entre una sola vez en la norma al cuadrado.
+  // Orden fijo para la simetría numérica.
+  const keys=[...entries.keys()].sort();
+  let norm=0;
+  for(const label of keys){
+   const idf=1+Math.log((size+1)/(1+(counts.get(label)||1)));
+   const value=expand?Math.sqrt(entries.get(label)*idf):idf;
+   entries.set(label,value);
+   norm+=value*value;
+  }
+  const row={keys,entries,norm};
+  cache.set(labels,row);
+  return row;
+ }
+ return (a,b)=>{
+  if(!a.length||!b.length)return null;
+  const x=vector(a),y=vector(b);
+  let dot=0;
+  for(const key of x.keys)dot+=x.entries.get(key)*(y.entries.get(key)||0);
+  return Math.min(1,dot/Math.sqrt(x.norm*y.norm));
+ };
+}
+
+const songModel=(()=>{
+ const tags=[],themes=[];
+ for(const a of SEED){
+  tags.push(traits(item(a)).tags);
+  for(const t of a.tracks){
+   const labels=lyricalThemes(a,t);
+   if(labels.length)themes.push(labels);
+  }
+ }
+ return {style:descriptorModel(tags),lyrics:descriptorModel(themes),
+  profile:descriptorModel([...trackTags.values()],true)};
+})();
+
 // Una misma escala en la red y el comparador. Si faltan datos se excluye
 // el criterio tanto del numerador como del denominador.
 function match(v,w,details=false,words=null){
@@ -211,19 +304,32 @@ function songScore(left,right,filter=true){
 }
 function evaluateMatch(v,w,mode,details=false,words=null,left=null,right=null){
  const scoreOnly=mode==='score',ranking=mode==='rank',brief=scoreOnly||ranking;
- if(!left&&!details&&v.t&&w.t&&affinityKey(v)===affinityKey(w))return brief?0:{v:w,score:0,linked:false,reasons:[],criteria:[],starEligible:false};
+ const songs=!!(v.t&&w.t);
+ // songScore ya descartó el título de origen. En Comparar se permiten
+ // otras ediciones aunque el crédito del álbum cambie en una recopilación.
+ const sameTitle=!left&&songs&&affinityKey(v)===affinityKey(w);
+ if(sameTitle&&!details)return brief?0:{v:w,score:0,linked:false,reasons:[],criteria:[],starEligible:false};
  const a=left?left.traits:traits(v),b=right?right.traits:traits(w),same=!!a.who&&a.who===b.who;
  const tags=brief?null:[],specific=brief?null:[];
- const styles=dice(a.tags,b.tags,tags),instrument=dice(v.profile,w.profile,specific);
+ const tagOverlap=dice(a.tags,b.tags,tags),instrument=dice(v.profile,w.profile,specific);
+ const styles=songs&&tagOverlap>0?songModel.style(a.tags,b.tags):tagOverlap;
+ // Conservar el acierto literal separado de las asociaciones aprendidas.
+ // Solo el primero puede justificar un vínculo o figurar como rasgo común.
+ const profile=songs&&instrument!==null?(instrument+2*songModel.profile(v.profile,w.profile))/3:instrument;
  // Si solo una pista tiene ficha instrumental, el estilo de todo el álbum
  // aporta menos evidencia que una comparación entre dos fichas de pista.
  const partial=!!v.profile.length!==!!w.profile.length;
  // Un descriptor editorial puede estar en la ficha de la pista de un
  // lado y en el álbum del otro. Usar la mejor fuente sin sumar dos veces.
- const cross=partial&&v.t&&w.t&&!a.inferred&&!b.inferred?
+ const cross=partial&&songs&&!a.inferred&&!b.inferred?
   (v.profile.length?dice(v.profile,b.tags,specific):dice(w.profile,a.tags,specific)):null;
- let style=styles??instrument;
- if(styles!=null&&instrument!=null)style=styles*.53+instrument*.47;
+ // Sin dos perfiles, ni una familia genérica ni un instrumento común
+ // bastan para atribuir a la pista todo el estilo del disco.
+ const broadStyle=songs&&!partial&&instrument===null&&styles>.65&&!a.inferred&&!b.inferred&&
+  !(same&&sameTitle)&&!a.tags.some(t=>b.tags.includes(t)&&!genericInstruments.has(t)&&!affinityAliases.has(clean(t)));
+ let style=styles??profile;
+ if(broadStyle)style=.65;
+ else if(styles!=null&&profile!=null)style=styles*.30+profile*.70;
  else if(partial&&(styles!=null||cross>0))style=.65*Math.max(styles??0,cross??0);
  const genre=brief?null:[],themes=brief?null:[];
  const themeSimilarity=dice(a.themes,b.themes,themes);
@@ -240,15 +346,16 @@ function evaluateMatch(v,w,mode,details=false,words=null,left=null,right=null){
  let styleValue=style==null?null:style*.9+(same?.1:0);
  const overlap=dice(a.genre,b.genre,genre);
  const family=overlap===0&&genreFamily(a.genre,b.genre);
- const genreValue=family?1/(a.genre.length+b.genre.length):overlap;
- const lyricValue=words??themeSimilarity;
+ const genreValue=family?1/(a.genre.length+b.genre.length):
+  songs&&overlap>0?genreSimilarity(a.genre,b.genre):overlap;
+ const lyricValue=words??(songs&&themeSimilarity>0?songModel.lyrics(a.themes,b.themes):themeSimilarity);
  // El estilo deducido de una categoría de la tienda es una aproximación.
  // No contarlo como segunda prueba cuando ya se usó ese género.
  const inferred=(a.inferred||b.inferred)&&!(instrument>0);
  const genericStyle=weights.genre>=70&&overlap===0&&styles>0&&!(instrument>0||cross>0)&&!same&&
     (inferred||!a.tags.some(t=>b.tags.includes(t)&&!genericInstruments.has(t)));
  if(genericStyle)styleValue*=.25;
- else if(inferred&&styleValue!=null&&!same)styleValue*=.5;
+ else if(inferred&&styleValue!=null&&(!same||songs&&!sameTitle))styleValue=style*.45+(same?.1:0);
  const chordMatch=weights.chords&&musical.chords>=.5;
  const progressionMatch=weights.progression&&musical.progression>=.5;
  const formMatch=weights.structure&&musical.structure>=.6;
@@ -345,6 +452,11 @@ function evaluateMatch(v,w,mode,details=false,words=null,left=null,right=null){
  if(inferred&&styles!=null)result.inferredStyle=true;
  if(catalogOnly)result.catalogOnly=true;
  if(measured!=null)result.lyricScore=measured;
+ if(details&&songs){
+  if(broadStyle)result.broadStyle=true;
+  if(instrument!==null&&profile!==instrument)result.profileContext=true;
+  if(overlap>0&&genreValue!==overlap)result.genreContext=true;
+ }
  if(details)Object.assign(result,{values:{style:styleValue,genre:genreValue,tempo:tempoValue,era:eraValue,
   lyrics:lyricValue,chords:musical.chords,progression:musical.progression,structure:musical.structure},mass,tags,specific,genre:displayGenre(),themes,percent:mass?scorePercent(score):null});
  return result;

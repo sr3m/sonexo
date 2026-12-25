@@ -10,7 +10,7 @@ function setup(language='es',mode='style',store={}){
  const atlas=['genres','artists'].includes(mode)?{kind:mode,key:'rock'}:null;
  const state={draws:[],errors:[],store,trail:[{atlas}],options:[],inputs:[]};
  const els={};
- const env={mode,refreshLoopAffinity:()=>state.refreshed=true,graph:{atlas},trail:state.trail,at:0,renderId:1,suggestionCache:null,
+ const env={SEED:[],trackTags:new Map(),mode,refreshLoopAffinity:()=>state.refreshed=true,graph:{atlas},trail:state.trail,at:0,renderId:1,suggestionCache:null,
   cur:atlas?null:{t:mode==='tracks'?'':'Song',a:{tracks:['Song']}},active:atlas?null:[],
   read:(k,def)=>store[k]??def,save:(k,val)=>store[k]=val,
   $:k=>els[k],panel:{querySelectorAll:q=>q==='input[data-w]'?state.inputs:q==='[data-preset]'?state.options:[]},

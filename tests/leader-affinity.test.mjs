@@ -67,7 +67,7 @@ test('La ficha distingue el destino elegido de la mayor afinidad',()=>{
  assert(view.body.includes('tabindex="-1">'+rows[0].v.title));
 });
 
-test('MERCURIO muestra Moscow Mule al 74 % y explica la estrella de contorno',()=>{
+test('MERCURIO muestra Moscow Mule al 73 % y explica la estrella de contorno',()=>{
  const {song,related,phone,open,view,buttons,visits,locale,qualifies}=setup();
  const root=song('MERCURIO'),rows=related(root);
  assert(!rows.some(qualifies));
@@ -83,14 +83,14 @@ test('MERCURIO muestra Moscow Mule al 74 % y explica la estrella de contorno',()
  const show=()=>open(root,records,{graph:{leader:leaders[0]},active:rows});
  show();
  assert.match(view.body,/Moscow Mule/);
- assert.match(view.body,/74% de afinidad/);
+ assert.match(view.body,/73% de afinidad/);
  assert.match(view.body,/estrella de contorno/);
- assert(view.options.every(row=>row.percent<=74));
+ assert(view.options.every(row=>row.percent<=73));
  buttons.followBest.onclick();
  assert.equal(visits[0][0],p.v);
  assert.equal(visits[0][4],root);
  locale.language='en';show();
- assert.match(view.body,/74% affinity/);
+ assert.match(view.body,/73% affinity/);
  assert.match(view.body,/outlined star/);
 });
 

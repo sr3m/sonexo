@@ -93,7 +93,7 @@ test('El relevo temporal no expulsa la estrella ni el origen y la vista previa n
  assert.equal(tiny.records[tiny.leaders[0]].v,best.v);
 });
 
-test('Heroine · al llegar la letra, el 48 % deja paso al 95 % sin esperar a redibujar ni recorrer el catálogo',()=>{
+test('Heroine · al llegar la letra, el 42 % deja paso al 82 % sin esperar a redibujar ni recorrer el catálogo',()=>{
  const app=session();
  Object.assign(app.weights,{style:35,genre:40,tempo:15,lyrics:100,era:10,chords:10,progression:20,structure:10});
  const get=title=>app.songs.find(v=>v.t===title);
@@ -106,8 +106,8 @@ test('Heroine · al llegar la letra, el 48 % deja paso al 95 % sin esperar a red
  // Vocabularios sintéticos, con una sola palabra en común.
  app.registerLyrics(root,'shared alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo');
  app.registerLyrics(yellow,'shared lima mike november oscar papa quebec romeo sierra tango uniform victor');
- assert.equal(app.match(root,yellow,true).percent,48);
- assert.equal(app.match(root,hurt,true).percent,95);
+ assert.equal(app.match(root,yellow,true).percent,42);
+ assert.equal(app.match(root,hurt,true).percent,82);
  assert.equal(app.loopCandidate(),hurt);
  assert.equal(app.nextInLoop(root,new Set(),new Set(),rows),hurt);
  const sizes=net.records.map(row=>row.s);
@@ -115,8 +115,8 @@ test('Heroine · al llegar la letra, el 48 % deja paso al 95 % sin esperar a red
  assert.equal(net.leaders[0],1);
  assert.equal(net.records[0].assessed,4);
  assert.equal(net.records[1].assessed,3);
- assert.equal(app.branchDetails(net,0).affinity,'48% de afinidad');
- assert.equal(app.branchDetails(net,1).affinity,'95% de afinidad');
+ assert.equal(app.branchDetails(net,0).affinity,'42% de afinidad');
+ assert.equal(app.branchDetails(net,1).affinity,'82% de afinidad');
  assert.equal(app.refreshDirectMatches(net,yellow),false);
  assert.deepEqual(net.records.map(row=>row.s),sizes);
  assert.equal(app.map(root,rows,230).leaders[0],1);

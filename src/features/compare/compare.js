@@ -3,10 +3,14 @@ function comparisonReport(a,b,words=null,loading=false){
  const same=tags=>tags.length?tags.map(musicTerm).map(cap).join(' · '):tr('Sin etiquetas en común','No shared tags');
  const notes=compositionNotes(a,b);
  const both=tr(' y ',' and ');
+ const styleNote=m.inferredStyle?tr('Estilo estimado a partir del género','Style estimated from genre'):
+  m.broadStyle?tr('Solo coinciden etiquetas generales del álbum. Su aporte es limitado.','Only broad album tags match. Their contribution is limited.'):
+  m.profileContext?tr('Se tienen en cuenta los rasgos que suelen aparecer juntos.','The score also considers traits that often occur together.'):'';
  const captions={
   style:[criterionLabels.style,same(unique([...m.specific,...m.tags]))+
-   (m.inferredStyle?tr(' · Estilo estimado a partir del género',' · Style estimated from genre'):'')],
-  genre:[criterionLabels.genre,m.genreFamily?tr('Género y subgénero · coincidencia parcial','Genre and subgenre · partial match'):same(m.genre)],
+   (styleNote?' · '+styleNote:'')],
+  genre:[criterionLabels.genre,m.genreFamily?tr('Género y subgénero · coincidencia parcial','Genre and subgenre · partial match'):same(m.genre)+
+   (m.genreContext?tr(' · Los géneros más específicos pesan más.',' · More specific genres carry more weight.'):'')],
   tempo:[criterionLabels.tempo,a.bpm+both+b.bpm+' BPM'+
    (m.doublePulse?tr(' · Pulso a doble tempo',' · Half-time or double-time pulse'):'')],
   lyrics:words!=null?[tr('Vocabulario de las letras','Lyric vocabulary'),tr('Frecuencia de las palabras','Word frequency')]:
