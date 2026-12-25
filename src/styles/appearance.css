@@ -29,11 +29,6 @@
   --theme-surface: #171930;
   --selected: #113442;
 }
-[data-theme="neon"] .sky::after {
-  background-image:
-    radial-gradient(ellipse 40% 30% at 23% 74%, #1ddfff1f, transparent),
-    radial-gradient(ellipse 42% 28% at 77% 28%, #8f42ff30, transparent);
-}
 
 /* Carina: gas azul sobre las crestas iluminadas en naranja. */
 :root[data-theme="carina"] {
@@ -100,7 +95,7 @@
     filter: saturate(.45);
     opacity: .035;
   }
-  /* La foto aporta todo el fondo, incluso al girar o alejar el mapa. */
+  /* La foto y el polvo permanecen quietos al girar o alejar el mapa. */
   & .soundscape :is(.sky,svg,.starSheet,.shootingStar),
   & .galacticMist { display: none }
   & :is(.orbitBar, .bottom #mobileMore, .bottom #pager) { background-color: var(--theme-surface) }

@@ -11,11 +11,11 @@ function orbitSurface(stars,cloud,mist){
  const skyOpacity=.1; // Igual que .soundscape en motion.css.
  // Mismos tonos que el SVG, sin consultar estilos calculados durante el giro.
  const palettes={
-  classic:{bg:'#08090d',red:'#fa2848',branch:'#cba7ae',lit:'#ff7284'},
-  spotify:{bg:'#08090d',red:'#1ed760',branch:'#a8d4b8',lit:'#84ffb3'},
-  neon:{bg:'#07081a',red:'#44d9ff',branch:'#b8a7ff',lit:'#a4fff9',indirect:'#a79aff'},
-  carina:{red:'#ff893e',branch:'#75b6ff',lit:'#ffdab0',indirect:'#ae92ff'},
-  trifid:{red:'#f56e9f',branch:'#c396fa',lit:'#ffd0df',indirect:'#879dff'}
+  classic:{red:'#fa2848',branch:'#cba7ae',lit:'#ff7284'},
+  spotify:{red:'#1ed760',branch:'#a8d4b8',lit:'#84ffb3'},
+  neon:{red:'#44d9ff',branch:'#b8a7ff',lit:'#a4fff9',indirect:'#a79aff'},
+  carina:{photo:true,red:'#ff893e',branch:'#75b6ff',lit:'#ffdab0',indirect:'#ae92ff'},
+  trifid:{photo:true,red:'#f56e9f',branch:'#c396fa',lit:'#ffd0df',indirect:'#879dff'}
  };
  const styles=new WeakMap(),curves=new WeakMap();
  // Mientras el lienzo tapa el SVG, mantener solo la última geometría.
@@ -130,7 +130,7 @@ function orbitSurface(stars,cloud,mist){
  // La nebulosa y las estrellas se mueven mucho menos que las portadas.
  // El compositor conserva el fondo detrás de los trazos. Así el mapa
  // no copia ni sincroniza un lienzo completo al actualizar las estrellas.
- function paintSky(w,h,width,height,pad,bg,t,x,y){
+ function paintSky(w,h,width,height,pad,t,x,y){
   const cx=w*(-.09+.035*x+.012*Math.sin(t*.075)),cy=h*(-.09+.03*y);
   const sx=w*(.5+.05*x),sy=h*(.5+.04*y);
   const rotation=(10*x+3*y)*Math.PI/180,alpha=.82+.1*Math.sin(t*.12);
@@ -141,7 +141,7 @@ function orbitSurface(stars,cloud,mist){
      backdrop=document.createElement('canvas');
      backdrop.className='orbitSkyLayer';
      backdrop.setAttribute('aria-hidden','true');
-     sky=backdrop.getContext('2d',{alpha:false});
+     sky=backdrop.getContext('2d',{alpha:true});
      if(sky)sheet.before(backdrop);
     }catch{sky=null}
    }
@@ -152,14 +152,14 @@ function orbitSurface(stars,cloud,mist){
    if(sky&&fitLayer(backdrop,pad,h,width,height))previous=null;
   }else if(backdrop)releaseSky();
   const last=previous;
-  if(!sky||!last||last.bg!==bg||last.ready!==ready||last.w!==w||last.h!==h||
+  if(!sky||!last||last.ready!==ready||last.w!==w||last.h!==h||
      Math.abs(cx-last.cx)+Math.abs(cy-last.cy)>.6||Math.abs(alpha-last.alpha)>.006||
      Math.abs(sx-last.sx)+Math.abs(sy-last.sy)+Math.abs(rotation-last.rotation)*Math.hypot(w,h)*.6>.6){
    const target=sky||ctx;
    target.setTransform(width/w,0,0,height/h,0,0);
    target.globalAlpha=1;
-   target.fillStyle=bg;
-   target.fillRect(0,0,w,h);
+   // La base y el polvo de color quedan en CSS, detrás de ambos lienzos.
+   target.clearRect(0,0,w,h);
    if(ready){
     target.globalAlpha=.4*skyOpacity;
     target.drawImage(cloud,cx,cy,w*1.18,h*1.18);
@@ -171,7 +171,7 @@ function orbitSurface(stars,cloud,mist){
    const span=Math.max(w,h/.6)*1.32;
    target.drawImage(stars,-span*.5,-span*.3,span,span*.6);
    target.restore();
-   if(sky)previous={bg,ready,w,h,sx,sy,cx,cy,alpha,rotation};
+   if(sky)previous={ready,w,h,sx,sy,cx,cy,alpha,rotation};
   }
  }
  // En 2D el giro usa el centro de la portada y cada anillo escala desde
@@ -206,19 +206,19 @@ function orbitSurface(stars,cloud,mist){
   fitLayer(sheet,pad,total,width,height);
   const {theme='classic',music}=document.documentElement.dataset;
   const palette=theme==='classic'&&music==='spotify'?palettes.spotify:palettes[theme]||palettes.classic;
-  const {bg,red,branch,lit:tint,indirect=red}=palette;
+  const {photo,red,branch,lit:tint,indirect=red}=palette;
   const t=(graph.planetTime||0)/.36;
   // En los temas fotográficos el cielo ya está completo detrás del lienzo.
-  if(bg)paintSky(w,total,width,height,pad,bg,t,Math.sin(yaw),Math.sin(pitch));
+  if(!photo)paintSky(w,total,width,height,pad,t,Math.sin(yaw),Math.sin(pitch));
   else if(backdrop)releaseSky();
-  if(!bg||sky){
+  if(photo||sky){
    ctx.globalAlpha=1;
    ctx.setTransform(1,0,0,1,0,0);
    ctx.clearRect(0,0,width,height);
    ctx.setTransform(width/w,0,0,height/total,0,0);
   }
   ctx.translate(0,pad);
-  if(bg&&zoom<.966&&mist.naturalWidth){
+  if(!photo&&zoom<.966&&mist.naturalWidth){
    ctx.globalAlpha=(zoom<.66?.55:.38)*skyOpacity;
    ctx.drawImage(mist,w*(-.075+.085*Math.sin(t*.13)),h*(.1+.14*Math.cos(t*.13)),w*1.15,h*.8);
   }
