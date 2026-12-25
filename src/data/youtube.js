@@ -836,14 +836,18 @@ function orderVideoCandidates(song,rows,searchCount=rows.length) {
 }
 
 const catalogVideos=(()=>{
-  const index=new Map();
-  for(const [artist,title,...ids] of youtubePicks){
-    const song=videoIdentity(artist,title);
-    const row={guest:song.guest,ids};
-    index.set(song.artist+'|'+song.title,row);
-    if(song.guest)index.set(song.artist+' '+song.guest+'|'+song.title,row);
-  }
+  // Normalizar el catálogo una sola vez, cuando se consulte el primer video.
+  let index;
   return ({artist,title,guest},similar)=>{
+    if(!index){
+      index=new Map();
+      for(const [artist,title,...ids] of youtubePicks){
+        const song=videoIdentity(artist,title);
+        const row={guest:song.guest,ids};
+        index.set(song.artist+'|'+song.title,row);
+        if(song.guest)index.set(song.artist+' '+song.guest+'|'+song.title,row);
+      }
+    }
     const row=index.get(artist+'|'+title) || (guest&&index.get(artist+' '+guest+'|'+title));
     if(!row&&similar){
       const prefix=artist+'|';

@@ -20,12 +20,19 @@
 - **Important** Speed up startup, search and map rotation across screen sizes, and keep damaged library records from blocking the home page.
 - **Important** Scale My Orbit detail with zoom and collection size, hide distant moons and group peripheral planets during gestures.
 - **Important** Improve song affinity with genre aliases, independent evidence for stars, half-time and double-time pulses, recurring progressions and lyrics that resist repetition.
+
+## 1.1.13 · 2026-12-25
+
 - **Minor** Keep a subtle shooting star visible across all four map themes without brightening the clouds.
 - **Minor** Curve the dust in My Orbit with the planetary paths and preserve the galaxy's depth when viewed edge-on.
 - **Minor** Give each theme subtle color accents, let the dust drift and keep distant stars twinkling and meteors visible in Discover.
 - **Minor** Fill sparse song maps with locally scored genre matches and show more recommendations on phones and at the first zoom.
 - **Minor** Double the frequency of shooting stars in all four themes while preserving the speed and brightness of each pass.
 - **Minor** Let fine dust drift between covers and pass in front of and behind planets and moons.
+- **Minor** Slow the sky and soften the moving dust as it crosses covers, planets and moons.
+- **Minor** Skip the hidden star field and mist on startup in Carina and Trifid, and draw the stars directly on canvas in Classic and Neon.
+- **Minor** Reuse the galaxy geometry while tilting My Orbit in 3D.
+- **Minor** Build the YouTube catalog index only on the first video lookup.
 
 ## 1.1.12 · 2026-12-24
 

@@ -50,9 +50,10 @@ export default function curvedDust(sheet,orbitSample){
  const colors=dustColors.map(rgb=>'rgb('+rgb+')');
  // El borde transparente deja sitio para la perspectiva en el anverso y el reverso.
  const unit=side*sheet.reach/outerRadius;
- let last;
+ const bands=new Float64Array(field.length);
+ let shape,phase,view,samples;
  sheet.oncontextrestored=()=>{
-  last=null;
+  view=null;
   if(sheet.parentNode)sheet.paint(sheet.scene,sheet.angle);
  };
  return function paint(scene,angle){
@@ -60,14 +61,25 @@ export default function curvedDust(sheet,orbitSample){
   // El paneo y la escala se aplican en CSS. Solo la cámara y la distancia
   // entre franjas afectan al dibujo, incluso durante el giro automático.
   const aspect=Math.round(scene.rx/scene.ry*1000)/1000;
-  const key=[angle,edge,inner,step,depth,yaw,pitch,shear,scene.view.w<=680,scene.view.h<460,aspect];
-  if(last&&key.every((v,i)=>v===last[i]))return;
+  const layout=[edge,inner,step,depth];
+  const camera=[yaw,pitch,shear,scene.view.w<=680,scene.view.h<460,aspect];
+  const sameBands=shape&&layout.every((v,i)=>v===shape[i]);
+  const reuse=sameBands&&angle===phase;
+  if(reuse&&view&&camera.every((v,i)=>v===view[i]))return;
+  // Durante el giro, cada punto permanece en la misma franja.
+  if(!sameBands)for(let i=0;i<field.length;i++){
+   bands[i]=dustDepth(field[i].r*edge/outerRadius,inner,step,depth);
+  }
+  // Una inclinación solo cambia la proyección del disco. Si la fase o
+  // los brazos siguen cambiando, dibujar sin guardar miles de puntos
+  // en cada cuadro. Recuperar la caché al estabilizarse la geometría.
+  if(shape&&!reuse)samples=null;
+  else samples??=field.map(({a},i)=>orbitSample(angle+a,bands[i]));
   ctx.clearRect(0,0,side,side);
   const contrast=.9-.42*projection.edge;
   const sx=Math.min(1,1/aspect),sy=Math.min(1,aspect);
-  for(const {r,a,size,ink,opacity} of field){
-   const band=dustDepth(r*edge/outerRadius,inner,step,depth);
-   const q=projection.onDisk(orbitSample(angle+a,band),unit*r,unit*r);
+  function draw({r,size,ink,opacity},point){
+   const q=projection.onDisk(point,unit*r,unit*r);
    const x=side/2+q.x,y=side/2+q.y;
    ctx.globalAlpha=opacity*contrast;
    if(ink<3){
@@ -78,6 +90,13 @@ export default function curvedDust(sheet,orbitSample){
     ctx.fillRect(x,y,size*sx,size*sy);
    }
   }
-  last=key;
+  if(samples){
+   for(let i=0;i<field.length;i++)draw(field[i],samples[i]);
+  }else{
+   for(let i=0;i<field.length;i++)draw(field[i],orbitSample(angle+field[i].a,bands[i]));
+  }
+  shape=layout;
+  phase=angle;
+  view=camera;
  };
 }

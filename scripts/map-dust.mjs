@@ -12,9 +12,9 @@ function noise(x,y){
  return ((1-u)*grid[k]+u*grid[(k+1)&65535])*(1-v)+
         ((1-u)*grid[(k+256)&65535]+u*grid[(k+257)&65535])*v;
 }
-function turbulence(x,y){
+function turbulence(x,y,octaves=7){
  let n=0,weight=1;
- for(let i=0;i<7;i++){
+ for(let i=0;i<octaves;i++){
   n+=weight*noise(x,y);
   const next=x*1.66-y*1.22;
   y=y*1.66+x*1.22;
@@ -58,28 +58,28 @@ for(let i=0;i<density.length;i++)rgba[i*4+3]=Math.min(255,6*Math.round(42.5*dens
 await sharp(rgba,{raw:{width,height,channels:4}}).webp({lossless:true,effort:6})
  .toFile(fileURLToPath(new URL('../src/assets/map-dust.webp',import.meta.url)));
 
-// Three small, transparent wisps share one texture. Each has a fine core,
-// scattered grains and a soft fringe that fades before the tile boundary.
+// Omit fine noise from the moving wisps and spread the grains into soft
+// halos here so the browser can composite each arc without a blur filter.
 const w=480,h=168,streams=Buffer.alloc(w*h*3*4);
 for(let band=0;band<3;band++){
  const alpha=new Float32Array(w*h);
  const spine=x=>h*(.48+.12*Math.sin(5*x+band*2)+.06*Math.sin(11*x+band));
  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
   const x=i/w,y=(j-spine(x))/h;
-  const curl=y+.105*turbulence(5*x,3*y+band*6);
-  const grain=turbulence(11*x+27,6*y+band*5);
+  const curl=y+.105*turbulence(5*x,3*y+band*6,4);
+  const grain=turbulence(8*x+27,5*y+band*5,4);
   const rim=Math.sin(Math.PI*x)*Math.sin(Math.PI*j/h);
-  alpha[j*w+i]=rim*Math.min(.24,Math.exp(grain*2.2)*(
-   .055*Math.exp(-25*curl*curl)+.05*Math.exp(-290*(curl+.05*grain)**2)));
+  alpha[j*w+i]=rim*Math.min(.20,Math.exp(grain*1.6)*(
+   .065*Math.exp(-17*curl*curl)+.03*Math.exp(-90*(curl+.05*grain)**2)));
  }
  for(let i=0;i<190;i++){
   const t=(random()+random())/2;
   const x=Math.round(t*w),y=Math.round(spine(t)+h*(random()+random()-1)*.44);
-  if(x<6||x>=w-6||y<6||y>=h-6)continue;
-  const size=.68+1.28*random()**4,power=.32+.68*random();
-  for(let dy=-6;dy<=6;dy++)for(let dx=-6;dx<=6;dx++){
+  if(x<10||x>=w-10||y<10||y>=h-10)continue;
+  const size=1.4+1.4*random()**4,power=.055+.14*random();
+  for(let dy=-10;dy<=10;dy++)for(let dx=-10;dx<=10;dx++){
    const d=(dx*dx+dy*dy)/(size*size);
-   alpha[(y+dy)*w+x+dx]+=power*(Math.exp(-d)+.10*Math.exp(-d*.18));
+   alpha[(y+dy)*w+x+dx]+=power*(Math.exp(-d)+.2*Math.exp(-d*.24));
   }
  }
  for(let i=0;i<alpha.length;i++)streams[4*(band*w*h+i)+3]=Math.min(255,4*Math.round(alpha[i]*64));

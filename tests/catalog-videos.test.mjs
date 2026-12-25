@@ -5,6 +5,20 @@ import {catalogVideoInfo,catalogVideos,orderVideoCandidates,videoIdentity} from 
 
 const albums=JSON.parse(readFileSync(new URL('../src/data/catalog.json',import.meta.url),'utf8'));
 
+test('El índice se crea en la primera consulta y conserva el orden de los videos y los invitados',async()=>{
+  // Aislar el catálogo para contar sus lecturas sin depender del orden de las pruebas.
+  const {youtubePicks,catalogVideos:lookup}=await import('../src/data/youtube.js?first-lookup');
+  const rows=youtubePicks.slice();
+  let reads=0;
+  Object.defineProperty(youtubePicks,0,{get(){reads++;return rows[0]}});
+  for(const [artist,title,...ids] of rows){
+    const song=videoIdentity(artist,title);
+    assert.deepEqual(lookup(song),ids);
+    if(song.guest)assert.deepEqual(lookup({artist:song.artist+' '+song.guest,title:song.title}),ids);
+  }
+  assert.equal(reads,1);
+});
+
 test('La edición solicitada y las palabras del título se respetan al comparar versiones',()=>{
   const song=videoIdentity('Banda','Live Forever (Remix)');
   const rows=[

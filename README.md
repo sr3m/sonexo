@@ -38,6 +38,10 @@ Built by [sr3m](https://github.com/sr3m) with assistance from **Codex GPT 6.3-As
 | Find out why I hear a preview | [Playback and accounts](#playback-and-accounts) · [Configuration](#project-configuration) |
 | Modify or deploy Sonexo | [Project layout](#project-layout) · [API](#server-api) · [Tests](#tests-and-troubleshooting) |
 
+## What's new in 1.1.13
+
+Soft clouds drift between covers, planets and moons. In [My Orbit](#my-orbit), tilt the galaxy to see the dust follow the curved paths. Sonexo reuses the shape of the spiral while you tilt it. Carina and Trifid skip the hidden star field at startup, and the player waits until the first video lookup to build the YouTube index. [See all changes](CHANGELOG.md).
+
 ## What's new in 1.1.3
 
 Liked songs now appear alongside bookmarks in **My library**. The phone player keeps its height when YouTube loads and puts the artist first. When a new build is available, choose **Reload** or **Later** to keep listening.
@@ -78,7 +82,7 @@ The guides work without JavaScript. Examples open the corresponding song, artist
 
 Press **/** to search. In Artists or Genres, search for a performer or genre. In Songs and Albums, enter a title, an artist or both. Hover or focus a control to see its name. The transparent [header](src/styles/header.css) moves actions into **More options** as space runs out. **Map type** groups the four views on compact layouts. Phones put Albums, Songs, Genres and Artists in the bottom bar, with Search in its own circle and More at the top.
 
-Open **More options → Customization** just below your profile. Under **Theme**, choose **Classic**, **Neon**, **Carina** or **Trifid**. Small patches of contrasting color trace the dust clouds along the edges, leaving the center dark. With motion enabled, fine dust drifts between the covers and passes in front of and behind planets and moons in **My Orbit**. Distant stars twinkle and a shooting star crosses the sky every 6.5 seconds. Carina pairs orange connections with a photograph from Webb. Trifid pairs pink connections with a Hubble view. Both photos stay still while the map turns. Tall screens use a separate portrait crop. Under **Covers**, choose **Circle** or **Square**. Each choice takes effect immediately and leaves the other setting unchanged.
+Open **More options → Customization** just below your profile. Under **Theme**, choose **Classic**, **Neon**, **Carina** or **Trifid**. Small patches of contrasting color trace the dust clouds along the edges, leaving the center dark. With motion enabled, soft clouds of dust drift slowly between the covers and pass in front of and behind planets and moons in **My Orbit**. Distant stars twinkle and a shooting star crosses the sky every 6.5 seconds. Carina pairs orange connections with a photograph from Webb. Trifid pairs pink connections with a Hubble view. Both photos stay still while the map turns. Tall screens use a separate portrait crop. Under **Covers**, choose **Circle** or **Square**. Each choice takes effect immediately and leaves the other setting unchanged.
 
 Choose English, Spanish or **Device language** in the header or More options. Automatic mode tries device preferences in order, falling back to Spanish. Switching languages keeps playback and scores intact. Titles and artist credits retain their original spelling. The [song language filter](src/core/song-language.js) operates independently.
 

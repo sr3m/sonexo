@@ -21,7 +21,7 @@ test('La profundidad del polvo coincide con los centros de cada franja y contin�
 function fixture(){
  const clouds=[],stars=[];
  const ctx={
-  clearRect(){clouds.length=stars.length=0;this.draws++},draws:0,
+  clearRect(){clouds.length=stars.length=0;this.draws++},draws:0,samples:0,
   drawImage(tile,x,y,w,h){clouds.push([x+w/2,y+h/2])},
   fillRect(x,y){stars.push([x,y])}
  };
@@ -31,7 +31,9 @@ function fixture(){
  const document={createElement:tag=>({tag,ownerDocument:document,style:{},setAttribute(){},
   getContext(){return this.side?ctx:tile},remove(){this.parentNode=null}})};
  const {orbitAtmosphere,projectOrbitDust}=Function('document','loadOrbitDust',
-  camera+layout+';return {orbitAtmosphere,projectOrbitDust}')(document,async()=>({default:curvedDust}));
+  camera+layout+';return {orbitAtmosphere,projectOrbitDust}')(document,async()=>({
+   default:(sheet,sample)=>curvedDust(sheet,(a,d)=>{ctx.samples++;return sample(a,d)})
+  }));
  function show(zoom,compact,space=true){
   orbitAtmosphere(sky,{dataset:{}},zoom,{lightweight:compact},false,space?world:null);
   return sky.dust;
@@ -61,6 +63,7 @@ test('La galaxia de canto mantiene su relieve, sigue la cámara y reutiliza el d
   const ys=clouds.map(([,y])=>y);
   assert.ok(Math.min(...ys)<side*.42&&Math.max(...ys)>side*.58);
   const field=dustField(side);
+  assert.equal(ctx.samples,field.length);
   for(const i of [0,107,320,719]){
    const {r,a}=field[i],radius=r*edge/.43;
    const v=orbitSample(a+scene.phase,dustDepth(radius,inner,step,5));
@@ -81,6 +84,7 @@ test('La galaxia de canto mantiene su relieve, sigue la cámara y reutiliza el d
   assert.notDeepEqual(clouds[0],frame[0]);
   dust.oncontextrestored();
   assert.equal(ctx.draws,5);
+  assert.equal(ctx.samples,field.length,'La cámara y el contexto solo cambian la proyección');
   show(1,compact);
   assert.equal(dust.parentNode,null);
   assert.equal(show(.44,compact),dust);
@@ -91,4 +95,39 @@ test('La galaxia de canto mantiene su relieve, sigue la cámara y reutiliza el d
   paint(image,{...scene,projection:[1,0,0,1]},10,-20,1.05);
   assert.match(image.style.transform,/translate\(10px,-20px\) matrix\(1,0,0,1,0,0\)/);
  }
+});
+
+test('Cada cambio de fase o de franja renueva la geometría y al estabilizarse vuelve a reutilizarla',async()=>{
+ const {show,paint,clouds,stars,ctx}=fixture();
+ const dust=show(.44,true),w=390,h=720;
+ const scene={projection:orbitDisk(w,h,0,0),phase:0,time:0,pitch:0,yaw:0,shear:0,
+  edge:4,inner:2.5,step:.375,depth:5,rx:190,ry:75,view:{w,h}};
+ paint(dust,scene,0,0);
+ await new Promise(resolve=>setImmediate(resolve));
+ const field=dustField(dust.side),count=field.length;
+ const unit=dust.side*dust.reach/.43;
+ for(const change of [{time:.1},{time:.2},{edge:3.9},{inner:2.3},{step:.31},{depth:4}]){
+  const before=ctx.samples;
+  Object.assign(scene,change);
+  paint(dust,scene,0,0);
+  assert.equal(ctx.samples,before+count);
+  const positions=clouds.concat(stars);
+  const {edge,inner,step,depth,projection}=scene;
+  for(let i=0;i<count;i+=17){
+   const {r,a}=field[i];
+   const sample=orbitSample(dust.angle+a,dustDepth(r*edge/.43,inner,step,depth));
+   const {x,y}=projection.onDisk(sample,unit*r,unit*r);
+   const [px,py]=positions[i];
+   assert.ok(Math.hypot(px-dust.side/2-x,py-dust.side/2-y)<1e-8);
+  }
+ }
+ const frame=clouds.concat(stars),{draws,samples}=ctx;
+ for(const pitch of [.3,.5,0]){
+  scene.pitch=pitch;
+  scene.projection=orbitDisk(w,h,0,pitch);
+  paint(dust,scene,0,0);
+ }
+ assert.equal(ctx.draws,draws+3);
+ assert.equal(ctx.samples,samples+count);
+ assert.deepEqual(clouds.concat(stars),frame);
 });

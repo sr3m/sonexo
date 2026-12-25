@@ -25,22 +25,33 @@ async function check(browser,width,height,touch,count=8){
   if(url.origin===origin&&Object.hasOwn(files,key))return route.fulfill({body:files[key],contentType:types[key.split('.').pop()]});
   return route.abort();
  });
- await page.addInitScript(saved=>localStorage.setItem('sonexo.v1.saved',JSON.stringify(saved)),songs.slice(0,count));
+ await page.addInitScript(saved=>{
+  localStorage.setItem('sonexo.v1.saved',JSON.stringify(saved));
+  if(saved.length===8)localStorage.setItem('sonexo.v1.theme','"carina"');
+ },songs.slice(0,count));
  await page.goto(origin+'/#ejemplo=blinding-lights');
  await page.waitForFunction(()=>!!document.querySelector('#saved').onclick);
  if(count===8){
-  const palettes=await page.evaluate(()=>{
+  const palettes=await page.evaluate(async()=>{
    const root=document.documentElement,initial=root.dataset.theme;
-   const colors=['classic','neon','carina','trifid'].map(theme=>{
+   const sheet=document.querySelector('.starSheet');
+   const layers=()=>[sheet.width,sheet.height,document.querySelectorAll('.sky img[src],.galacticMist img[src]').length];
+   const colors=[],sizes=[layers()];
+   for(const theme of ['trifid','classic','neon','carina']){
     root.dataset.theme=theme;
+    await Promise.resolve();
     const dust=getComputedStyle(document.querySelector('main'),'::before');
-    return dust.backgroundImage.split('linear-gradient')[0];
-   });
+    colors.push(dust.backgroundImage.split('linear-gradient')[0]);
+    sizes.push(layers());
+   }
    root.dataset.theme=initial;
-   return colors;
+   return {initial,colors,sizes};
   });
-  assert.ok(palettes.every(colors=>colors.includes('radial-gradient')));
-  assert.equal(new Set(palettes).size,4,'Each theme needs its own dust accents');
+  assert.equal(palettes.initial,'carina');
+  assert.deepEqual(palettes.sizes.slice(0,2),[[0,0,0],[0,0,0]]);
+  assert.ok(palettes.sizes.slice(2).every(([w,h,n])=>w>0&&h===w*.6&&n===2));
+  assert.ok(palettes.colors.every(colors=>colors.includes('radial-gradient')));
+  assert.equal(new Set(palettes.colors).size,4,'Each theme needs its own dust accents');
  }
  const press=selector=>page.locator(selector).first().evaluate(el=>el.click());
  const cover=covered=>page.evaluate(covered=>document.dispatchEvent(
@@ -49,15 +60,17 @@ async function check(browser,width,height,touch,count=8){
  const checkDust=async (parent,state='running')=>{
   const streams=await page.evaluate(()=>Array.from(document.querySelectorAll('.dustStream'))
    .filter(el=>el.getClientRects().length).map(el=>{
-    const style=getComputedStyle(el);
+    const style=getComputedStyle(el),grains=el.matches('.front')?getComputedStyle(el,'::after'):null;
     return {host:el.parentElement.id,z:Number(style.zIndex),state:style.animationPlayState,
+     period:parseFloat(style.animationDuration),density:Number(style.getPropertyValue('--density')),
      transparent:style.pointerEvents==='none'&&el.getAttribute('aria-hidden')==='true',
-     grains:el.matches('.front')?getComputedStyle(el,'::after').animationPlayState:null};
+     grains:grains&&{state:grains.animationPlayState,period:parseFloat(grains.animationDuration)}};
    }));
   if(!parent)return assert.equal(streams.length,0);
   assert.ok(streams.length<=9);
   assert.equal(new Set(streams.map(s=>s.z)).size,3);
-  assert.deepEqual(streams.filter(s=>s.host!==parent||!s.transparent||s.state!==state||s.grains&&s.grains!==state),[]);
+  assert.ok(streams.every(s=>s.period>=150&&s.density>0&&s.density<=.3&&(!s.grains||s.grains.period>=40)));
+  assert.deepEqual(streams.filter(s=>s.host!==parent||!s.transparent||s.state!==state||s.grains&&s.grains.state!==state),[]);
  };
  const skyMotion=()=>page.evaluate(()=>{
   const styles=[getComputedStyle(document.querySelector('main'),'::before')];

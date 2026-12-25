@@ -201,7 +201,7 @@ test('Los temas comparten una máscara de polvo versionada con el centro despeja
  assert.ok(left>center*3 && right>center*3);
 });
 
-test('El polvo que cruza las portadas comparte una textura pequeña con tres franjas separadas',async()=>{
+test('El polvo que cruza las portadas conserva tres franjas difusas sin destellos aislados',async()=>{
  const files=compile({minify:true});
  const urls=files['assets/sonexo.css'].match(/\/assets\/dust-streams\.webp\?v=[a-f0-9]{12}/g);
  assert.equal(urls?.length,1);
@@ -212,7 +212,8 @@ test('El polvo que cruza las portadas comparte una textura pequeña con tres fra
  assert.equal(width/rows,20/7);
  for(let i=0;i<3;i++){
   const band=data.subarray(i*rows*width,(i+1)*rows*width);
-  assert.ok(band.some(alpha=>alpha>128));
+  assert.ok(band.some(alpha=>alpha>64));
+  assert.ok(band.every(alpha=>alpha<=144));
   assert.ok(band.subarray(0,width).every(alpha=>!alpha));
   assert.ok(band.subarray(-width).every(alpha=>!alpha));
  }
