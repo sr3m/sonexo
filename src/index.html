@@ -11,7 +11,7 @@
     <meta name="referrer" content="strict-origin">
     <meta name="google-site-verification" content="ERiTMdoPmQEcQ3Q-RzRW6oO9Ag6Ty03ahUluUFFP8BA">
     <link rel="preconnect" href="https://is1-ssl.mzstatic.com">
-    <script defer id="profileStart" src="./assets/profile-start.js" fetchpriority="high"></script>
+    <script id="profileStart"></script>
     <link rel="stylesheet" href="./assets/sonexo.css">
     <script defer src="./assets/sonexo.js" fetchpriority="high"></script>
     <title>SONEXO — Mapa musical para descubrir canciones similares</title>
@@ -231,14 +231,6 @@
       </div>
     </main>
 
-    <svg id="lyricFilters" width="0" height="0" aria-hidden="true" focusable="false">
-      <filter id="lyricGlow" color-interpolation-filters="sRGB">
-        <!-- Alfa = R - G + 0.65A - 1. Aísla el rojo opaco sin amplificar el destello translúcido. -->
-        <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  1 -1 0 .65 -1"/>
-        <feGaussianBlur stdDeviation="2.6"/>
-        <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
-      </filter>
-    </svg>
     <div id="transportDock">
     <div id="mediaDock">
       <aside hidden id="youtubeDock" aria-label="Video de YouTube">
@@ -357,5 +349,13 @@
     </aside>
     <div id="toast" role="status" hidden></div>
     <div id="live" class="sr" aria-live="polite"></div>
+    <svg id="lyricFilters" width="0" height="0" aria-hidden="true" focusable="false">
+      <filter id="lyricGlow" color-interpolation-filters="sRGB">
+        <!-- Alfa = R - G + 0.65A - 1. Aísla el rojo opaco sin amplificar el destello translúcido. -->
+        <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  1 -1 0 .65 -1"/>
+        <feGaussianBlur stdDeviation="2.6"/>
+        <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </svg>
   </body>
 </html>

@@ -237,7 +237,7 @@ self.postMessage(textures,textures);`);
     bundle(['features/share/story-poster.js','features/share/story-audio.js','features/share/story-video.js','features/share/story-share.js']),
     'return storyShare;}'
   ].join('\n'));
-  // The first deferred script can start one cover during the main download.
+  // Start one cover or profile read before the stylesheet can delay the script.
   // Generate the hints from the same public snapshot as the chart itself.
   const {chartSnapshot,seasonalTracks} = new Script(
     bundle(['data/seasonal.js','data/chart-global.js'])+'\n;({chartSnapshot,seasonalTracks})'
@@ -246,7 +246,7 @@ self.postMessage(textures,textures);`);
     song?.artworkUrl100?.replace('100x100bb','400x400bb') ||
     seasonalTracks.find(a=>a.artist===artist&&a.tracks[0].toLowerCase()===title.toLowerCase())?.cover);
   const profileStart = identityPreview ? '/* Tab storage only. */' : compact([
-    '(()=>{const chartCovers='+JSON.stringify(covers)+';',
+    '(()=>{const chartCovers='+JSON.stringify(covers).replaceAll('<','\\u003c')+';',
     bundle(['features/account/profile-start.js']),
     '})();'
   ].join('\n'));
@@ -308,6 +308,7 @@ self.postMessage(textures,textures);`);
     })),
     'assets/sonexo.css': compact(bundle(styles),'css'),
     'assets/sonexo.js': js,
+    // Older cached pages still request the separate startup script.
     'assets/profile-start.js': profileStart,
     'assets/solar-worker.js': solarWorker,
     'assets/loudness-processor.js': loudness,
@@ -321,10 +322,12 @@ self.postMessage(textures,textures);`);
   files['manifest.webmanifest'] = versionUrls(source('manifest.webmanifest'), files);
   // La pestaña conserva su versión. El diagnóstico público se consulta
   // a demanda y distingue despliegues aunque compartan número de versión.
+  if (/<\/script|<!--/i.test(profileStart)) throw Error('Unsafe startup script for HTML');
   files['index.html'] = versionUrls(source('index.html'), files)
     // Render the actual controls with the first stylesheet, including the
     // icon-only mobile toolbar. Keep data-ic for CSS and dynamic updates.
     .replace(/data-ic="(\w+)"[^>]*>(?=<\/)/g,(tag,name)=>tag+ic(name))
+    .replace('<script id="profileStart">', tag => tag + profileStart)
     .replace('<head>', '<head>\n    <meta name="application-version" content="' + version + '">');
   const revision = fingerprint(files['index.html']);
   files['version.txt'] = revision;

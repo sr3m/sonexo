@@ -1,6 +1,6 @@
 .phoneOnly { display: none }
 .mobileMenu { padding: 0 5px max(8px,env(safe-area-inset-bottom)) }
-.mobileMenu button {
+.mobileMenu > button {
   min-height: 44px;
   width: 100%;
   gap: 12px;

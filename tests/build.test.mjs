@@ -85,7 +85,7 @@ test('La página carga su CSS, JS y logo por separado', () => {
   const assets = [...html.matchAll(/(?:src|href|data-spotify|data-neon)="(\.\/[^"]+)"/g)]
     .map(m => checkedPath(m[1], output));
   assert.deepEqual(new Set(assets), new Set([
-    'assets/sonexo.css', 'assets/sonexo.js', 'assets/profile-start.js', 'favicon.ico',
+    'assets/sonexo.css', 'assets/sonexo.js', 'favicon.ico',
     'assets/sonexo-header.svg', 'assets/sonexo-header-green.svg', 'assets/sonexo-header-neon.svg',
     'manifest.webmanifest', 'assets/apple-touch-icon.png',
   ]));
@@ -272,6 +272,18 @@ test('GitHub muestra el squircle blanco en negativo y el nombre en ambos temas',
   const lettering=logo.match(/<g [^>]+fill="#ffffff">([\s\S]+?)<\/g>/)[1];
   assert.deepEqual(lettering.match(/<path [^>]+\/>/g),letters);
   assert.doesNotMatch(logo,/gradient/i);
+ }
+});
+
+test('La primera lectura arranca una sola vez antes del CSS y sin otra descarga',()=>{
+ for(const options of [{},{minify:true},{minify:true,identityPreview:true}]){
+  const files=compile(options),html=files['index.html'];
+  const starts=[...html.matchAll(/<script id="profileStart">([\s\S]*?)<\/script>/g)];
+  assert.equal(starts.length,1);
+  assert.equal(starts[0][1],files['assets/profile-start.js']);
+  assert.ok(starts[0].index<html.indexOf('<link rel="stylesheet"'));
+  assert.doesNotMatch(html,/assets\/profile-start\.js/);
+  if(options.identityPreview)assert.doesNotMatch(starts[0][1],/api\/profile|chartCovers/);
  }
 });
 

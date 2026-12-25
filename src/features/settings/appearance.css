@@ -1,10 +1,15 @@
-.lookPrefs {
-  display: grid;
-  gap: 9px;
+.prefs > .lookRow {
   padding: 2px 0 16px;
   margin-bottom: 18px;
   border-bottom: 1px solid #ffffff17;
 }
+.mobileMenu > .lookRow {
+  padding: 8px 12px 0;
+  font-size: 15px;
+}
+.mobileMenu .lookRow button { min-height: 44px }
+.lookRow small { grid-column: 1 / -1; color: var(--muted) }
+.lookRow small:empty { display: none }
 .lookRow, .lookRow > div {
   display: grid;
   align-items: center;

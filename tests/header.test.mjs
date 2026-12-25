@@ -45,6 +45,7 @@ function menu(visualViewport,phone=false,orbit=false,locale='en'){
  const env={
   $,view,myOrbit:{active:orbit},ic:id=>'['+id+']',esc:s=>s.replaceAll('<','&lt;'),tr:(es,en)=>locale==='es'?es:en,
   displayMode:{open:()=>calls.push('displayMode')},
+  appearance:{controls:key=>'<div data-look="'+key+'"></div>',bind:()=>view.bound=true},
   collection:which=>calls.push('collection:'+which),showPlaylistImport:()=>calls.push('importPlaylist'),
   limit:(n,lo,hi)=>Math.max(lo,Math.min(n,hi)),setLanguage:mode=>calls.push(mode),
   MutationObserver:class{constructor(fn){view.update=fn}observe(){}disconnect(){}},
@@ -90,6 +91,20 @@ test('El selector móvil muestra las cuatro vistas y respeta el idioma y la pest
  assert.match(view.content,/Artists · &lt;Trío><\/span>\[ok\]/);
  view.buttons[3].onclick();
  assert.deepEqual(calls,['close','artists']);
+});
+
+test('Tema se puede cambiar directamente en Más opciones del mapa y de Mi Órbita',()=>{
+ for(const phone of [false,true])for(const orbit of [false,true]){
+  const {$,view}=menu(undefined,phone,orbit);
+  $('language').visible=!phone;
+  $('mobileMap').onclick();
+  assert.doesNotMatch(view.content,/data-look/);
+  assert.ok(!view.bound);
+  $('mobileMore').onclick();
+  assert.equal(view.bound,true);
+  assert.equal(view.content.match(/data-look="theme"/g)?.length,1);
+  assert.doesNotMatch(view.content,/data-look="covers"/);
+ }
 });
 
 test('Más opciones recupera la navegación y la cuenta sin ofrecer controles deshabilitados',()=>{

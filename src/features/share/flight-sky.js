@@ -77,10 +77,15 @@ function flightSky(ctx,w,h,compact){
   ctx.scale(1,.065);glow(0,0,.38*r,'#ffdfb2',.63);
   ctx.restore();
  }
- const waveRadius=phase=>size*.063+reach*.91*phase*phase;
+ // Travel at constant screen speed from ignition to the lower corners.
+ // The bright rim and the refracted trails follow the same ellipse.
+ const rim=.89,waveAspect=.88,stretchY=1/(waveAspect*waveAspect)-1;
+ const waveRadius=(y,phase)=>size*.063+Math.hypot(w/2,(h-y)/waveAspect)*phase/rim;
+ const waveOpacity=phase=>1-phase*phase*(3-2*phase);
  function field(cx,cy,travel,warp,twist,phase){
   const outbound=phase!==undefined;
-  const front=outbound&&phase<1?waveRadius(phase)*.89:0;
+  const front=outbound&&phase<1?waveRadius(cy,phase)*rim:0;
+  const refraction=front?warp*waveOpacity(phase):0;
   const strength=ctx.globalAlpha;
   const stretch=1-warp*(outbound?.68:.42);
   const far=Math.hypot(Math.max(cx,w-cx),Math.max(cy,h-cy))/stretch+3;
@@ -103,8 +108,8 @@ function flightSky(ctx,w,h,compact){
    const lens=warp*size*.085*Math.exp(-r/size*3);
    // Refract starlight at the moving front. The outer limb compresses
    // approaching rays, then releases them as long streaks behind the ship.
-   const delta=front?(r*Math.sqrt(1+.29*dy*dy)-front)/(.16*front):0;
-   const pulse=front?warp*Math.exp(-delta*delta):0;
+   const delta=front?(r*Math.sqrt(1+stretchY*dy*dy)-front)/(.16*front):0;
+   const pulse=front?refraction*Math.exp(-delta*delta):0;
    const end=r*(1+.13*pulse)+lens,tail=stretch*r+lens;
    const bend=arc*.72*warp+pulse*dx*.13;
    const x0=dx*end,y0=dy*end,x1=dx*(tail+end)/2-dy*end*bend*.28,y1=dy*(tail+end)/2+dx*end*bend*.28;
@@ -132,11 +137,11 @@ function flightSky(ctx,w,h,compact){
   ctx.globalAlpha=boost;
   glow(0,0,size*.68,'#436dff',.48);
   if(phase<1){
-   const r=waveRadius(phase);
+   const r=waveRadius(y,phase);
    const wave=ctx.createRadialGradient(0,0,0,0,0,r);
    for(const [at,color] of [[0,'#10285900'],[.60,'#4171e90b'],[.83,'#719fff3d'],
-    [.88,'#b1f4ffa1'],[.89,'#fff5d9c4'],[.904,'#ff879940'],[1,'#ffc9be00']])wave.addColorStop(at,color);
-   ctx.save();ctx.scale(1,.88);ctx.globalAlpha*=1-phase*.7;
+    [.88,'#b1f4ffa1'],[rim,'#fff5d9c4'],[.904,'#ff879940'],[1,'#ffc9be00']])wave.addColorStop(at,color);
+   ctx.save();ctx.scale(1,waveAspect);ctx.globalAlpha*=waveOpacity(phase);
    ctx.fillStyle=wave;ctx.fillRect(-r,-r,r*2,r*2);ctx.restore();
   }
   ctx.scale(1,.025);glow(0,0,size*.68,'#83bfff',.86);

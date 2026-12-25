@@ -609,6 +609,8 @@ main.orbitMode:has(#orbitPlanets.galactic) {
 body.inFlight main :is(.sky > img,.starSheet,.shootingStar,.signalLight,#orbitSun canvas) { animation-play-state: paused !important }
 #orbitWorld.launching :is(.orbitLabel,.moonSlot,.signalLight) { opacity: 0; transition: opacity .48s }
 #orbitWorld.landing :is(#orbitPlanets,#orbitWires,#orbitSun b,.signalLight) { opacity: var(--flight-focus,0) !important }
+/* The whole collection fades in together. Avoid animating each hidden cover. */
+body:not(.flightArrived) #orbitWorld.landing .art > :is(img,.substitute) { transition: none }
 #orbitWorld.falling :is(.moonSlot,.orbitLabel,#orbitWires,.signalLight,#orbitSun,.orbitEllipse,.systemInfo,#systemPlay,#systemExplore,#systemSave) {
  opacity: 0 !important; transition: opacity .46s;
 }

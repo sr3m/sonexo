@@ -166,8 +166,11 @@ function toolbarMenu(title,icon,items,withLanguage=false){
   buttons.push('<label class="mobileLanguage">'+ic('earth')+'<span>'+esc(language.getAttribute('aria-label'))+
    '</span><select>'+options.join('')+'</select></label>');
  }
- const account=icon==='more'&&typeof accountEntry==='function'?accountEntry():'';
- showPanel(title,icon,'<div class="mobileMenu">'+account+buttons.join('')+'</div>',{reopen:icon==='more'?showMoreMenu:null});
+ const more=icon==='more';
+ const account=more&&typeof accountEntry==='function'?accountEntry():'';
+ const theme=more?appearance.controls('theme'):'';
+ showPanel(title,icon,'<div class="mobileMenu">'+account+theme+buttons.join('')+'</div>',{reopen:more?showMoreMenu:null});
+ if(more)appearance.bind();
  if(account)$('openProfile').onclick=()=>profilePanel();
  if(withLanguage){
   const picker=panel.querySelector('.mobileLanguage select');

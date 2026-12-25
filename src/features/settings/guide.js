@@ -3,6 +3,9 @@ function help(){
  const languageHelp=tr(
   '<h3>Idioma y zoom</h3><p>Abre el selector de idioma en la cabecera o en <b>Más opciones</b> para cambiar de idioma. Selecciona <b>Idioma del dispositivo</b> para volver al modo automático. El mapa conserva el zoom cuando cambia la canción, también en Affinity Loop. Pellizca el mapa con dos dedos. En el teléfono, abre <b>Más opciones</b> y pulsa <b>Volver al centro</b>. En el ordenador, pulsa <b>Centrar mapa</b>.</p>',
   '<h3>Language and zoom</h3><p>Open the language selector in the header or in <b>More options</b> to switch languages. Choose <b>Device language</b> to switch back to automatic mode. Changing songs keeps the current zoom, including in Affinity Loop. Pinch to zoom. On mobile, open <b>More options</b> and select <b>Recenter</b>. On desktop, select <b>Center map</b>.</p>');
+ const themeHelp=tr(
+  '<h3>Tema</h3><p>En <b>Más opciones → Tema</b>, debajo de tu perfil, elige <b>Clásico</b> o <b>Neón</b>. El cambio se aplica al instante.</p>',
+  '<h3>Theme</h3><p>Open <b>More options → Theme</b> below your profile and choose <b>Classic</b> or <b>Neon</b>. The colors change immediately.</p>');
  const intro=[
   tr('<h3>Explora el mapa</h3><p>Con el mouse, pasa el cursor sobre una canción para ver su afinidad y haz clic para centrarla. Con el dedo, toca una canción afín para ver su ficha y tócala de nuevo para colocarla en el centro. La música sigue sonando. Para cerrar la ficha, toca el fondo. Haz doble clic o toca dos veces un álbum para desplegar sus pistas en el mapa. También puedes usar <b>Ver canciones</b>.</p>',
      '<h3>Explore the map</h3><p>Hover over a song to see its affinity. Click to center it. On a touchscreen, tap a related song to see its details, then tap again to center it. The music keeps playing. Tap the background to close the details. Double-click or double-tap an album to see its tracks on the map, or choose <b>View songs</b>.</p>'),
@@ -87,5 +90,5 @@ function help(){
   tr('<p>Sonexo envía los títulos escritos al buscar en línea y consulta artistas del mapa al alejar la vista. Si se agotan los títulos disponibles, algunos pueden volver a aparecer a través de otras conexiones. El historial y los guardados se conservan en este navegador si el almacenamiento local está disponible. En la portada, Vercel Web Analytics cuenta las visitas y Speed Insights mide la velocidad de carga y la respuesta de la interfaz. Estas métricas excluyen canciones, búsquedas y datos de sesión.</p>',
      '<p>Sonexo sends titles you type to online search services and looks up artists on the map when you zoom out. If available titles run out, some may reappear through other connections. This browser keeps your history and saved music when local storage is available. On the homepage, Vercel Web Analytics counts visits and Speed Insights measures loading speed and responsiveness. These metrics exclude songs, searches and session data.</p>')
  ].join('');
- showPanel(tr('Guía de Sonexo','Sonexo guide'),'help','<div class="instructions">'+intro+languageHelp+'</div>');
+ showPanel(tr('Guía de Sonexo','Sonexo guide'),'help','<div class="instructions">'+intro+themeHelp+languageHelp+'</div>');
 }
