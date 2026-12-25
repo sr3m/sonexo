@@ -181,6 +181,25 @@ test('La canción central comparte la luz del planeta activo sin textura solar n
  assert.match(css,/\.songLight\s*\{[^}]*pointer-events: none;[^}]*opacity: var\(--loop-rim, 1\)/);
 });
 
+test('Los temas comparten una máscara de polvo versionada con el centro despejado',async()=>{
+ const files=compile({minify:true});
+ const css=files['assets/sonexo.css'];
+ const urls=css.match(/\/assets\/map-dust\.webp\?v=[a-f0-9]{12}/g);
+ assert.equal(urls?.length,1);
+ const mask=sharp(files[checkedPath(urls[0],files)]);
+ const {width,height,hasAlpha}=await mask.metadata();
+ assert.ok(hasAlpha);
+ const alpha=await mask.extractChannel('alpha').raw().toBuffer();
+ let center=0,left=0,right=0;
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const value=alpha[y*width+x];
+  if(x<width/4)left+=value;
+  else if(x>=3*width/4)right+=value;
+  else if(y>=height/4&&y<3*height/4)center+=value;
+ }
+ assert.ok(left>center*3 && right>center*3);
+});
+
 test('Cada nebulosa tiene encuadres propios en alta resolución, versionados y fuera de la carga inicial',async()=>{
  const files=compile({minify:true});
  const sizes={wide:[1920,1200],large:[3840,2400],portrait:[1920,2880]};

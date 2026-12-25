@@ -16,7 +16,7 @@
 }
 /* Ambos modos comparten el polvo de fondo. La cámara solo cambia la
    perspectiva, de modo que al pasar a 3D no cambia la iluminación. */
-.sky, .sky::before, .sky::after, .soundscape :is(svg,.starSheet) {
+.sky, .sky::before, .soundscape :is(svg,.starSheet) {
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -26,14 +26,6 @@
   content: "";
   background: center / 100% 100% no-repeat url("./nebula-soft.webp");
   opacity: .4;
-}
-.sky::after {
-  content: "";
-  background-image:
-    radial-gradient(ellipse 37% 24% at 26% 73%, #455ba833, transparent 100%),
-    radial-gradient(ellipse 31% 22% at 71% 46%, #9e45641a, transparent 100%),
-    radial-gradient(ellipse 33% 23% at 74% 17%, #3e51962b, transparent 100%),
-    linear-gradient(158deg, transparent 38%, #999afa09 49%, #afa2ff0e 55%, transparent 65%);
 }
 .soundscape :is(svg,.starSheet) {
   object-fit: cover;
@@ -60,7 +52,6 @@
 }
 main.calmSky .soundscape :is(svg,.starSheet,.sky > img),
 main.calmSky #plane.wide ~ .galacticMist > img { animation: none }
-main.calmSky .sky::after { content: none }
 .audible .soundscape { color: #e1e5f2 }
 @keyframes distantLight {
   from { opacity: calc(var(--starlight, .64) * .74); translate: -.6% -.4% }
@@ -320,7 +311,6 @@ main.orbitMoving #plane.spaceView:not(.deep) .band .node .art { will-change: tra
   pointer-events: none;
   transform: translateZ(0);
 }
-main.orbitSurface { background: none }
 main.orbitSurface .soundscape :is(.sky,.starSheet),
 main.orbitSurface .galacticMist,
 main.orbitSurface #wires,

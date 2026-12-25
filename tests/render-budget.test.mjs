@@ -82,7 +82,7 @@ for(const space of [false,true])test('Affinity Loop conserva los enlaces en '+(s
 
 test('El cielo comparte una superficie acotada, conserva la afinidad y vuelve al SVG al salir',()=>{
  const classes=new Set(['orbitMoving']),strokes=[],sheets=[];
- const ctx={setTransform(){},fillRect(){},beginPath(){},ellipse(){},fill(){},save(){},restore(){},translate(){},rotate(){},drawImage(){},
+ const ctx={setTransform(){},clearRect(){},beginPath(){},ellipse(){},fill(){},save(){},restore(){},translate(){},rotate(){},drawImage(){},
   stroke(d){strokes.push([d.path,this.lineWidth,this.globalAlpha])}};
  const sheet=()=>({style:{},setAttribute(){},getContext:()=>ctx,addEventListener(){},remove(){this.removed=true}});
  const path={getAttribute:()=>'M0 0L1 1',classList:new Set(),parentNode:{classList:new Set(),style:{getPropertyValue:()=>2}}};
@@ -254,7 +254,7 @@ test('Mi Órbita comparte las texturas, libera el worker y evita pintar una vist
 
 test('Los haces y el lienzo consumen la misma cúbica sin analizar SVG y restituyen sus coordenadas',()=>{
  const draws=[],translations=[],writes=[];
- const ctx={setTransform(){},save(){},restore(){},fillRect(){},rotate(){},translate(...xy){translations.push(xy)},
+ const ctx={setTransform(){},save(){},restore(){},clearRect(){},rotate(){},translate(...xy){translations.push(xy)},
   drawImage(){},ellipse(){},fill(){},beginPath(){},moveTo(...xy){this.start=xy},
   bezierCurveTo(...points){draws.push([...this.start,...points])},stroke(){}};
  const classes={contains:name=>name==='orbitMoving',add(){},remove(){}};
@@ -313,10 +313,10 @@ test('Las fotos no acumulan estrellas ni bruma y los trazos conservan sus colore
  }
 });
 
-test('El cielo permanece bajo los trazos sin copiarse y se libera al subir la resolución o perder el contexto',()=>{
+test('El cielo transparente deja ver el polvo y se libera al subir la resolución o perder el contexto',()=>{
  const stars={getContext(){}},cloud={},layers=[],dataset={};
  let renders=0,clears=0,lost=false;
- const ctx={setTransform(){},save(){},restore(){},fillRect(){},rotate(){},translate(){},
+ const ctx={setTransform(){},save(){},restore(){},rotate(){},translate(){},
   drawImage(image){
    assert.ok(this.globalAlpha>0 && this.globalAlpha<=.1);
    if(image===stars)renders++;else assert.equal(image,cloud);
@@ -333,15 +333,16 @@ test('El cielo permanece bajo los trazos sin copiarse y se libera al subir la re
  const surface=Function(...Object.keys(env),surfaceSource+';return orbitSurface')(...Object.values(env))(stars,cloud,{});
  const paint=(yaw=0,detail)=>{surface.paint(null,yaw,0,null,detail);assert.ok(surface.active)};
  paint();paint(.00001);paint(.00002);
- assert.deepEqual([renders,clears],[1,3]);
+ assert.deepEqual([renders,clears],[1,4]);
  assert.deepEqual(layers.map(l=>l.className),['orbitSkyLayer','orbitSurfaceLayer']);
  const [sky,sheet]=layers;
  assert.deepEqual(sky.style,sheet.style);
  cloud.naturalWidth=100;paint();
  dataset.theme='neon';paint();
+ assert.equal(renders,2,'El cambio de color solo actualiza el polvo en CSS');
  env.graph.w=450;env.window.innerHeight=880;paint();
  paint(.2);paint(.2);
- assert.deepEqual([renders,clears,layers.length],[5,8,2]);
+ assert.deepEqual([renders,clears,layers.length],[4,12,2]);
  assert.deepEqual([sky.width,sky.height,sky.style],[sheet.width,sheet.height,sheet.style]);
  paint(.2,levels.at(-1));
  assert.deepEqual([sky.width,sky.height,layers.length],[0,0,1]);
@@ -349,13 +350,13 @@ test('El cielo permanece bajo los trazos sin copiarse y se libera al subir la re
  assert.equal(layers.length,2);
  const fresh=layers[0];
  lost=true;paint(.2);paint(.2);
- assert.deepEqual([renders,clears,layers.length],[9,9,1]);
+ assert.deepEqual([renders,clears,layers.length],[8,17,1]);
  assert.deepEqual([fresh.width,fresh.height],[0,0]);
  surface.clear();
  assert.deepEqual(layers,[]);
  lost=false;paint();
  const next=layers[0];
- assert.equal(next.alpha,false);
+ assert.equal(next.alpha,true);
  const beforePhotos=renders;
  for(const theme of ['carina','trifid']){
   dataset.theme=theme;paint();
@@ -366,7 +367,7 @@ test('El cielo permanece bajo los trazos sin copiarse y se libera al subir la re
  dataset.theme='classic';paint();
  assert.equal(renders,beforePhotos+1);
  assert.equal(layers.length,2);
- assert.equal(layers[0].alpha,false);
+ assert.equal(layers[0].alpha,true);
  surface.clear();
  assert.deepEqual([next.width,next.height,layers.length],[0,0,0]);
 });

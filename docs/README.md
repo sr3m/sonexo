@@ -448,7 +448,7 @@ Chromium simulated a 390 × 844 screen at 2× density with [Blinding Lights](htt
 
 The 2D renderer caches the initial angle and radius per record until its layout changes. Each 3D projection formats shared curve endpoints once. Each moon owns a reusable position object. Affinity Loop skips unchanged CSS values while the audio envelope keeps its own clock. Flight rendering rejects a trail only when its entire control triangle lies beyond one viewport edge, with clearance for the glow.
 
-During rotation, the canvas and beams share cubic control points. SVG paths remain available to manual navigation and Affinity Loop. A separate sky canvas sits under the transparent links when the surface fits within 1,650,000 pixels, saving a full bitmap copy on each frame. Larger surfaces draw the sky directly. Small accumulated movements reuse it. A resize, theme change or incoming nebula invalidates it. Links and beams still draw every frame. Exiting releases the auxiliary surface. Unsupported browsers draw directly.
+During rotation, the canvas and beams share cubic control points. SVG paths remain available to manual navigation and Affinity Loop. Classic and Neon reuse a transparent sky canvas beneath the links when the surface fits within 1,650,000 pixels. Small movements and switches between these two themes reuse the same layer. Resizing or loading the cloud texture refreshes it. Larger surfaces draw the sky directly. Links and beams still draw every frame. Leaving rotation or selecting a photographic theme releases the auxiliary surface.
 
 The Sun’s corona, surface and four plasma waves share a clock independent of playback. The six layers keep their phase when the song list refreshes, including in **Discover** and inside a planet’s system. They pause during flights, behind panels and in the background. Reduced motion disables them. If a browser restores an empty canvas context, the renderer repaints the affected layer in place.
 
@@ -548,7 +548,9 @@ Open **Customization** below the profile in [More options](../src/features/mobil
 
 The [theme styles](../src/styles/appearance.css) select one [nebula photograph](../README.md#license-and-attribution) for the active theme. The WebP frames measure 1920 × 2880 in portrait, 1920 × 1200 in landscape and 3840 × 2400 on large or high-density landscape screens. The build fingerprints each image. Classic and Neon skip these files.
 
-Carina and Trifid use a static photo at 3.5% opacity and 45% saturation over a near-black base. The center fades into the base color. The [rotating map](../src/features/motion/orbit-surface.js) skips the sky canvas and draws only the connections and beams above the photo. Neither renderer adds stars, shooting stars or mist to these themes. Classic and Neon scale their sky and mist to 10% of the original intensity. Keep the canvas colors in sync with the SVG palette and the [TV receiver](../src/features/map/tv-map.js) in sync with the theme identifiers.
+All four themes share a [dust mask](../src/features/motion/map-dust.css) behind the map. CSS colors the two outer clouds with the current palette and rotates the mask for portrait screens. The center stays dark. Run `node scripts/map-dust.mjs` to regenerate the 1600 × 1000 WebP from its fixed seed.
+
+Carina and Trifid use a static photo at 3.5% opacity and 45% saturation under the dust. The [rotating map](../src/features/motion/orbit-surface.js) skips the sky canvas and draws only connections and beams above these layers. Classic and Neon keep the animated stars and mist at 10% of their original intensity. Keep the canvas colors in sync with the SVG palette and the [TV receiver](../src/features/map/tv-map.js) in sync with the theme identifiers.
 
 On phones, **Adjust affinity** appears just below **Saved** under **More options → Your music**. Pinch to zoom on the map. Desktop users can still use the toolbar or mouse wheel.
 

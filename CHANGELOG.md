@@ -25,6 +25,7 @@
 - **Minor** Use high-resolution Webb and Hubble photographs with separate portrait framing for Carina and Trifid.
 - **Important** Improve song affinity with genre aliases, independent evidence for stars, half-time and double-time pulses, recurring progressions and lyrics that resist repetition.
 - **Minor** Dim all four map backgrounds and remove animated sky effects over the Carina and Trifid photographs.
+- **Minor** Add soft clouds and fine space dust in the active theme color around the map edges.
 
 ## 1.1.11 · 2026-12-24
 

@@ -140,6 +140,7 @@ const styles = [
   'features/compare/compare.css',
   'styles/responsive.css',
   'features/player/loop-motion.css',
+  'features/motion/map-dust.css',
   'features/motion/motion.css',
   'features/explore3d/explore3d.css',
   'features/account/account.css',
@@ -320,7 +321,7 @@ self.postMessage(textures,textures);`);
       'apple-touch-icon.png', 'sonexo-192.png', 'sonexo-512.png', 'sonexo-maskable.png',
       'carina-wide.webp', 'carina-large.webp', 'carina-portrait.webp',
       'trifid-wide.webp', 'trifid-large.webp', 'trifid-portrait.webp',
-      'nebula-soft.webp', 'nebula-mist.webp', 'orbit-sun.png', 'orbit-sky.webp', 'orbit-dust-384.webp', 'orbit-dust-640.webp', 'flight-disk.webp',
+      'map-dust.webp', 'nebula-soft.webp', 'nebula-mist.webp', 'orbit-sun.png', 'orbit-sky.webp', 'orbit-dust-384.webp', 'orbit-dust-640.webp', 'flight-disk.webp',
     ].map(name => {
       const path = 'assets/' + name;
       return [path, readFileSync(new URL('./src/' + path, import.meta.url))];
