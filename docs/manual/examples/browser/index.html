@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1">
+  <title>Find a song · Inside Sonexo</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <main>
+    <p class="brand">Inside Sonexo</p>
+    <h1>Find a song</h1>
+    <form id="finder" role="search">
+      <label for="query">Song or artist</label>
+      <div class="controls">
+        <input id="query" name="q" type="search"
+          autocomplete="off" maxlength="140"
+          aria-describedby="hint">
+        <button type="submit">Go to results</button>
+      </div>
+      <p id="hint">Try “brujula” or “luz”.</p>
+    </form>
+    <h2>Results</h2>
+    <p id="message" role="status"></p>
+    <ul id="matches"></ul>
+    <h2>Selected song</h2>
+    <p id="selected" role="status">None yet.</p>
+    <noscript>Enable JavaScript to search.</noscript>
+  </main>
+</body>
+</html>

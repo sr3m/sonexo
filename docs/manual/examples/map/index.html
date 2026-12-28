@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inside Sonexo · Compare</title>
+<link rel="stylesheet" href="map.css">
+<script type="module" src="map.js"></script>
+<main>
+  <h1>Compare six neighbors</h1>
+  <label>
+    <input type="checkbox" id="tempo" checked>
+    Include tempo
+  </label>
+  <button id="reset">Reset</button>
+  <p id="status" role="status">Loading local data…</p>
+  <div id="stage"></div>
+  <p>Select a song to center it. A gold outline
+  marks eligibility. Dashes mean unknown tempo.</p>
+  <details><summary>Inspect the comparisons</summary>
+    <pre id="report"></pre>
+  </details>
+</main>
+</html>

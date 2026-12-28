@@ -1,0 +1,87 @@
+/* A4 edition. Keep the cover and the following pages the same physical size. */
+@page {
+  size: A4;
+  margin: 21mm 21mm 20mm;
+  @top-left { content: "INSIDE SONEXO"; color: #ae2447; font: 700 8pt Inter, sans-serif; letter-spacing: 1.5pt }
+  @top-right { content: "TECHNICAL MANUAL"; color: #555c70; font: 600 7.5pt Inter, sans-serif; letter-spacing: 1pt }
+  @bottom-left { content: "SONEXO   /   DEVELOPMENT"; color: #63697a; font: 600 7.5pt Inter, sans-serif; letter-spacing: .85pt }
+  @bottom-right { content: counter(page); color: #161723; font: 700 9pt Inter, sans-serif }
+}
+@page :first {
+  margin: 0;
+  @top-left { content: none }
+  @top-right { content: none }
+  @bottom-left { content: none }
+  @bottom-right { content: none }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0 }
+body {
+  --sans: Inter, "Helvetica Neue", Arial, sans-serif;
+  --mono: "DejaVu Sans Mono", Menlo, Consolas, monospace;
+  --red: #ad2547;
+  --blue: #075b79;
+  --line: #d6dae1;
+  color: #1c2130;
+  font: 11pt/1.49 "Lora", Georgia, "Liberation Serif", serif;
+  overflow-wrap: anywhere;
+}
+.front { height: 296.95mm; width: 210mm; background: #08090d; }
+.front img { width: 100%; height: 100%; display: block; object-fit: contain }
+article + article { break-before: page }
+p, ol, ul { margin: 0 0 .77em; orphans: 3; widows: 3 }
+li { margin: 0 0 .36em }
+ol, ul { padding-left: 1.5em }
+li::marker { color: var(--red); font: 700 .87em var(--sans) }
+h1, h2, h3, h4, .eyebrow, .intro, .browse, .links, .title, .contents {
+  font-family: var(--sans);
+}
+h1, h2, h3, h4, .eyebrow {
+  color: #121522; line-height: 1.15; letter-spacing: -.035em; break-after: avoid;
+}
+.eyebrow {
+  color: var(--red); font-size: 8.5pt; text-transform: uppercase; font-weight: 700;
+  letter-spacing: .1em; padding-top: 12pt; margin: 0 0 15pt; border-top: 2pt solid #ec4861;
+}
+h1 { font-size: 28pt; line-height: 1.1; margin: 0 0 15pt; letter-spacing: -.047em }
+h2 { font-size: 16pt; margin: 1.1em 0 .53em }
+h3 { font-size: 13pt; margin: 1em 0 .45em }
+.intro { font-size: 11.4pt; line-height: 1.5; margin: 0 0 13pt; color: #333d52 }
+a { color: var(--blue); text-decoration: underline; text-underline-offset: .12em; text-decoration-thickness: .05em }
+.source { font: 9.3pt/1.4 var(--sans) }
+code, pre { font-family: var(--mono); font-size: .86em; color: #153855; white-space: pre-wrap }
+pre {
+  padding: 9pt 11pt; font-size: 8.6pt; line-height: 1.43;
+  border-left: 2.3pt solid #247e9a; background: #eff4f7; margin: 10pt 0 12pt;
+  box-decoration-break: clone; tab-size: 2;
+}
+pre code { font-size: inherit }
+.callout { border-left: 2.3pt solid #ee5b76; padding: 2pt 0 2pt 11pt; margin: 10pt 0 11pt }
+.short, .callout, .group, .datum, tr, .figure, .browse { break-inside: avoid }
+.figure { text-align: center }
+img { max-width: 100%; max-height: 145mm; object-fit: contain }
+.front img { max-height: none }
+table { border-collapse: collapse; font: 9.5pt/1.4 var(--sans); width: 100%; margin: 12pt 0 }
+th, td { padding: 5pt 6pt; border-bottom: .6pt solid var(--line); vertical-align: top; text-align: left }
+th { background: #e9f1f5; color: var(--blue) }
+.datum { font: 10pt/1.4 var(--sans); padding: 5pt 0; border-top: .5pt solid var(--line) }
+.datum p { margin: 0 0 3pt }
+.rowname { font-weight: 700; color: var(--blue) }
+.browse { font-size: 9pt; line-height: 1.6; margin: 15pt 0 0; padding-top: 9pt; border-top: .8pt solid var(--line) }
+.browse a, .group a, .index a { text-decoration: none }
+.titleblock { padding-top: 28mm }
+.title h1 { font-size: 47pt; margin: 27pt 0 12pt }
+.deck { font-size: 20pt; line-height: 1.35; letter-spacing: -.03em; max-width: 90%; margin-bottom: 35pt }
+.title .browse { margin-top: 33pt; font-size: 12pt; line-height: 2 }
+.group { margin: 0 0 14pt }
+.group p { margin: 0; font-size: 11pt; font-weight: 700; color: var(--red) }
+.group a { display: grid; grid-template-columns: 26pt 1fr 26pt; font-size: 10.3pt; padding: 4pt 0; line-height: 1.35; border-bottom: .6pt solid var(--line) }
+.group b { color: #555c70; font-size: 9.2pt }
+.group strong { text-align: right; color: #192032; font-size: 9.3pt }
+.links { font-size: 9.7pt; line-height: 1.5 }
+.index h2 { font-size: 14pt; margin-top: 14pt; border-top: .8pt solid var(--line); padding-top: 9pt }
+.index h3 { font: 700 10pt var(--mono); margin: 10pt 0 4pt }
+.index h3 a { color: #202030 }
+article:not(.title) .browse { display: none }
+.eyebrow span { float: right; font-size: 8pt; text-transform: none; letter-spacing: 0 }
+.eyebrow a { text-decoration: none; margin-left: 10pt }

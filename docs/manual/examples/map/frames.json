@@ -1,0 +1,999 @@
+{
+  "layout": {
+    "cx": 195,
+    "cy": 225,
+    "size": 82,
+    "label": 155,
+    "spots": [
+      {
+        "x": 101,
+        "y": 54,
+        "s": 58,
+        "l": 81
+      },
+      {
+        "x": 289,
+        "y": 54,
+        "s": 58,
+        "l": 81
+      },
+      {
+        "x": 101,
+        "y": 431,
+        "s": 58,
+        "l": 81
+      },
+      {
+        "x": 289,
+        "y": 431,
+        "s": 58,
+        "l": 81
+      },
+      {
+        "x": 57,
+        "y": 225,
+        "s": 58,
+        "l": 81
+      },
+      {
+        "x": 333,
+        "y": 225,
+        "s": 58,
+        "l": 81
+      }
+    ],
+    "orbit": {
+      "count": 6,
+      "high": 54,
+      "low": 431
+    }
+  },
+  "frames": [
+    {
+      "id": "A",
+      "tempo": 60,
+      "rows": [
+        {
+          "id": "F",
+          "bpm": 0,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "G",
+          "bpm": 88,
+          "pct": 95,
+          "mass": 150,
+          "criteria": [
+            "genre",
+            "tempo"
+          ],
+          "eligible": true
+        },
+        {
+          "id": "B",
+          "bpm": 96,
+          "pct": 81,
+          "mass": 150,
+          "criteria": [
+            "genre",
+            "tempo"
+          ],
+          "eligible": true
+        },
+        {
+          "id": "C",
+          "bpm": 172,
+          "pct": 80,
+          "mass": 150,
+          "criteria": [
+            "genre",
+            "tempo"
+          ],
+          "eligible": true
+        },
+        {
+          "id": "D",
+          "bpm": 178,
+          "pct": 70,
+          "mass": 150,
+          "criteria": [
+            "genre",
+            "tempo"
+          ],
+          "eligible": true
+        },
+        {
+          "id": "E",
+          "bpm": 179,
+          "pct": 68,
+          "mass": 150,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        }
+      ]
+    },
+    {
+      "id": "B",
+      "tempo": 60,
+      "rows": [
+        {
+          "id": "F",
+          "bpm": 0,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "G",
+          "bpm": 88,
+          "pct": 83,
+          "mass": 150,
+          "criteria": [
+            "genre",
+            "tempo"
+          ],
+          "eligible": true
+        },
+        {
+          "id": "A",
+          "bpm": 86,
+          "pct": 81,
+          "mass": 150,
+          "criteria": [
+            "genre",
+            "tempo"
+          ],
+          "eligible": true
+        },
+        {
+          "id": "C",
+          "bpm": 172,
+          "pct": 60,
+          "mass": 150,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "D",
+          "bpm": 178,
+          "pct": 60,
+          "mass": 150,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "E",
+          "bpm": 179,
+          "pct": 60,
+          "mass": 150,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        }
+      ]
+    },
+    {
+      "id": "C",
+      "tempo": 60,
+      "rows": [
+        {
+          "id": "F",
+          "bpm": 0,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "D",
+          "bpm": 178,
+          "pct": 87,
+          "mass": 150,
+          "criteria": [
+            "genre",
+            "tempo"
+          ],
+          "eligible": true
+        },
+        {
+          "id": "E",
+          "bpm": 179,
+          "pct": 85,
+          "mass": 150,
+          "criteria": [
+            "genre",
+            "tempo"
+          ],
+          "eligible": true
+        },
+        {
+          "id": "A",
+          "bpm": 86,
+          "pct": 80,
+          "mass": 150,
+          "criteria": [
+            "genre",
+            "tempo"
+          ],
+          "eligible": true
+        },
+        {
+          "id": "G",
+          "bpm": 88,
+          "pct": 73,
+          "mass": 150,
+          "criteria": [
+            "genre",
+            "tempo"
+          ],
+          "eligible": true
+        },
+        {
+          "id": "B",
+          "bpm": 96,
+          "pct": 60,
+          "mass": 150,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        }
+      ]
+    },
+    {
+      "id": "D",
+      "tempo": 60,
+      "rows": [
+        {
+          "id": "F",
+          "bpm": 0,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "E",
+          "bpm": 179,
+          "pct": 97,
+          "mass": 150,
+          "criteria": [
+            "genre",
+            "tempo"
+          ],
+          "eligible": true
+        },
+        {
+          "id": "C",
+          "bpm": 172,
+          "pct": 87,
+          "mass": 150,
+          "criteria": [
+            "genre",
+            "tempo"
+          ],
+          "eligible": true
+        },
+        {
+          "id": "G",
+          "bpm": 88,
+          "pct": 77,
+          "mass": 150,
+          "criteria": [
+            "genre",
+            "tempo"
+          ],
+          "eligible": true
+        },
+        {
+          "id": "A",
+          "bpm": 86,
+          "pct": 70,
+          "mass": 150,
+          "criteria": [
+            "genre",
+            "tempo"
+          ],
+          "eligible": true
+        },
+        {
+          "id": "B",
+          "bpm": 96,
+          "pct": 60,
+          "mass": 150,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        }
+      ]
+    },
+    {
+      "id": "E",
+      "tempo": 60,
+      "rows": [
+        {
+          "id": "F",
+          "bpm": 0,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "D",
+          "bpm": 178,
+          "pct": 97,
+          "mass": 150,
+          "criteria": [
+            "genre",
+            "tempo"
+          ],
+          "eligible": true
+        },
+        {
+          "id": "C",
+          "bpm": 172,
+          "pct": 85,
+          "mass": 150,
+          "criteria": [
+            "genre",
+            "tempo"
+          ],
+          "eligible": true
+        },
+        {
+          "id": "G",
+          "bpm": 88,
+          "pct": 75,
+          "mass": 150,
+          "criteria": [
+            "genre",
+            "tempo"
+          ],
+          "eligible": true
+        },
+        {
+          "id": "A",
+          "bpm": 86,
+          "pct": 68,
+          "mass": 150,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "B",
+          "bpm": 96,
+          "pct": 60,
+          "mass": 150,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        }
+      ]
+    },
+    {
+      "id": "F",
+      "tempo": 60,
+      "rows": [
+        {
+          "id": "A",
+          "bpm": 86,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "B",
+          "bpm": 96,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "C",
+          "bpm": 172,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "D",
+          "bpm": 178,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "E",
+          "bpm": 179,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "G",
+          "bpm": 88,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        }
+      ]
+    },
+    {
+      "id": "G",
+      "tempo": 60,
+      "rows": [
+        {
+          "id": "F",
+          "bpm": 0,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "A",
+          "bpm": 86,
+          "pct": 95,
+          "mass": 150,
+          "criteria": [
+            "genre",
+            "tempo"
+          ],
+          "eligible": true
+        },
+        {
+          "id": "B",
+          "bpm": 96,
+          "pct": 83,
+          "mass": 150,
+          "criteria": [
+            "genre",
+            "tempo"
+          ],
+          "eligible": true
+        },
+        {
+          "id": "D",
+          "bpm": 178,
+          "pct": 77,
+          "mass": 150,
+          "criteria": [
+            "genre",
+            "tempo"
+          ],
+          "eligible": true
+        },
+        {
+          "id": "E",
+          "bpm": 179,
+          "pct": 75,
+          "mass": 150,
+          "criteria": [
+            "genre",
+            "tempo"
+          ],
+          "eligible": true
+        },
+        {
+          "id": "C",
+          "bpm": 172,
+          "pct": 73,
+          "mass": 150,
+          "criteria": [
+            "genre",
+            "tempo"
+          ],
+          "eligible": true
+        }
+      ]
+    },
+    {
+      "id": "A",
+      "tempo": 0,
+      "rows": [
+        {
+          "id": "B",
+          "bpm": 96,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "C",
+          "bpm": 172,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "D",
+          "bpm": 178,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "E",
+          "bpm": 179,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "F",
+          "bpm": 0,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "G",
+          "bpm": 88,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        }
+      ]
+    },
+    {
+      "id": "B",
+      "tempo": 0,
+      "rows": [
+        {
+          "id": "A",
+          "bpm": 86,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "C",
+          "bpm": 172,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "D",
+          "bpm": 178,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "E",
+          "bpm": 179,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "F",
+          "bpm": 0,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "G",
+          "bpm": 88,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        }
+      ]
+    },
+    {
+      "id": "C",
+      "tempo": 0,
+      "rows": [
+        {
+          "id": "A",
+          "bpm": 86,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "B",
+          "bpm": 96,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "D",
+          "bpm": 178,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "E",
+          "bpm": 179,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "F",
+          "bpm": 0,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "G",
+          "bpm": 88,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        }
+      ]
+    },
+    {
+      "id": "D",
+      "tempo": 0,
+      "rows": [
+        {
+          "id": "A",
+          "bpm": 86,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "B",
+          "bpm": 96,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "C",
+          "bpm": 172,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "E",
+          "bpm": 179,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "F",
+          "bpm": 0,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "G",
+          "bpm": 88,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        }
+      ]
+    },
+    {
+      "id": "E",
+      "tempo": 0,
+      "rows": [
+        {
+          "id": "A",
+          "bpm": 86,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "B",
+          "bpm": 96,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "C",
+          "bpm": 172,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "D",
+          "bpm": 178,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "F",
+          "bpm": 0,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "G",
+          "bpm": 88,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        }
+      ]
+    },
+    {
+      "id": "F",
+      "tempo": 0,
+      "rows": [
+        {
+          "id": "A",
+          "bpm": 86,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "B",
+          "bpm": 96,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "C",
+          "bpm": 172,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "D",
+          "bpm": 178,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "E",
+          "bpm": 179,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "G",
+          "bpm": 88,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        }
+      ]
+    },
+    {
+      "id": "G",
+      "tempo": 0,
+      "rows": [
+        {
+          "id": "A",
+          "bpm": 86,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "B",
+          "bpm": 96,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "C",
+          "bpm": 172,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "D",
+          "bpm": 178,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "E",
+          "bpm": 179,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        },
+        {
+          "id": "F",
+          "bpm": 0,
+          "pct": 100,
+          "mass": 90,
+          "criteria": [
+            "genre"
+          ],
+          "eligible": false
+        }
+      ]
+    }
+  ]
+}
