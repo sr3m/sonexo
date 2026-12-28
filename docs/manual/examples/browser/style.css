@@ -1,0 +1,61 @@
+:root {
+  color-scheme: dark;
+  --bg: #08090d;
+  --ink: #f7f7f7;
+  --muted: #a8a9b1;
+  --accent: #ff6677;
+  --gold: #ffcc60;
+  font: 100%/1.5 system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+main {
+  width: min(100%, 40rem);
+  margin: auto;
+  padding: 1.5rem;
+}
+p, h1, h2 { margin: 0 0 .5rem; }
+h2 { font-size: 1.1rem; margin-top: 1.5rem; }
+.brand { color: var(--accent); font-weight: 700; }
+#hint, #message { color: var(--muted); }
+.controls, ul {
+  display: grid;
+  gap: .75rem;
+  margin: .5rem 0;
+}
+ul { padding: 0; list-style: none; }
+input, button {
+  font: inherit;
+  color: inherit;
+  min-width: 0;
+  padding: .75rem 1rem;
+  border: 1px solid #858697;
+  border-radius: 1rem;
+  background: #171822;
+}
+button { cursor: pointer; }
+form button {
+  font-weight: 700;
+  background: var(--accent);
+  color: var(--bg);
+}
+li button {
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+li button[aria-current="true"] {
+  color: var(--gold);
+  border-color: currentColor;
+}
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (min-width: 32rem) {
+  .controls {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}

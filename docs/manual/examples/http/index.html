@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sonexo · Local catalog</title>
+  <link rel="icon" href="data:,">
+  <style>
+    body { font: 1.1rem/1.6 system-ui; max-width: 34rem;
+           margin: 8vh auto; padding: 1rem; color: #14273c }
+    form { display: flex; gap: .5rem; flex-wrap: wrap }
+    input, button { font: inherit; padding: .5rem; min-width: 0 }
+    input { flex: 1 1 12rem }
+    button { background: #162b43; color: white; border: 0 }
+    li { padding: .35rem; border-bottom: 1px solid #a5b0bb }
+  </style>
+  <script type="module" src="/app.mjs"></script>
+</head>
+<body>
+  <h1>Local catalog</h1>
+  <label for="term">Song or artist</label>
+  <form>
+    <input id="term" name="term" value="Luz &amp; Mar">
+    <button>Search</button>
+  </form>
+  <p role="status">Try la, lago, luz, zz or error.</p>
+  <ul></ul>
+</body>
+</html>

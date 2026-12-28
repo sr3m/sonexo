@@ -22,6 +22,8 @@
 
 **Sonexo is an open-source music map.** Start with a song, album, artist or genre. Each connection shows what two recordings share, from tempo to chord progression. Follow a branch yourself or let **Affinity Loop** choose the next track.
 
+**Learn by building.** [Inside Sonexo](docs/README.md#learn-web-development-with-sonexo) starts with a blank HTML page and follows a recording through search, affinity, layout, playback and storage. Try the [four workshops](docs/manual/examples/), including a reversible keyboard change in a local branch. [Download the exercises](https://raw.githubusercontent.com/sr3m/sonexo/main/docs/Sonexo-Examples.zip).
+
 Built by [sr3m](https://github.com/sr3m) with assistance from **Codex GPT 6.3-Astra**. The browser calculates recommendations using reproducible musical comparisons. Choosing the next track requires no generative model.
 
 [Open Sonexo](https://www.sonexo.app/) · [MIT license](LICENSE) · [Run locally](#run-with-nodejs) · [Contribute](#contributing)
