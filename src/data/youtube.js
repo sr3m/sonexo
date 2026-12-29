@@ -798,7 +798,7 @@ function orderVideoCandidates(song,rows,searchCount=rows.length) {
     if(!channel&&!credited&&title===track)return {row,group:5};
     const identity=videoIdentity('',row.title);
     if(song.guest&&identity.guest&&song.guest!==identity.guest)return {row,group:4};
-    if(/\b(?:sped up|speed up|slowed|reverb|nightcore|remix|covers?|play through|playthrough|play along|playalong|guitar tabs?|drum cam|karaoke|instrumental|intro|loop|\d+ ?(?:h|hours?|horas?)|live|en vivo|en directo|acoustic|acustic[oa]|reaction|reaccion|tutorial|lesson|how to play)\b/.test(tags))return {row,group:4};
+    if(/\b(?:sped up|speed up|slowed|reverb|nightcore|remix|covers?|play through|playthrough|play along|playalong|guitar tabs?|drum cam|karaoke|instrumental|intro|(?:no|non) (?:lyrics?|voices?|vocals?)|loop|\d+ ?(?:h|hours?|horas?)|live|en vivo|en directo|acoustic|acustic[oa]|reaction|reaccion|tutorial|lesson|how to play)\b/.test(tags))return {row,group:4};
     const length=row.title.trim().length;
     // Labels often publish the original on a different channel.
     const official=/^(?:official (?:music video|video|audio|visuali[sz]er)|(?:video musical|video|audio|videoclip) oficial)$/;
