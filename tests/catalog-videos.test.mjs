@@ -59,6 +59,17 @@ test('Un video oficial del sello o una letra desplazan covers y demostraciones i
   }
 });
 
+test('Las etiquetas sin letra o sin voz no reciben prioridad de video con letras',()=>{
+  const song=videoIdentity('Mi Banda','Señales');
+  const official={title:'Mi Banda - Señales (Official Audio)',channel:'Sello'};
+  const tags=['No Lyrics','No Lyric','Non-Lyrics','Non Lyric',
+    'No Voice Lyrics','Non Voice Lyrics','NO-VOICES Lyrics','No Vocals Lyrics','Non-Vocal Lyrics'];
+  for(const tag of tags){
+    const variant={title:`Señales (${tag})`,channel:'Mi Banda'};
+    assert.deepEqual(orderVideoCandidates(song,[variant,official]),[official,variant],tag);
+  }
+});
+
 test('Sin letras ni título breve se conserva el orden de la búsqueda',()=>{
   const song=videoIdentity('Mi Banda','Señales');
   const rows=[

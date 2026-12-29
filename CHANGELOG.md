@@ -5,6 +5,7 @@
 ## Pending changes
 
 - **Minor** Keep the first song match visible until background comparisons finish, then update the star, details and Affinity Loop together.
+- **Minor** Give YouTube videos labeled “No Lyrics”, “No Voice” or “No Vocals” lower priority when a preferred recording is available.
 
 ## 1.2.0 · 2026-12-25
 
