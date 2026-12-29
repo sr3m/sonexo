@@ -49,7 +49,10 @@ function loopCandidate(){
  if(consecutiveMisses>=10)return;
  if(queuedNext)return queuedNext;
  const seed=loopSeed,seen=loopVisited.size,missing=loopUnavailable.size,source=personalLoop||graph;
- const revision=typeof lyricRevision==='function'?lyricRevision():0;
+ // Una consulta del lector puede terminar antes de que se redibuje el mapa.
+ // Mantener el plan anunciado hasta que se publique la nueva clasificación.
+ const revision=source?.root?.id===seed.id?source.lyricsRevision:
+  typeof lyricRevision==='function'?lyricRevision():0;
  // La indicación de siguiente, la animación y el reproductor comparten el destino.
  // Al cambiar de mapa o al omitir un fallo hay que volver a elegir.
  if(loopPlan&&loopPlan.seed===seed&&loopPlan.source===source&&loopPlan.position===position&&

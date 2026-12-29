@@ -61,7 +61,10 @@ function refreshDirectMatches(net,changed){
   if(!allowsSong(net.root,row.v))row.linked=false;
   updated=true;
  }
- if(updated)net.leaders[0]=weightBand(net,net.bands[0],false);
+ if(updated){
+  net.leaders[0]=weightBand(net,net.bands[0],false);
+  net.lyricsRevision=lyricRevision();
+ }
  return updated;
 }
 function chartRoot(g,root,direct,w,h,queuedId){

@@ -455,7 +455,7 @@ On desktop, lyrics open just above the player and match its width. With or witho
 
 The [server](api/lyrics.js) checks title, artist and album, preferring exact matches and rejecting incompatible editions. Lyrics without timestamps and Apple previews with an unknown starting point stay readable as plain text. The reader distinguishes instrumental recordings, missing text and service errors.
 
-The map shows a first match from the local catalog immediately. While Sonexo checks more candidates and lyrics, the star stays on that song. Once the checks finish, the star can move directly to the final match. **Best match** and **Affinity Loop** use the same update. A song you queued by hand keeps its place. This also applies to the live map on iPhone and iPad.
+The map shows a first match from the local catalog immediately. While Sonexo checks more candidates and lyrics, the star stays on that song. If the current song ends before the map updates, **Affinity Loop** plays the highest eligible match on the map you can see. **Best match**, **Up next** and the player switch to the new ranking together, even when you open **Lyrics** or **Compare** during playback. A song you queued by hand keeps its place. This also applies to the live map on iPhone and iPad.
 
 With lyrics enabled and center text available, it checks up to three direct recommendations or eight at weight 80 or above. Language filters may also request center lyrics. Data saver suppresses automatic map lookups. Compare requests both songs. The tab caches up to twelve results for ten minutes and 128 profiles in memory. Full lyrics stay out of local storage.
 

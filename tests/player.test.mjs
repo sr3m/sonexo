@@ -101,7 +101,7 @@ function setup({volumeMode='off',auto,spotifyEmbed,compare,fetchTracks,idleOrbit
  const api=spanishModule(...Object.keys(env),source+`
  function go(v,_,start,disc,origin){moves.push([v.id,origin?.id]);cur=v}
  function accountPanel(){notify(fullProblem)}
- return {uniformVolume,syncPlayer,playFromService,playAt,loopMotion,playQueue,playSample,followServiceSelection,toggleQueuedNext,loopCandidate,releaseSeekBar,
+ return {uniformVolume,syncPlayer,syncLoopChoice,playFromService,playAt,loopMotion,playQueue,playSample,followServiceSelection,toggleQueuedNext,loopCandidate,releaseSeekBar,
   samples,audio,activeDeck:()=>audio,isRunning,current:()=>currentSample,choosePreview:()=>playAt(position,1,true)};
  `)(...Object.values(env));
  if(!mobile)for(const v of tracks)api.samples.set(v.id,{url:'https://audio.example/'+v.t,link:album.url});
@@ -290,6 +290,30 @@ test('El loop prepara una sola vez el video que corresponde y lo entrega al viso
  assert.deepEqual(prepared,[three.id]);assert.equal(videos.length,1);
  cb.ended();await flush();
  assert.equal(stopped.at(-1),three.id);assert.equal(videos[1].v,three);
+});
+
+test('YouTube descarta la precarga anterior si la estrella cambia en el mismo mapa antes de terminar',async()=>{
+ const {tracks,graph,$,playSample,prepared,cancelled,videos,syncLoopChoice}=setup({connected:false,auto:true});
+ const [root,first,second]=tracks;
+ graph.root=root;
+ graph.lyricsRevision=0;
+ graph.records=[{v:first,depth:0,parent:-1,score:16},{v:second,depth:0,parent:-1,score:14}];
+ await playSample(root);
+ $('playerLoop').onclick();
+ const {cb}=videos[0];
+ cb.progress(.6,180);
+ $('peekNext').onclick();
+ assert.equal($('nextSongTitle').textContent,first.title);
+ assert.deepEqual(prepared,[first.id]);
+ // La actualización de conexiones directas conserva la identidad del grafo.
+ graph.records[1].score=18;
+ graph.lyricsRevision++;
+ syncLoopChoice();
+ assert.equal($('nextSongTitle').textContent,second.title);
+ assert.deepEqual(prepared,[first.id,second.id]);
+ assert.equal(cancelled.length,1);
+ cb.ended();await flush();
+ assert.deepEqual(videos.map(video=>video.v),[root,second]);
 });
 
 test('PiP sugiere una afín solo para una canción suelta, con reproducción continua y sin cambiar Loop',async()=>{
