@@ -26,6 +26,7 @@ function session(){
    cur=root;
    graph=chartRoot(phoneGeometry(390,height,rows.length),root,rows,390,height);
    initLayers(graph);
+   graph.lyricsRevision=lyricRevision();
    return graph;
   }
   return {songs,weights,item,map,match,related,branchDetails,registerLyrics,refreshDirectMatches,
@@ -93,7 +94,32 @@ test('El relevo temporal no expulsa la estrella ni el origen y la vista previa n
  assert.equal(tiny.records[tiny.leaders[0]].v,best.v);
 });
 
-test('Heroine · al llegar la letra, el 42 % deja paso al 82 % sin esperar a redibujar ni recorrer el catálogo',()=>{
+test('Make Them Cry · si termina antes del redibujo, Loop reproduce la estrella visible de Don Toliver',()=>{
+ for(const startEarly of [true,false]){
+  const app=session(),root=app.songs.find(v=>v.t==='Make Them Cry');
+  // Dos fichas externas simuladas. La segunda pasa al primer puesto al
+  // comparar vocabularios, mientras la actualización del mapa sigue pendiente.
+  const track=(t,artist,year,tags)=>app.item({id:t,title:t,artist,year,tags,
+   profileGenres:['hip hop','rap'],tracks:[t]},t);
+  const e85=track('E85','Don Toliver',2026,['bajo','ritmo urbano']);
+  const drake=track('Madiba Riddim','Drake',2017,['bajo','ritmo urbano','piano']);
+  const net=app.map(root,[drake,e85].map(v=>app.match(root,v)));
+  const star=()=>net.records[net.leaders[0]].v;
+  assert.equal(star(),e85);
+  if(startEarly){app.startLoop(root);assert.equal(app.loopCandidate(),e85)}
+  app.registerLyrics(root,'shared alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo');
+  app.registerLyrics(e85,'shared lima mike november oscar papa quebec romeo sierra tango uniform victor');
+  assert(app.match(root,drake).score>app.match(root,e85).score);
+  assert.equal(star(),e85);
+  assert.equal(app.preview(),e85);
+  if(!startEarly)app.startLoop(root);
+  assert.equal(app.loopCandidate(),star());
+  assert.equal(app.advance(),e85);
+  assert.equal(app.scans(),0);
+ }
+});
+
+test('Heroine · Loop cambia del 42 % al 82 % cuando el mapa publica la nueva estrella sin recorrer el catálogo',()=>{
  const app=session();
  Object.assign(app.weights,{style:35,genre:40,tempo:15,lyrics:100,era:10,chords:10,progression:20,structure:10});
  const get=title=>app.songs.find(v=>v.t===title);
@@ -108,11 +134,12 @@ test('Heroine · al llegar la letra, el 42 % deja paso al 82 % sin esperar a red
  app.registerLyrics(yellow,'shared lima mike november oscar papa quebec romeo sierra tango uniform victor');
  assert.equal(app.match(root,yellow,true).percent,42);
  assert.equal(app.match(root,hurt,true).percent,82);
- assert.equal(app.loopCandidate(),hurt);
+ assert.equal(app.loopCandidate(),yellow);
  assert.equal(app.nextInLoop(root,new Set(),new Set(),rows),hurt);
  const sizes=net.records.map(row=>row.s);
  assert(app.refreshDirectMatches(net,root));
  assert.equal(net.leaders[0],1);
+ assert.equal(app.loopCandidate(),hurt);
  assert.equal(net.records[0].assessed,4);
  assert.equal(net.records[1].assessed,3);
  assert.equal(app.branchDetails(net,0).affinity,'42% de afinidad');

@@ -11,7 +11,9 @@ function nextInLoop(seed,visited,missing,direct=[],directOnly=false){
   let best;
   for(const row of links){
    if(!row.v.t||row.origin||interlude(row.v.t))continue;
-   const m=row.lyricsRevision==null?row:currentSongMatch(seed,row);
+   // Las filas directas del mapa ya tienen la puntuación de la estrella.
+   // Solo las candidatas sin proyectar admiten una revisión más reciente.
+   const m=row.parent===-1||row.lyricsRevision==null?row:currentSongMatch(seed,row);
    if(m.linked===false||!Number.isFinite(m.score)||m.score<=0||best&&compareSongScores(m,best)>=0)continue;
    if(!available(m.v)||accept&&!accept(m.v)||!allowsSong(seed,m.v))continue;
    if(!m.criteria&&match(seed,m.v).linked===false)continue;
