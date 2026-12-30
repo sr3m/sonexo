@@ -42,7 +42,8 @@ test('Solo el origen aparece junto a Play y los tres accesos están en la barra 
  const {render,locale,$,syncMusicServices}=setup({currentSample:null});
  const html=readFileSync(new URL('../src/index.html',import.meta.url),'utf8');
  const bar=html.match(/<aside hidden id="player"[^]*?<\/aside>/)[0];
- assert.match(bar,/id="musicServices"[^]*id="playYouTube"[^]*id="playApple"[^]*id="playSpotify"/);
+ const services=bar.match(/id="musicServices"[^]*?<\/div>/)[0];
+ assert.deepEqual([...services.matchAll(/<(?:a|button) id="(\w+)"/g)].map(m=>m[1]),['playYouTube','playApple','playSpotify']);
  assert.equal(bar.match(/rel="noopener noreferrer"/g).length,4);
  assert.match(render(track),/id="activeSource".*id="showLyrics".*id="centerLoop".*id="seeTracks"/);
  for(const v of [track,record])assert.doesNotMatch(render(v),/playYouTube|playApple|playSpotify/);
@@ -154,7 +155,7 @@ function setupPlayerTools(){
   matchMedia:()=>media,graph:{},cur:track,
   currentSample:null,loadingSample:false,sampleRequest:0,idleSource:()=>'youtube',
   streaming:{},awaitingVideo:false,fullProblem:'',previewRetry:false,myOrbit:{exploreSong:v=>opened.push(v)},openRecord:v=>opened.push(v),
-  names:{youtube:'YouTube',apple:'Apple Music',spotify:'Spotify',soundcloud:'SoundCloud'},
+  names:{youtube:'YouTube',apple:'Apple Music',spotify:'Spotify'},
   isSaved:()=>false,showPlayer(){},setPlayerNote(){},ic:id=>id};
  const app=localizedModule({language:'es'},...Object.keys(env),code+
   '\nreturn {...playerTools,browse:(center,sample,atlas=null)=>{cur=center;currentSample=sample;graph.atlas=atlas;playerTools.sync()}}')(...Object.values(env));
@@ -175,7 +176,7 @@ test('El selector móvil refleja la fuente, se cierra y evita duplicar las accio
  app.sync();
  assert(player.classList.matchesCenter);
  assert.equal(picker.dataset.service,'youtube');
- for(const [id,service] of [['playApple','apple'],['playSpotify','spotify'],['playSoundCloud','soundcloud'],['playYouTube','youtube']]){
+ for(const [id,service] of [['playApple','apple'],['playSpotify','spotify'],['playYouTube','youtube']]){
   app.select(id);app.sync();
   assert.equal(picker.dataset.service,service);
   picker.onclick();assert.equal(app.focus,id);

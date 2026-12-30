@@ -1,7 +1,7 @@
 // Apple Music abierto en un iframe y MusicKit autorizado para Sonexo tienen
 // sesiones independientes. Solo la segunda permite controlar el mapa.
 const providers = {apple: applePlayback, spotify: spotifyPlayback, youtube: youtubePlayback};
-const names = {apple: 'Apple Music', spotify: 'Spotify', youtube: 'YouTube', soundcloud: 'SoundCloud'};
+const names = {apple: 'Apple Music', spotify: 'Spotify', youtube: 'YouTube'};
 let serviceName = '', pendingService = null, appleRestoreError = null, restoreChoice = '';
 function playbackChoice(){ return serviceName || restoreChoice; }
 function currentService() {
@@ -185,9 +185,7 @@ function accountPanel(action) {
     (problem ? '<p class="playbackWarning" role="alert">'+esc(problem)+'</p>'+retry : '')+
     (preferences||levels?'<div class="playbackGroup">'+(preferences||'')+levels+'</div>':'')+
     '<h3>'+tr('Servicios de música','Music services')+'</h3><div class="playbackGroup">'+
-    (selected||loading||choices)+quickVideo+spotifyChoice+profileLink+
-    '<button class="provider" id="scAccount">'+ic('soundcloud')+'<span><b>SoundCloud</b><small>'+
-    tr('Biblioteca local · Añadir enlace','Local library · Add link')+'</small></span>'+ic('next')+'</button></div>'+
+    (selected||loading||choices)+quickVideo+spotifyChoice+profileLink+'</div>'+
     (appleSessionProblem()?'<button class="smallLink" id="forgetApple">'+tr('Usar solo fragmentos en Sonexo','Use previews only in Sonexo')+'</button>':'')+
     '<details class="playbackExtra"><summary>'+tr('Enlaces y cuentas externas','External links and accounts')+'</summary>'+
     (resume&&(!resume.id||!ytUrl.includes(resume.id))?'<a class="smallLink" id="resumeInYT" href="'+esc(resume.url)+'" target="_blank" rel="noopener noreferrer">'+
@@ -198,7 +196,6 @@ function accountPanel(action) {
       '<p class="note">'+tr('La sesión de este reproductor solo funciona dentro de ese recuadro. La conexión directa con el mapa aún no está activa.','Signing in here only works inside this player. The map is not yet connected to Apple Music.')+'</p>' : '')+
     '</details>'+statusLine+'</div>';
   const version=showPanel(videoMode?'YouTube':tr('Reproducción','Playback'),videoMode?'youtube':'music',body,{reopen:videoMode?null:accountPanel});
-  if(!videoMode)$('scAccount').onclick=()=>soundcloudLibrary.open(v);
   if($('changeTrackVideo'))$('changeTrackVideo').onclick=()=>accountPanel('video');
   const status=$('connectionStatus');
   auto?.bind(v);

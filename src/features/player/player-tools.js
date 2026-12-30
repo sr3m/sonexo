@@ -128,7 +128,7 @@ const playerTools=(()=>{
   if(!v)return;
   picker.dataset.track=v.id;
   const current=sources.querySelector('[aria-current=true]');
-  const service=({playYouTube:'youtube',playApple:'apple',playSpotify:'spotify',playSoundCloud:'soundcloud'})[current?.id]||idleSource();
+  const service=({playYouTube:'youtube',playApple:'apple',playSpotify:'spotify'})[current?.id]||idleSource();
   if(picker.dataset.service!==service){
    picker.dataset.service=service;
    picker.innerHTML=ic(service==='apple'?'appleMusic':service);

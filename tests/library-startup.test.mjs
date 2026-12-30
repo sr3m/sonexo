@@ -29,6 +29,24 @@ function start(saved,recent,signedIn=false){
 }
 
 for(const signedIn of [false,true]){
+ test('Una pista importada de SoundCloud conserva su marcador sin enlaces externos '+(signedIn?'en el perfil':'como invitado'),()=>{
+  const extra={id:'sc-293',origin:'soundcloud',complete:true,artist:'Grupo',title:'Luz',year:2020,
+   tags:['Pop'],tracks:['Luz'],url:'https://soundcloud.com/grupo/luz',cover:'https://i1.sndcdn.com/cover.jpg'};
+  const row={a:extra.id,t:'Luz',extra},original=structuredClone(row);
+  const {saved,recent,galaxies}=start([row],[row],signedIn);
+  assert.deepEqual(row,original);
+  assert.equal(saved[0].a,recent[0].a);
+  assert.equal(saved[0].a.origin,'shared');
+  assert.equal(saved[0].a.url,'');
+  assert.equal(saved[0].a.cover,'');
+  const track=['sc-293','Luz','Grupo','Luz',2020,'',0,['pop']];
+  assert.equal(galaxies.decodeTrack(track).id,saved[0].id);
+  const visitor=start([],[]).galaxies.decodeTrack(track);
+  assert.equal(visitor.title,'Luz');
+  assert.equal(visitor.artist,'Grupo');
+  assert.equal(visitor.a.origin,'shared');
+  assert.equal(visitor.a.url,'');
+ });
  test('Un registro dañado no bloquea el inicio '+(signedIn?'del perfil':'del invitado'),()=>{
   const local={a:'1440838039',t:'Nangs'};
   const extra={id:'701',title:'Disco',artist:'Grupo',tags:['Pop'],tracks:['Uno','Dos']};

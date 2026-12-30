@@ -363,7 +363,7 @@ function measureMapStage(){
  const dock=$('transportDock'),video=$('youtubeDock'),player=$('player');
  const docked=!video.hidden&&!video.classList.contains('detached')&&!video.classList.contains('floating')&&
   dock.offsetHeight&&$('youtubeFrame').querySelector('iframe');
- const embedded=$('spotifyFrame').offsetHeight||$('soundcloudFrame').offsetHeight;
+ const embedded=$('spotifyFrame').offsetHeight;
  const songBar=!player.hidden&&player.classList.contains('withSong')&&player.offsetHeight;
  const bar=docked?dock:(embedded||songBar)?player:null;
  const overlap=bar?limit(Math.ceil(app.getBoundingClientRect().bottom-bar.getBoundingClientRect().top),0,full-1):0;

@@ -11,12 +11,12 @@ const [light,sun,sea]=a.tracks.map(t=>item(a,t));
 function setup(storage=new Map(),type='reload',user=''){
  const events={},visits=[],plays=[],saves=[],nodes={};
  const $=id=>nodes[id]??={};
- const youtubePlayback={reloadPlaying:true},soundcloudPlayback={service:'soundcloud'};
+ const youtubePlayback={reloadPlaying:true};
  const env={
   $,trail:[{}],at:0,topSong:null,myOrbit:{active:false},window:{addEventListener:(name,fn)=>events[name]=fn},profileSession:{name:user,flush:async()=>true},
   performance:{getEntriesByType:()=>[{type}]},location:{pathname:'/',hash:'',search:''},
   sessionStorage:{setItem:(k,v)=>storage.set(k,v),getItem:k=>storage.get(k),removeItem:k=>storage.delete(k)},
-  youtubePlayback,soundcloudPlayback,spotifyEmbed:{},providers:{youtube:youtubePlayback},
+  youtubePlayback,spotifyEmbed:{},providers:{youtube:youtubePlayback},
   isRunning:()=>false,loadingSample:false,pendingService:null,renderId:0,sampleRequest:0,playbackFraction:.42,
   playAt:(...args)=>plays.push(args),resetLoop(){},keyOf:v=>v.id,loopVisited:new Set(),
   item,byId:new Map([[a.id,a]]),match:(_,v)=>({v}),defaultWeights:{genre:1},related:()=>[],
@@ -141,6 +141,17 @@ test('Salir de Mi Órbita, cambiar de cuenta o seguir un enlace descarta el encu
   assert.equal(next.api.restoreOrbit(),undefined,reason);
   assert.equal(storage.size,0);
  }
+});
+test('Una recarga antigua de SoundCloud se descarta sin iniciar otro reproductor ni cambiar el mapa',()=>{
+ const storage=new Map(),first=setup(storage);
+ first.api.mode(light,first.youtubePlayback);first.events.pagehide();
+ const key='sonexo.reload.v1';
+ storage.set(key,JSON.stringify({...JSON.parse(storage.get(key)),source:'soundcloud'}));
+ const next=setup(storage);
+ assert.equal(next.api.restore(),undefined);
+ assert.equal(storage.has(key),false);
+ assert.deepEqual(next.visits,[]);
+ assert.deepEqual(next.plays,[]);
 });
 test('Pausar, detener, cambiar de perfil o abrir un enlace nuevo conserva el inicio habitual',()=>{
  for(const skip of ['pause','stop','navigate','back_forward','profile','link','oauth']){

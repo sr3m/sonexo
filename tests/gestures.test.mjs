@@ -486,16 +486,14 @@ test('Solo se descuenta la parte de un reproductor integrado que cubre el mapa',
   ctx.net.center={y:324};
  });
  const bar=$('player');
- for(const id of ['spotifyFrame','soundcloudFrame']){
-  $(id).offsetHeight=152;
-  bar.getBoundingClientRect=()=>({top:498});
-  resize(1024,720);
-  assert.equal(stage.style.bottom,'280px');
-  bar.getBoundingClientRect=()=>({top:778});
-  resize(393,720);
-  assert.equal(stage.style.bottom,'');
-  $(id).offsetHeight=0;
- }
+ $('spotifyFrame').offsetHeight=152;
+ bar.getBoundingClientRect=()=>({top:498});
+ resize(1024,720);
+ assert.equal(stage.style.bottom,'280px');
+ bar.getBoundingClientRect=()=>({top:778});
+ resize(393,720);
+ assert.equal(stage.style.bottom,'');
+ $('spotifyFrame').offsetHeight=0;
  bar.classList.add('withSong');
  bar.hidden=false;
  bar.getBoundingClientRect=()=>({top:674});

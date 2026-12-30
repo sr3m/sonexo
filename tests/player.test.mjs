@@ -14,7 +14,8 @@ test('La portada comparte el alto de las filas de la canción, sin incluir los v
  const html=read('index.html'),css=read('features/player/transport-dock.css');
  const rows=html.slice(html.indexOf('id="playerRows"'),html.indexOf('id="volumePanel"'));
  assert.match(rows,/id="playerMain".*id="playerArt".*id="playerTools"/s);
- assert.doesNotMatch(rows,/id="(?:spotifyFrame|soundcloudFrame|youtubeDock)"/);
+ assert.doesNotMatch(rows,/id="(?:spotifyFrame|youtubeDock)"/);
+ assert.doesNotMatch(html,/soundcloud/i);
  assert.match(css,/#playerRows\s*\{\s*display: contents/);
  assert.match(css,/#youtubeDock\[hidden\].*#playerRows\s*\{[^}]*position: relative/s);
  assert.match(css,/#playerMain #playerArt\s*\{[^}]*position: absolute[^}]*inset: 0 auto 0 0/);
@@ -87,7 +88,7 @@ function setup({volumeMode='off',auto,spotifyEmbed,compare,fetchTracks,idleOrbit
  const storage=new Map([['volumeMode',volumeMode]]);
  const env={
   read:key=>storage.get(key)??[],save:(key,data)=>storage.set(key,data),
-  soundcloudPlayback:{...provider,service:'soundcloud'},idleOrbit,myOrbit,picture:album=>album.title,loadArt(){},finishOrbitZoom:v=>finished.push(v),
+  idleOrbit,myOrbit,picture:album=>album.title,loadArt(){},finishOrbitZoom:v=>finished.push(v),
   spotifyEmbed,providers:{apple:provider,youtube:youtubePlayback,spotify:{}},
   musicDestinations:v=>({applePage:()=>v.a.url,spotifyPage:'https://open.spotify.com/search/'+v.title}),
   $,document,Audio,videoList,innerWidth:1200,innerHeight:720,navigator:{onLine:true,maxTouchPoints:mobile?5:0,language:'es-DO'},
@@ -95,7 +96,7 @@ function setup({volumeMode='off',auto,spotifyEmbed,compare,fetchTracks,idleOrbit
   cur:tracks[0],graph,moves,albums:[album],item,keyOf:v=>v.id,related:()=>[],
   affinityOtherArtist:false,rememberArtist(){},allowsSong:()=>true,compareSongScores:(a,b)=>b.score-a.score,match:compare||(()=>({criteria:["style","tempo"]})),
   overlay:{hidden:true},notify:msg=>messages.push(msg),cancelClick(){},ic:k=>k,
-  validUrl:url=>url?.startsWith('https://'),names:{apple:'Apple Music',youtube:'YouTube',soundcloud:'SoundCloud'},serviceName:'apple',youtubePlayback,
+  validUrl:url=>url?.startsWith('https://'),names:{apple:'Apple Music',youtube:'YouTube',spotify:'Spotify'},serviceName:'apple',youtubePlayback,
   automaticVideo:auto==null?undefined:{enabled:()=>auto},currentService:()=>connected?provider:null,pendingService,appleSessionProblem
  };
  const api=spanishModule(...Object.keys(env),source+`
@@ -1170,26 +1171,26 @@ test('La barra manda sobre el reloj mientras se arrastra y también mueve el map
  }
 });
 
-test('SoundCloud conserva su cola aunque YouTube automático esté activo y acompaña la barra de tiempo',async()=>{
- const {playQueue,tracks,calls,videos,$,moves,seek,current}=setup({auto:true});
- const rows=tracks.map((v,i)=>({...v,a:{...v.a,id:'sc-'+(i+1),origin:'soundcloud'}}));
- playQueue(rows,'sc-library');
- assert.equal(calls[0].v,rows[0]);assert.equal(videos.length,0);
- assert.equal($('playSoundCloud').attrs['aria-current'],'true');
- assert.equal($('activeSource').dataset.service,'soundcloud');
- $('seek').value=63;$('seek').oninput();assert.deepEqual(seek,[.63]);
- calls[0].cb.ended();
- assert.equal(current(),rows[1]);assert.equal(calls[1].v,rows[1]);
- assert.equal(moves.at(-1)[0],rows[1].id);
- $('prevAudio').onclick();assert.equal(current(),rows[0]);assert.equal(videos.length,0);
- $('closeAudio').onclick();
+test('Las importaciones antiguas respetan el servicio elegido al avanzar en la cola',()=>{
+ for(const auto of [true,false]){
+  const {playQueue,tracks,calls,videos,$,current}=setup({auto});
+  const song={...tracks[1],a:{...tracks[1].a,id:'sc-2',origin:'soundcloud'}};
+  playQueue([tracks[0],song],'playlist');
+  const active=auto?videos:calls;
+  active[0].cb.ended();
+  assert.equal(current(),song);
+  assert.equal(active[1].v,song);
+  assert.equal((auto?calls:videos).length,0);
+  assert.equal($('activeSource').dataset.service,auto?'youtube':'apple');
+  $('closeAudio').onclick();
+ }
 });
 
-test('Reproducir una canción individual de SoundCloud en Mi Órbita conserva la vista personal',async()=>{
+test('Reproducir una canción importada en Mi Órbita conserva la vista personal',async()=>{
  const {tracks,playSample,myOrbit,moves,current}=orbitPlayer();
  const plays=[];
  myOrbit.played=v=>plays.push(v);
- const song={...tracks[1],a:{...tracks[1].a,id:'sc-2',origin:'soundcloud'}};
+ const song={...tracks[1],a:{...tracks[1].a,id:'sc-2',origin:'shared'}};
  await playSample(song);
  assert.equal(current(),song);
  assert.deepEqual(plays,[song]);
