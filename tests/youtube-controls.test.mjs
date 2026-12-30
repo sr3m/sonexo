@@ -2,10 +2,10 @@ import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 const code=readFileSync(new URL('../src/features/player/youtube-controls.js',import.meta.url),'utf8');
-function page({service='',autoplay='on',restoring=false}={}){
+function page({service='',autoplay='on',restoring=false,requestAnimationFrame}={}){
  const saved={youtubeAutoplay:autoplay,playService:service},elements={},songs=[];
  const $=k=>elements[k]??={};
- const env={$,cur:{t:'Demo'},currentSample:null,renderId:0,sampleRequest:0,overlay:{hidden:true},results:{hidden:true},
+ const env={$,requestAnimationFrame,cur:{t:'Demo'},currentSample:null,renderId:0,sampleRequest:0,overlay:{hidden:true},results:{hidden:true},
   myOrbit:{active:false},navigator:{onLine:true},
   query:{value:''},document:{},tr:s=>s,ic:s=>s,syncServiceLabels(){},syncPlayer(){elements.selected=api.auto.enabled()},read:(k,d)=>saved[k]||d,save:(k,v)=>saved[k]=v,
   playbackChoice:()=>service,playSample:v=>songs.push(service+':'+v.t),followServiceSelection:v=>songs.push(v.t),setTimeout(){},pendingService:null};
@@ -239,4 +239,21 @@ test('La reproducción automática y continua están activas de inicio y recuerd
  service.iosPiPControls=true;
  assert.match(init().markup(),/canción afín/);
  service.supportsContinuous=false;assert.doesNotMatch(auto.markup(),/youtubeContinuous/);
+});
+
+test('La apertura automática deja pintar el primer mapa y cede ante una nueva selección',async()=>{
+ for(const action of ['play','change','search','stop']){
+  const frames=[],p=page({requestAnimationFrame:cb=>frames.push(cb)});
+  p.auto.start();
+  const started=p.auto.playHome();
+  assert.equal(frames.length,1);
+  frames.shift()();
+  assert.deepEqual(p.songs,[]);
+  if(action==='change')p.change();
+  if(action==='search')p.env.results.hidden=false;
+  if(action==='stop')p.auto.set(false);
+  frames.shift()();
+  await started;
+  assert.deepEqual(p.songs,action==='play'?[':Demo']:[]);
+ }
 });

@@ -112,16 +112,17 @@ const genericInstruments=new Set(['guitarras','guitarra','bajo','piano','percusi
 // Una etiqueta general de rock alternativo no equivale a compartir una
 // escena concreta. Usar también las etiquetas de Apple y MusicBrainz.
 const genreProfiles=new WeakMap();
-function genreProfile(v){
- const a=v.a,recording=v.t&&(a.storeGenres||a.trackGenres)&&traits(v);
+function genreProfile(v,features){
+ const a=v.a,recording=v.t&&(a.storeGenres||a.trackGenres)&&(features||traits(v));
  const source=recording||a;
- if(!genreProfiles.has(source)){
-  const labels=recording?[...recording.genre,...recording.tags.map(clean)]:[...musicalGenres(a),...(a.tags||[])].map(clean);
-  const metal=labels.some(t=>/\b(?:metal(?:core)?|deathcore|djent|post hardcore|deathmetal|blackmetal|hardcore punk)\b/.test(t));
-  const latinRock=labels.some(t=>/\b(?:rock latino|latin rock|rock en espanol|rock y alternativo|rock en tu idioma)\b/.test(t));
-  genreProfiles.set(source,metal?'metal':latinRock?'latin-rock':'');
- }
- return genreProfiles.get(source);
+ const cached=genreProfiles.get(source);
+ if(cached!==undefined)return cached;
+ const labels=recording?[...recording.genre,...recording.tags.map(clean)]:[...musicalGenres(a),...(a.tags||[])].map(clean);
+ const metal=labels.some(t=>/\b(?:metal(?:core)?|deathcore|djent|post hardcore|deathmetal|blackmetal|hardcore punk)\b/.test(t));
+ const latinRock=labels.some(t=>/\b(?:rock latino|latin rock|rock en espanol|rock y alternativo|rock en tu idioma)\b/.test(t));
+ const profile=metal?'metal':latinRock?'latin-rock':'';
+ genreProfiles.set(source,profile);
+ return profile;
 }
 function genreCompatible(v,w){
  return weights.genre<70||!v?.a||!w?.a||genreProfile(v)===genreProfile(w);
@@ -167,7 +168,8 @@ function alternativeGenre(key){
 // segunda coincidencia completa. No añadir géneros que no consten en la ficha.
 const genreVectors=new WeakMap();
 function genreVector(labels){
- if(genreVectors.has(labels))return genreVectors.get(labels);
+ const cached=genreVectors.get(labels);
+ if(cached)return cached;
  const ancestors=new Set();
  for(const label of labels){
   for(let p=parentGenres.get(label);p;p=parentGenres.get(p))ancestors.add(p);
@@ -234,7 +236,8 @@ function descriptorModel(documents,expand=false){
  }
  const cache=new WeakMap();
  function vector(labels){
-  if(cache.has(labels))return cache.get(labels);
+  const stored=cache.get(labels);
+  if(stored)return stored;
   const entries=new Map();
   for(const label of labels){
    entries.set(label,1);
@@ -293,8 +296,9 @@ function linkedScore(v,w){
 // Preparar una vez por tanda síncrona, sin guardar una matriz de parejas.
 // Cada nueva tanda recoge los filtros, letras y fechas de ese momento.
 function prepareSong(v){
- return {v,title:affinityKey(v),genre:weights.genre>=70?genreProfile(v):'',
-  traits:traits(v),year:releaseYear(v.a,v.t),
+ const features=traits(v);
+ return {v,title:affinityKey(v),genre:weights.genre>=70?genreProfile(v,features):'',
+  traits:features,year:releaseYear(v.a,v.t),
   lyrics:weights.lyrics&&typeof lyricVector==='function'?lyricVector(v):null};
 }
 function songScore(left,right,filter=true){
@@ -305,7 +309,7 @@ function songScore(left,right,filter=true){
 function evaluateMatch(v,w,mode,details=false,words=null,left=null,right=null){
  const scoreOnly=mode==='score',ranking=mode==='rank',brief=scoreOnly||ranking;
  const songs=!!(v.t&&w.t);
- // songScore ya descartó el título de origen. En Comparar se permiten
+ // songScore y rankSong ya descartaron el título de origen. En Comparar se permiten
  // otras ediciones aunque el crédito del álbum cambie en una recopilación.
  const sameTitle=!left&&songs&&affinityKey(v)===affinityKey(w);
  if(sameTitle&&!details)return brief?0:{v:w,score:0,linked:false,reasons:[],criteria:[],starEligible:false};
@@ -335,7 +339,7 @@ function evaluateMatch(v,w,mode,details=false,words=null,left=null,right=null){
  const themeSimilarity=dice(a.themes,b.themes,themes);
  // Los textos manuales tienen prioridad. El perfil descargado sustituye
  // las etiquetas únicamente si hay análisis de las dos grabaciones.
- const measured=left?(left.lyrics&&right.lyrics?compareLyricVectors(left.lyrics,right.lyrics):null):
+ const measured=left?(left.lyrics?compareLyricVectors(left.lyrics,right?right.lyrics:lyricVector(w)):null):
   words==null&&v.t&&w.t&&(details||weights.lyrics)&&typeof compareLyrics==='function'
   ?compareLyrics(v,w):null;
  words??=measured;
@@ -475,8 +479,15 @@ function related(v,max=8){
  // Las pistas de un álbum externo se pueden completar tras su primera vista.
  if(albums.length>100||!v.t&&affinityLanguage!=='any')return rankNeighbors(v,max);
  if(neighborsCache.size>500)neighborsCache.clear();
- if(!neighborsCache.has(k))neighborsCache.set(k,rankNeighbors(v,Math.max(8,albums.length)));
- return neighborsCache.get(k).slice(0,max);
+ // El mapa solo necesita ocho explicaciones. Ampliar la caché si una
+ // lista pide más, sin repetir consultas cuando ya se agotaron las filas.
+ const limit=Math.min(Math.max(8,max),Math.max(8,albums.length));
+ let entry=neighborsCache.get(k);
+ if(!entry||limit>entry.limit&&entry.rows.length===entry.limit){
+  entry={limit,rows:rankNeighbors(v,limit)};
+  neighborsCache.set(k,entry);
+ }
+ return entry.rows.slice(0,max);
 }
 // Mantener el historial fuera de la caché de afinidades. El filtro solo
 // cambia las sugerencias automáticas, nunca el porcentaje de una pareja.
@@ -486,8 +497,13 @@ function mapMatches(v){
 }
 function rankNeighbors(v,max,eligible=null,distinct=false){
  const choices=[],reserve=[];
- // Reservar la mejor pista de cada álbum antes de diversificar portadas.
- const seed=affinityKey(v);
+ // El origen se reutiliza en toda la consulta. Cada candidata se evalúa
+ // una sola vez, así que no necesita otro objeto de preparación.
+ const left=v.t?prepareSong(v):null,seed=left?left.title:affinityKey(v);
+ function rankSong(u){
+  if(eligible&&!eligible(u)||!allowsSong(v,u)||u.t&&seed===affinityKey(u))return;
+  return evaluateMatch(v,u,'rank',false,null,left);
+ }
  function bestFirst(a,b){
   const order=v.t?compareSongScores(a,b):
    Number(b.linked)-Number(a.linked)||Number(b.starEligible)-Number(a.starEligible)||b.score-a.score;
@@ -496,6 +512,7 @@ function rankNeighbors(v,max,eligible=null,distinct=false){
   if(a.musicalCount>1)return 0;
   return (a.tie??=tieOrder(seed,keyOf(a.v)))-(b.tie??=tieOrder(seed,keyOf(b.v)));
  }
+ // Reservar la mejor pista de cada álbum antes de diversificar portadas.
  for(const a of albums){
   if(!distinct&&(a===v.a || (clean(a.title)===clean(v.a.title)&&clean(a.artist)===clean(v.a.artist))))continue;
   if(!v.t){
@@ -508,8 +525,7 @@ function rankNeighbors(v,max,eligible=null,distinct=false){
    for(const t of a.tracks){
     if(interlude(t))continue;
     const u=branchItem(a,t);
-    if((eligible&&!eligible(u))||!allowsSong(v,u))continue;
-    const candidate=evaluateMatch(v,u,'rank');
+    const candidate=rankSong(u);
     if(!candidate)continue;
     // En una recopilación puede haber varios intérpretes. Conservar
     // también su segunda opción si otro artista gana el mismo título.
@@ -533,6 +549,7 @@ function rankNeighbors(v,max,eligible=null,distinct=false){
   seenTitles.add(key);
   if(seen.has(artist)){rest.push(m);continue}
   r.push(m);seen.add(artist);
+  if(distinct&&r.length>=max)break;
  }
  if(distinct)return r.slice(0,max).map(row=>match(v,row.v));
  const extra=[];
@@ -555,8 +572,7 @@ function rankNeighbors(v,max,eligible=null,distinct=false){
   for(const t of v.a.tracks){
    if(interlude(t))continue;
    const u=item(v.a,t);
-   if((eligible&&!eligible(u))||!allowsSong(v,u))continue;
-   const m=evaluateMatch(v,u,'rank');
+   const m=rankSong(u);
    if(m)siblings.push(m);
   }
   for(const m of siblings.sort(bestFirst))if(append(m)&&r.length+rest.length+extra.length>=target)break;

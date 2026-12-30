@@ -11,7 +11,7 @@ const record={id:'1234:',a:album,t:'',title:album.title,artist:album.artist};
 
 function setup(options={}){
  const calls=[],nodes={},locale={language:'es'};
- const $=id=>nodes[id]??={setAttribute(k,v){this[k]=v},classList:{toggle(k,v){this[k]=v}},dataset:{}};
+ const $=id=>nodes[id]??={setAttribute(k,v){this[k]=v},getAttribute(k){return this[k]},classList:{toggle(k,v){this[k]=v}},dataset:{}};
  const env={$,autoVideoOn:()=>true,graph:{records:[{depth:0}]},cur:track,mode:'style',ic:k=>'['+k+']',
   fav:()=>'',chartBadge:()=>'',picture:()=>'',sampleButton:()=>'<button>Play</button>',
   applePlayback:{connected:false},spotifyPlayback:{connected:false},services:{},notify:()=>{},audio:{},previewRetry:false,youtubePlayback:{search:v=>'youtube/'+v.title},awaitingVideo:false,fullProblem:false,
@@ -67,6 +67,29 @@ test('Los accesos siguen la pista que suena aunque cambie el centro del mapa',()
  assert.equal($('activeSource').dataset.service,'spotify');
  assert.equal($('activeSource').hidden,false);
  assert.match($('activeSource').innerHTML,/Spotify/);
+});
+
+test('La barra conserva los enlaces estables y actualiza solo la fuente o la etiqueta que cambió',()=>{
+ let playing=true;
+ const {syncMusicServices,$,samples,locale}=setup({streaming:{service:'youtube'},isRunning:()=>playing});
+ syncMusicServices();
+ const apple=$('playApple'),video=$('playYouTube'),onClick=apple.onclick,writes=[];
+ for(const id of ['playYouTube','playApple','playSpotify','activeSource']){
+  $(id).setAttribute=function(name,value){writes.push([id,name]);this[name]=value};
+ }
+ syncMusicServices();
+ assert.deepEqual(writes,[]);
+ assert.equal(video.title,'Pausar video de YouTube');
+ samples.set(track.id,{appleId:'5678'});
+ syncMusicServices();
+ assert.deepEqual(writes,[['playApple','href']]);
+ assert.equal(apple.href,'https://music.apple.com/do/song/5678');
+ assert.equal(apple.onclick,onClick);
+ playing=false;locale.language='en';
+ syncMusicServices();
+ assert.equal(video['aria-pressed'],'false');
+ assert.equal(video.title,'Listen on YouTube · ¿Tú / yo? · José & Luz');
+ assert.equal(video['aria-label'],video.title);
 });
 
 test('Los enlaces distinguen la canción del álbum y buscan título y artista si falta el ID',()=>{
@@ -133,7 +156,7 @@ test('Una cuenta activa reproduce en Sonexo y conserva la cola tras usar YouTube
 });
 
 function setupPlayerTools(){
- const code=['volume','player-tools'].map(name=>
+ const code=['volume','music-services','player-tools'].map(name=>
   readFileSync(new URL('../src/features/player/'+name+'.js',import.meta.url),'utf8')).join('\n');
  const nodes={},events={},opened=[];
  let selected,focus;
@@ -153,7 +176,7 @@ function setupPlayerTools(){
   document:{addEventListener:(k,fn)=>events[k]=fn,
   createComment:()=>({replaceWith:el=>actions.delete(el)})},
   matchMedia:()=>media,graph:{},cur:track,
-  currentSample:null,loadingSample:false,sampleRequest:0,idleSource:()=>'youtube',
+  currentSample:null,loadingSample:false,sampleRequest:0,autoVideoOn:()=>true,
   streaming:{},awaitingVideo:false,fullProblem:'',previewRetry:false,myOrbit:{exploreSong:v=>opened.push(v)},openRecord:v=>opened.push(v),
   names:{youtube:'YouTube',apple:'Apple Music',spotify:'Spotify'},
   isSaved:()=>false,showPlayer(){},setPlayerNote(){},ic:id=>id};

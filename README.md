@@ -267,9 +267,11 @@ First visits start in 3D with rotation active. The app stores dimension and drag
 | Zoom | Scroll or pinch around the pointer or gesture midpoint, up to 400% in 3D. |
 | Recenter | Use the center control, scale or level on desktop, or More options on mobile. |
 
-After five idle seconds, or five seconds of center playback without camera input, orbits turn gradually. Outer rings take longer. The camera reaches maximum expansion halfway through a song and returns before the last three seconds, reserving up to 20% on short previews. Seeking smooths the change. Pausing holds expansion while background rotation continues. Lyrics, video positioning and volume leave motion running. Manual camera gestures reset the idle timer. Search, dialogs, hidden tabs and reduced motion suspend animation. Ordered track, genre and artist trees move the camera to preserve order.
+After five idle seconds, or five seconds of center playback without camera input, orbits turn gradually. Outer rings take longer. The camera reaches maximum expansion halfway through a song and returns to the center by the end. Seeking smooths the change. Pausing holds expansion while background rotation continues. Lyrics, video positioning and volume leave motion running. Manual camera gestures reset the idle timer. Search, dialogs, hidden tabs and reduced motion suspend animation. Ordered track, genre and artist trees move the camera to preserve order.
 
 ### Affinity Loop transitions
+
+When the next song is a direct connection, its cover moves along the link and merges with the center. The rotating map draws the two covers and their links together in 2D and 3D. The audio fade keeps its own timing, even when the camera slows down. Pause or seek to hold or move the merge with the song.
 
 With compatible previews and data saver off, Sonexo prepares the next track six seconds before the end and crossfades over the final three seconds using equal-power curves. The first output waits for the next to start. Devices that restrict volume changes or simultaneous playback may briefly pause between tracks. Apple Music, Spotify and YouTube advance sequentially.
 
@@ -740,7 +742,7 @@ Count each improvement once across commits, implementation, tests and documentat
 
 Sonexo targets a [Vercel Real Experience Score](https://vercel.com/docs/speed-insights/metrics) **above 95** at P75 for desktop and mobile separately. Before release, run `npx playwright install chromium` once and `npm run perf` to check local loading, layout and interaction budgets on desktop, phone and tablet layouts. Verify the field score in Speed Insights after deployment. [Performance checks](docs/README.md#speed-insights)
 
-The first page includes the toolbar icons and starts loading one chart cover for a new guest or the profile for a signed-in listener without an extra script download. Returning listeners keep their own selection and history. Help and the story editor load on demand. Search reuses matching rows and requests smaller thumbnails. The rotating map can keep the sky on a separate layer while it redraws the links.
+The first page includes the toolbar icons and starts loading one chart cover for a new guest or the profile for a signed-in listener without an extra script download. Returning listeners keep their own selection and history. Help and the story editor load on demand. Search reuses matching rows and requests smaller thumbnails. The rotating map can keep the sky on a separate layer while it redraws the links. The first song appears without an entrance animation, and automatic YouTube playback gives the map a frame to appear. Returning from 3D to 2D keeps the existing covers visible. Song rankings reuse the center’s musical profile and prepare the first eight matches for the map. A longer list can request more. The player updates controls when their values change, and My Orbit reuses guide curves while the camera stays still. Run [the local transition check](scripts/loop-performance.mjs) with `node scripts/loop-performance.mjs` to measure a simulated Affinity Loop handoff.
 
 Enable [Web Analytics](https://vercel.com/docs/analytics/quickstart) on Vercel and deploy. [Speed Insights](https://vercel.com/docs/speed-insights/quickstart) also loads from the app's domain. The framework-free integration in [main.js](src/main.js) uses no custom events or keys.
 

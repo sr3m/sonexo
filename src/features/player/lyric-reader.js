@@ -3,7 +3,8 @@ let lyricReaderRevision=0,lyricTrack=null,stopLyricSync;
 const sameLyricTrack=v=>!!lyricTrack&&(v===lyricTrack||!!v?.id&&v.id===lyricTrack.id);
 function syncLyricButtons(){
  for(const [button,v] of [['playerLyrics',currentSample||(typeof cur==='undefined'?null:cur)],['showLyrics',typeof cur==='undefined'?null:cur]]){
-  $(button)?.setAttribute('aria-pressed',String(sameLyricTrack(v)));
+  const el=$(button),pressed=String(sameLyricTrack(v));
+  if(el&&el.getAttribute?.('aria-pressed')!==pressed)el.setAttribute('aria-pressed',pressed);
  }
 }
 // La última marca alcanzada puede ser una pausa. La búsqueda binaria

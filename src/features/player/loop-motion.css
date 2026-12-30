@@ -49,11 +49,7 @@
 /* La portada y el rótulo ceden el centro a la vez que el audio. La malla
    se atenúa sin ocultar los controles, el foco ni el siguiente destino. */
 #plane.loopFading .node.loopOutgoing :is(.label, .chartBadge) { opacity: var(--loop-rim, var(--loop-out)) }
-#plane.loopFading #wires,
-#plane.loopFading .band .node:not(.loopIncoming,.on,:focus-within) .unit {
-  opacity: var(--loop-out);
-}
-#plane.loopFading .signalLight { scale: var(--loop-out) }
+#plane.loopFading .band .node:is(.on,:focus-within) > .unit { opacity: 1 !important }
 
 /* La órbita sigue avanzando mientras cambian sus integrantes. Animar la
    opacidad de las portadas sin reemplazar la matriz de rotación en 2D. */
@@ -97,10 +93,11 @@
 .liquidPair {
   position: absolute; pointer-events: none; z-index: 1;
   width: 400%; aspect-ratio: 1; top: calc(-1.5 * var(--s)); left: -150%;
+  contain: layout paint;
 }
 .liquidCover {
   position: absolute; top: 50%; left: 50%; translate: -50% -50%;
-  aspect-ratio: 1; overflow: hidden; container-type: inline-size;
+  width: 25%; aspect-ratio: 1; overflow: hidden; container-type: inline-size;
   background: linear-gradient(135deg,var(--c1),var(--c2));
 }
 .liquidCover img, .liquidCover .substitute {
@@ -109,7 +106,7 @@
 .liquidCover img:not(.ready) { opacity: 0 }
 
 .liquidBridge {
-  position: absolute; width: 32%; aspect-ratio: 1;
+  position: absolute; top: 50%; left: 50%; width: 32%; aspect-ratio: 1;
   translate: -50% -50%; filter: blur(7px);
 }
 .liquidBridge .liquidCover { width: 100% }

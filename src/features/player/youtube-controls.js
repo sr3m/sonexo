@@ -22,6 +22,9 @@ const automaticVideo=(()=>{
    playSample(cur);
   }
   if(document.hidden)document.addEventListener('visibilitychange',play,{once:true});
+  // La apertura automática puede soltar el hilo después de dibujar el
+  // mapa. Un clic directo en Reproducir conserva su gesto y tiene prioridad.
+  else if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>requestAnimationFrame(play));
   else play();
  }
  function markup(){

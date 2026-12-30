@@ -405,8 +405,8 @@ const explorer3d=(()=>{
  // Su posición no necesita perder precisión al simplificar las curvas.
  const coverOffset=v=>precision<100?Math.round(v*100)/100:number(v);
  const pair=q=>number(q.x)+' '+number(q.y);
- // El lienzo y los destellos comparten los ocho números ya redondeados.
- // La cámara manual, los grupos SVG y Affinity Loop conservan sus trazos.
+ // El lienzo, los destellos y Affinity Loop comparten los ocho números
+ // ya redondeados. Solo la cámara manual y los grupos SVG necesitan texto.
  function cubic(a,x1,y1,x2,y2,b,numeric){
   if(numeric)return [number(a.x),number(a.y),number(x1),number(y1),number(x2),number(y2),number(b.x),number(b.y)];
   return 'M'+(a.svgPair??=pair(a))+'C'+number(x1)+' '+number(y1)+' '+number(x2)+' '+number(y2)+' '+(b.svgPair??=pair(b));
@@ -495,7 +495,7 @@ const explorer3d=(()=>{
   if(!changed)return;
   const capture=automatic&&graph.loopIndex>=0&&loopMotion.reproject?.();
   if(!capture&&graph.loopIndex>=0)loopMotion.release();
-  const numeric=!capture&&motion.surface?.active;
+  const numeric=motion.surface?.active;
   // Los enlaces de un mismo anillo ya comparten coordenadas. Guardar
   // cada ruta en su punto hasta colocar los haces de este fotograma.
   const points=new Map(),sun={x:center.x,y:center.y};
@@ -553,7 +553,7 @@ const explorer3d=(()=>{
   if(!enabled){
    if(graph.planetTime&&!graph.atlas&&!graph.disc){
     flatPlanets(automatic);
-    if(graph.loopIndex>=0)loopMotion.project();
+    if(graph.loopIndex>=0)loopMotion.project('camera');
     if(automatic)motion.surface?.paint(paths,0,0,graph.flatMatrix,detail);
    }else if(automatic)motion.surface?.clear();
    return;
@@ -573,7 +573,7 @@ const explorer3d=(()=>{
    if(aligned)pose.zoom=zoom;
   }
   if(quick&&panOnly&&(!following||pose.previewLevel==null)){
-   if(following)loopMotion.project();
+   if(following)loopMotion.project('camera');
    return;
   }
   const camera=mapCamera(graph,zoom,level,yaw,pitch,shear);
@@ -597,7 +597,7 @@ const explorer3d=(()=>{
   // revisar los rótulos junto a las barras. Conservar los trazos proyectados.
   if(panOnly&&pose.previewLevel==null&&pose.rows){
    placeLabels(pose.rows,camera);
-   loopMotion.project();return;
+   loopMotion.project('camera');return;
   }
   // Conservar el destino y las ramas mientras no cambie la topología.
   const capture=automatic&&following&&!pose?.points&&loopMotion.reproject?.();
@@ -676,7 +676,7 @@ const explorer3d=(()=>{
    // afinidad secundaria. Las directas y la estrella conservan su estilo.
    const batch=(quick||compactMotion)&&!following&&depth>0&&items.length>=6&&
     !items.some(w=>!w.side&&w.i===graph.leader);
-   const numeric=!batch&&!capture&&motion.surface?.active;
+   const numeric=!batch&&motion.surface?.active;
    if(Boolean(bundle.batch)!==batch){
     bundle.batch=batch;
     guide.setAttribute('class',batch?'movingRoutes':'orbitGuide');
@@ -725,14 +725,14 @@ const explorer3d=(()=>{
   }
   if(quick){
    pose.points=projected;
-   if(following)loopMotion.project();
+   if(following)loopMotion.project('camera');
    return;
   }
   if(details){
    pose.rows=rows.sort((a,b)=>b.q.z-a.q.z);
    placeLabels(rows,camera);
   }
-  loopMotion.project();
+  loopMotion.project('camera');
   if(automatic)motion.surface?.paint(paths,yaw,pitch,null,detail);
  }
  function placeLabels(rows,camera){
@@ -852,7 +852,9 @@ const explorer3d=(()=>{
   enabled=!enabled;
   save('mapDimension',enabled?'3d':'2d');
   syncView();
-  if(!enabled){leave();return}
+  // Al salir de 3D dejan de aplicarse las reglas que suprimen la
+  // animación de entrada. No volver a animar el mapa que ya estaba visible.
+  if(!enabled){plane.classList.remove('enter');leave();return}
   setTransform();
   notify(stage.classList.contains('rotating')?tr('Arrastra para girar la red.','Drag to rotate the network.'):tr('Arrastra para mover el mapa.','Drag to pan the map.'),2000);
  };

@@ -12,10 +12,9 @@ const playerTools=(()=>{
  function syncExplore(){
   const v=currentSample;
   const centered=$('orbit').hidden&&!graph?.atlas&&cur?.t&&v?.t&&(cur.id===v.id||keyOf(cur)===keyOf(v));
-  explore.hidden=!v?.t||!!centered;
+  playerProp(explore,'hidden',!v?.t||!!centered);
   if(explore.hidden)return;
-  explore.title=tr('Explorar','Explore')+' · '+v.title;
-  explore.setAttribute('aria-label',explore.title);
+  playerLabel(explore,tr('Explorar','Explore')+' · '+v.title);
  }
  $('playerAlbum').onclick=()=>openRecord(track());
  const share=$('playerShare'),shareBubble=$('shareBubble');
@@ -68,7 +67,7 @@ const playerTools=(()=>{
   shareSong();
  };
  function closeSources(focus=false){
-  picker.setAttribute('aria-expanded','false');
+  playerAttr(picker,'aria-expanded','false');
   if(focus)picker.focus({preventScroll:true});
  }
  function sourcesOpen(){return picker.getAttribute('aria-expanded')==='true'}
@@ -126,16 +125,15 @@ const playerTools=(()=>{
  function syncPicker(v){
   if(player.hidden||picker.dataset.track!==v?.id){closeSources();hideOptions();hideShare()}
   if(!v)return;
-  picker.dataset.track=v.id;
+  if(picker.dataset.track!==v.id)picker.dataset.track=v.id;
   const current=sources.querySelector('[aria-current=true]');
   const service=({playYouTube:'youtube',playApple:'apple',playSpotify:'spotify'})[current?.id]||idleSource();
   if(picker.dataset.service!==service){
    picker.dataset.service=service;
    picker.innerHTML=ic(service==='apple'?'appleMusic':service);
   }
-  picker.title=tr('Cambiar fuente','Change source')+' · '+names[service];
-  picker.setAttribute('aria-label',picker.title);
-  sources.setAttribute('aria-label',tr('Fuentes de audio','Audio sources'));
+  playerLabel(picker,tr('Cambiar fuente','Change source')+' · '+names[service]);
+  playerAttr(sources,'aria-label',tr('Fuentes de audio','Audio sources'));
  }
  const bubble=$('saveBubble');
  let savingTrack;
@@ -200,17 +198,16 @@ const playerTools=(()=>{
   const v=track();
   if(!v?.t)return;
   const saved=isSaved(v);
-  bookmark.setAttribute('aria-pressed',String(saved));
-  bookmark.title=saved?tr('Canción guardada · Opciones de guardado','Song saved · Save options'):tr('Guardar canción o galaxia','Save song or galaxy');
-  bookmark.setAttribute('aria-label',bookmark.title);
+  playerAttr(bookmark,'aria-pressed',String(saved));
+  playerLabel(bookmark,saved?tr('Canción guardada · Opciones de guardado','Song saved · Save options'):tr('Guardar canción o galaxia','Save song or galaxy'));
  }
 
  const button=$('volumeButton'),panel=$('volumePanel'),level=$('volumeLevel');
  const value=$('volumeValue'),mute=$('muteAudio'),hint=$('volumeHint');
  let output,request,revision=0,previous,verify,changing=false,locked=false;
  function close(focus=false){
-  panel.hidden=true;
-  button.setAttribute('aria-expanded','false');
+  playerProp(panel,'hidden',true);
+  playerAttr(button,'aria-expanded','false');
   if(focus)button.focus({preventScroll:true});
  }
  function render(n){
@@ -313,22 +310,22 @@ const playerTools=(()=>{
   syncExplore();
   syncPicker(v);
   if(savingTrack&&savingTrack.id!==v?.id)hideBubble();
-  $('songActions').hidden=!song;
-  start.hidden=!song||!!currentSample||loadingSample;
+  playerProp($('songActions'),'hidden',!song);
+  playerProp(start,'hidden',!song||!!currentSample||loadingSample);
   player.classList.toggle('withSong',song);
   if(!start.hidden){
    showPlayer(v.title,v.a);
    const credit=v.artist+' · '+names[idleSource()];
    setPlayerNote(credit,credit,v.artist,v.artist);
-   start.setAttribute('aria-label',tr('Reproducir ','Play ')+v.title+' · '+v.artist);
+   playerAttr(start,'aria-label',tr('Reproducir ','Play ')+v.title+' · '+v.artist);
   }
   if(song){
-   $('playerAlbum').hidden=v.a.origin==='kworb';
+   playerProp($('playerAlbum'),'hidden',v.a.origin==='kworb');
    syncSave();
   }
   if(!shareBubble.hidden)placeShare();
   const next=currentSample&&!loadingSample&&!awaitingVideo&&!fullProblem&&!previewRetry?(streaming||loopMotion):null;
-  button.disabled=!next;
+  playerProp(button,'disabled',!next);
   if(next!==output||request!==sampleRequest){
    close();clearTimeout(verify);changing=false;revision++;
    output=next;request=sampleRequest;locked=false;previous=null;

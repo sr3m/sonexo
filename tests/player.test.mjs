@@ -1274,6 +1274,36 @@ test('Una interrupción sin ocultar la página devuelve al proveedor el reloj de
  assert.equal(bar.value,50);assert.equal(updates,2);
 });
 
+test('Cada avance llega al reloj aunque la barra solo cambie al alcanzar otro porcentaje',async()=>{
+ const {playSample,tracks,calls,$,loopMotion}=setup();
+ await playSample(tracks[0]);
+ const {cb}=calls[0],bar=$('seek');
+ cb.pause();
+ let writes=0,thumb=0,fill='',repaints=0,ticks=0;
+ Object.defineProperty(bar,'value',{get:()=>String(thumb),set:value=>{writes++;thumb=Math.round(value)}});
+ bar.style={getPropertyValue:()=>fill,setProperty(key,value){assert.equal(key,'--played');repaints++;fill=value}};
+ loopMotion.onTime=()=>ticks++;
+ for(let i=0;i<=720;i++){
+  cb.progress(i/720,180);
+  assert.ok(Math.abs(loopMotion.elapsed(performance.now())-i/4)<1e-8);
+  assert.equal(fill,Math.round(i/720*100)+'%');
+ }
+ assert.deepEqual([ticks,writes,repaints],[721,100,101]);
+ thumb=32;bar.oninput();
+ assert.equal(fill,'32%');
+ assert.equal(writes,100);
+});
+
+test('Al sincronizar Affinity Loop, Siguiente permanece habilitado al final de la cola',async()=>{
+ const {playSample,tracks,$,syncPlayer}=setup();
+ await playSample(tracks[0]);
+ $('playerLoop').onclick();
+ const next=$('nextAudio');
+ assert.equal(next.disabled,false);
+ Object.defineProperty(next,'disabled',{get:()=>false,set:value=>assert.equal(value,false)});
+ syncPlayer();
+});
+
 test('Spotify loop skips an unresolved match and stays on Spotify with automatic video enabled',async()=>{
  const calls=[];
  const spotifyEmbed={

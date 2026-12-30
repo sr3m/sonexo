@@ -73,10 +73,26 @@ for(const space of [false,true])test('Affinity Loop conserva los enlaces en '+(s
   assert(Number.isFinite(Number(graph.records[0].el.style['--arrival-scale'])));
  }
  assert.equal(scans,1);
+ // Cuando el lienzo está activo, ni la llegada ni su haz pasan por SVG.
+ const data=[100,100,150,100,180,100,299,100],beam={style:{}};
+ let pathPoints,beamPoints;
+ motion.lightFor=i=>i===0?beam:null;
+ motion.surface={
+  defer(path,d){if(path===route)pathPoints=d;return true},
+  track(light,d){assert.equal(light,beam);beamPoints=d;return true}
+ };
+ assert(drive.reproject()(route,data,pt(100,100),pt(150,100),pt(180,100),pt(299,100)));
+ drive.project('camera');
+ assert(Array.isArray(pathPoints));
+ assert.equal(pathPoints,beamPoints);
+ assert.deepEqual(pathPoints,route.d.match(/[-.\d]+/g).map(Number));
+ assert.deepEqual(data,[100,100,150,100,180,100,299,100]);
+ delete motion.surface;
  motion.suspended=true;assert.equal(drive.reproject(),undefined);motion.suspended=false;
  graph.mounted.set(1,{});assert.equal(drive.reproject(),undefined);
  drive.release();
  assert.equal(route.d,'M100 100C150 100 180 100 299 100');
+ assert.equal(beam.style.offsetPath,'path("'+route.d+'")');
  assert.equal(child.d,'M299 100C320 120 350 150 380 200');
 });
 
@@ -87,10 +103,10 @@ test('El cielo comparte una superficie acotada, conserva la afinidad y vuelve al
  const sheet=()=>({style:{},setAttribute(){},getContext:()=>ctx,addEventListener(){},remove(){this.removed=true}});
  const path={getAttribute:()=>'M0 0L1 1',classList:new Set(),parentNode:{classList:new Set(),style:{getPropertyValue:()=>2}}};
  const env={app:{classList:{contains:c=>classes.has(c),add:c=>classes.add(c),remove:c=>classes.delete(c)}},
-  graph:{w:2056,h:1341,center:{y:500},records:{3:{depth:1}},mounted:new Map([[0,{}]]),leader:3},
+  graph:{w:2056,h:1341,centerEl:{style:{getPropertyValue:()=>'.25'}},center:{y:500},records:{3:{depth:1}},mounted:new Map([[0,{}]]),leader:3},
   layerScale:(depth,level)=>.73**(level-depth),quickMap:false,zoom:1,tx:0,ty:0,level:0,
   document:{documentElement:{dataset:{}},createElement:sheet},window:{devicePixelRatio:2},
-  stage:{prepend:s=>sheets.push(s)},plane:{classList:{contains:c=>classes.has(c)},style:{getPropertyValue:()=>'.25'}},
+  stage:{prepend:s=>sheets.push(s)},plane:{classList:{contains:c=>classes.has(c)}},
   Path2D:class{constructor(path){this.path=path}}};
  path.classList=path.parentNode.classList=env.app.classList;
  const {orbitSurface,orbitResolution}=Function(...Object.keys(env),surfaceSource+
@@ -370,4 +386,20 @@ test('El cielo transparente deja ver el polvo y se libera al subir la resolució
  assert.equal(layers[0].alpha,true);
  surface.clear();
  assert.deepEqual([next.width,next.height,layers.length],[0,0,0]);
+});
+
+test('La malla solo recorre los enlaces para quitar un resaltado existente',()=>{
+ const render=source('features/map/render');
+ const graph={records:[{el:{},parent:-1}]};
+ let scans=0,lit=false;
+ const route={classList:{toggle(k,value){if(k==='lit')lit=value}}};
+ const wire={dataset:{line:'0'},classList:{toggle(){}},querySelector:()=>route};
+ const wires={querySelectorAll(selector){scans++;return selector==='.wire'?[wire]:[]}};
+ const light=Function('$','graph',render.slice(render.indexOf('function lightPath('),
+  render.indexOf('function affinityPercentLabel('))+';return lightPath')(()=>wires,graph);
+ light(-1);assert.equal(scans,0);
+ light(0);assert(lit);
+ light(-1);assert(!lit);
+ const count=scans;
+ light(-1);assert.equal(scans,count);
 });

@@ -40,18 +40,29 @@ async function playFromService(v,name,embedded=false){
  }
  return playAt(position,1,true);
 }
-function bindMusicLinks(v){
+// La carga, el arranque del audio y el nuevo mapa sincronizan la misma barra.
+// Comparar con el DOM permite actualizar también controles recién montados.
+function playerAttr(el,name,value){
+ if(el.getAttribute(name)!==value)el.setAttribute(name,value);
+}
+function playerProp(el,name,value){
+ if(el[name]!==value)el[name]=value;
+}
+function playerLabel(el,text){
+ playerProp(el,'title',text);
+ playerAttr(el,'aria-label',text);
+}
+function bindMusicLinks(v,playing=false){
  const {applePage,spotifyPage}=musicDestinations(v);
- function label(link,name){
-  link.title=tr('Escuchar en ','Listen on ')+name+' · '+v.title+' · '+v.artist;
-  link.setAttribute('aria-label',link.title);
- }
+ const label=name=>tr('Escuchar en ','Listen on ')+name+' · '+v.title+' · '+v.artist;
  const youtube=$('playYouTube');
- youtube.href=youtubePlayback.search(v);
- label(youtube,names.youtube);
+ playerAttr(youtube,'href',youtubePlayback.search(v));
+ playerLabel(youtube,playing?tr('Pausar video de YouTube','Pause YouTube video'):label(names.youtube));
  function bind(link,service,url){
-  label(link,service===providers.apple?names.apple:names.spotify);
-  link.href=url;
+  playerLabel(link,label(service===providers.apple?names.apple:names.spotify));
+  playerAttr(link,'href',url);
+  if(link.sampleItem===v)return;
+  link.sampleItem=v;
   link.onclick=ev=>{
    // Puede haberse resuelto el ID de Apple al cargar el fragmento desde el mapa.
    if(service===providers.apple)link.href=musicDestinations(v).applePage();
@@ -184,24 +195,20 @@ function idleSource(){
 function syncMusicServices(){
  const player=$('player'),target=currentSample||(!graph?.atlas&&cur);
  player.classList.toggle('servicesOnly',!currentSample&&!loadingSample);
- player.hidden=!target;
+ playerProp(player,'hidden',!target);
  if(!target)return;
- bindMusicLinks(target);
  const source=streaming?.service||(streaming?Object.keys(providers).find(k=>providers[k]===streaming):
   awaitingVideo?'youtube':currentSample&&!fullProblem&&!loadingSample?'preview':'');
+ const playing=source==='youtube'&&isRunning();
+ bindMusicLinks(target,playing);
  const selected=!currentSample&&!loadingSample&&target.t?idleSource():source;
  for(const [id,service] of [['playYouTube','youtube'],['playApple','apple'],['playSpotify','spotify']]){
-  $(id).setAttribute('aria-current',String(selected===service||selected==='preview'&&service==='apple'));
+  playerAttr($(id),'aria-current',String(selected===service||selected==='preview'&&service==='apple'));
  }
- const video=$('playYouTube'),playing=source==='youtube'&&isRunning();
- video.setAttribute('aria-pressed',String(playing));
- if(playing){
-  video.title=tr('Pausar video de YouTube','Pause YouTube video');
-  video.setAttribute('aria-label',video.title);
- }
+ playerAttr($('playYouTube'),'aria-pressed',String(playing));
  const badge=$('activeSource');
  if(!badge)return;
- badge.hidden=!source;
+ playerProp(badge,'hidden',!source);
  if(!source)return;
  const name=names[source]||'Apple Music';
  const icon=source==='apple'||source==='preview'?'appleMusic':source;
@@ -209,6 +216,5 @@ function syncMusicServices(){
   badge.dataset.service=source;
   badge.innerHTML=ic(icon)+'<span>'+name+'</span>';
  }
- badge.title=tr('Fuente de audio','Audio source')+' · '+name;
- badge.setAttribute('aria-label',badge.title);
+ playerLabel(badge,tr('Fuente de audio','Audio source')+' · '+name);
 }

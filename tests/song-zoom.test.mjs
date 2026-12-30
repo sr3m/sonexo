@@ -28,7 +28,7 @@ function camera(space,lightweight=false,width=lightweight?430:1024){
  const app={clientWidth:width,clientHeight:856};
  const root={id:1,t:'First',a:{i:1}},other={id:2,t:'Second',a:{i:2}};
  const labels=new Map(),picked=new Set();
- const flights={};
+ const flights={},projections=[];
  const record=name=>(frames,timing)=>{flights[name]={frames,timing}};
  const light={animate:record('light')};
  const art={getBoundingClientRect:()=>({left:180,top:360,width:60,height:60}),animate:record('art')};
@@ -37,7 +37,7 @@ function camera(space,lightweight=false,width=lightweight?430:1024){
   previousNode:()=>null,weights:{},cancelClick(){},closeSearch(){},dismiss(){},pack:v=>v,save(){},
   keepOrigin:(v,list)=>list,mapMatches:()=>[],motion:{enabled:false,lightweight,move(){}},explorer3d:{enabled:space,render(){},reset(){}},
   levelFor:s=>Math.log(s)/Math.log(.73),layerScale:(a,b)=>.73**(b-a),retained:6,limit:(x,l,h)=>Math.min(h,Math.max(l,x)),
-  tr:es=>es,showBranches(){},opening:null,suggestionCache:null,recent:[],myOrbit:{active:false}};
+  tr:es=>es,projections,idleOrbit:{moving:false,activity(){}},showBranches(_,automatic){projections.push(automatic)},opening:null,suggestionCache:null,recent:[],myOrbit:{active:false}};
  return Function(...Object.keys(env),[read('viewport'),read('navigation'),read('history'),`
  function draw(_,depth,stored){
   graph=stored||{root:cur,w:app.clientWidth,h:app.clientHeight,center:{y:320},mounted:new Map()};
@@ -45,7 +45,7 @@ function camera(space,lightweight=false,width=lightweight?430:1024){
   visibleDepth=Math.max(0,Math.floor(level+.56));setTransform();
  }
  go(root);
- return {picked,flights,orbitZoom,travel,myOrbit,zoomStep,syncMapZoom,badge:$('zoomVal'),zoomIn:$('in'),
+ return {picked,flights,projections,idleOrbit,orbitZoom,travel,myOrbit,zoomStep,syncMapZoom,badge:$('zoomVal'),zoomIn:$('in'),
   finish:(track=root)=>finishOrbitZoom(track),set(n){level=n;tx=32;ty=15;setTransform()},jump(start){motion.enabled=!!start;go(other,true,start,false,root)},
   home(){go(root,true,null,false,null,true)},back:()=>navigate(-1),state:()=>({level,zoom,tx,ty,id:cur.id,caption:$('zoomVal').textContent})};
  `].join('\n'))(...Object.values(env));
@@ -117,6 +117,23 @@ test('La pista se aleja hasta la mitad y vuelve al 100 % justo al terminar, incl
   assert.equal(c.state().zoom,1);
   assert.equal(c.state().caption,'100%');
   c.finish();c.jump();assert.equal(c.state().zoom,1);
+ }
+});
+test('El relevo evita una proyección ya centrada y actualiza los anillos si hubo paneo',()=>{
+ for(const space of [false,true])for(const moving of [false,true]){
+  const c=camera(space);
+  c.idleOrbit.moving=moving;
+  c.orbitZoom(100,0,true);
+  c.projections.length=0;
+  c.finish();
+  assert.deepEqual(c.projections,[]);
+  c.set(0);
+  c.orbitZoom(100,0,true);
+  c.projections.length=0;
+  c.finish();
+  assert.deepEqual(c.projections,[moving]);
+  assert.equal(c.state().tx,32);
+  assert.equal(c.state().ty,15);
  }
 });
 test('El evento de fin completa un fotograma omitido y descarta avisos de otras pistas',()=>{

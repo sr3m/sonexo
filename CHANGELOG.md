@@ -8,6 +8,8 @@
 - **Minor** Give YouTube videos labeled “No Lyrics”, “No Voice” or “No Vocals” lower priority when a preferred recording is available.
 - **Minor** Keep Affinity Loop, Up next and YouTube preparation on the visible song ranking while a lyrics update waits for the map to redraw.
 - **Minor** Remove SoundCloud playback and link imports while keeping existing Sonexo bookmarks and playlists usable with the remaining services.
+- **Minor** Smooth the Affinity Loop cover merge in 2D and 3D and reduce repeated work in the player, song rankings and My Orbit.
+- **Minor** Show the first cover before YouTube autoplay, prepare only the needed song matches and avoid replaying the map entrance when switching to 2D.
 
 ## 1.2.0 · 2026-12-25
 
