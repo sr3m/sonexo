@@ -5,7 +5,7 @@ import {engineFiles} from '../build.mjs';
 
 const read=name=>readFileSync(new URL('../src/'+name,import.meta.url),'utf8');
 const engine=Function('SEED','matchMedia','limit','innerHeight',engineFiles.map(read).join('\n')+
- '\nreturn {item,match,weights,linkedScore,branchItem,branchOptions,keyOf,expandPool,branchChoices,SEED,prepareSong,songScore,allowsSong,registerLyrics,rankNeighbors,setFilter:v=>affinityLanguage=v}');
+ '\nreturn {item,match,weights,linkedScore,branchItem,branchOptions,keyOf,expandPool,branchChoices,SEED,prepareSong,songScore,allowsSong,registerLyrics,rankNeighbors,related,neighborsCache,setFilter:v=>affinityLanguage=v}');
 const create=()=>engine(JSON.parse(read('data/catalog.json')),()=>({matches:true}),
  (x,a,b)=>Math.max(a,Math.min(b,x)),844);
 
@@ -132,4 +132,24 @@ test('La búsqueda compacta respeta los créditos actualizados y el índice cons
  assert.deepEqual(titles('AlmaMíaAmanecerAzul'),['Amanecer Azul']);
  assert.deepEqual(titles('amanecerazulduosolar'),[]);
  assert.deepEqual(titles('amanecer de alma mía'),['Amanecer Azul']);
+});
+
+test('La portada calcula ocho fichas y amplía la caché sin cambiar el orden',()=>{
+ const {SEED,item,rankNeighbors,related,neighborsCache}=create();
+ const v=item(SEED[0],SEED[0].tracks[0]);
+ const expected=rankNeighbors(v,SEED.length);
+ assert(expected.length>8);
+ const first=related(v);
+ const entry=()=>neighborsCache.values().next().value;
+ assert.deepEqual(first,expected.slice(0,8));
+ assert.equal(entry().rows.length,8);
+ const before=entry();
+ first.pop();
+ assert.deepEqual(related(v,5),expected.slice(0,5));
+ assert.equal(entry(),before);
+ assert.deepEqual(related(v,100),expected);
+ assert.deepEqual(related(v),expected.slice(0,8));
+ const full=entry();
+ assert.deepEqual(related(v,100),expected);
+ assert.equal(entry(),full);
 });

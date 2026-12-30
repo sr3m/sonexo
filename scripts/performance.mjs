@@ -7,6 +7,7 @@ import {compile} from '../build.mjs';
 
 const files=compile({minify:true});
 const budgets={fcp:650,lcp:1250,cls:.025,interaction:160};
+const desktopBudgets={fcp:500,lcp:1000,cls:.01,interaction:128};
 const devices=[
  {name:'Desktop',viewport:{width:1440,height:900},touch:false},
  {name:'Mobile',viewport:{width:390,height:844},touch:true},
@@ -77,6 +78,16 @@ async function measure({viewport,touch},rotating){
   await page.keyboard.press('Escape');
   if(!touch)await page.locator('#explore3d').click({timeout:3000});
   await wait(350);
+  // Include a real song change and the next paint, with no live provider.
+  const center=page.locator('.center .label strong').first();
+  const previous=await center.textContent();
+  if(touch)await page.locator('#home').tap({timeout:3000});
+  else await page.locator('#home').click({timeout:3000});
+  await page.waitForFunction(title=>{
+   const next=document.querySelector('.center .label strong')?.textContent;
+   return next&&next!==title&&document.querySelector('.center .art img.ready:not(.previousCover)');
+  },previous,{timeout:5000});
+  await wait(350);
   const metrics=await page.evaluate(()=>window.metrics);
   await page.close();
   assert.deepEqual(errors,[]);
@@ -85,7 +96,7 @@ async function measure({viewport,touch},rotating){
 }
 try{
  const runs=4;
- console.log('Local Chromium budgets (ms except CLS)',budgets);
+ console.log('Local Chromium budgets (ms except CLS)',{desktop:desktopBudgets,touch:budgets});
  for(const device of devices){
   const samples=[];
   for(let i=0;i<runs;i++){
@@ -95,7 +106,7 @@ try{
    samples.push(sample);
   }
   const result={};
-  for(const [name,max] of Object.entries(budgets)){
+  for(const [name,max] of Object.entries(device.touch?budgets:desktopBudgets)){
    const values=samples.map(row=>row[name]).sort((a,b)=>a-b);
    const p75=values[Math.ceil(.75*runs)-1];
    result[name]=p75;

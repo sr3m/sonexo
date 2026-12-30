@@ -594,6 +594,11 @@ main {
   animation: floatin .44s var(--ease) var(--delay) backwards;
 }
 
+/* Mostrar el centro desde el primer cuadro. Las demás portadas y los
+   cambios posteriores conservan su entrada y el fundido de Affinity Loop. */
+#plane.enter .initialSong > .unit { animation: none }
+#plane .initialSong .art img { transition: none }
+
 @keyframes floatin {
   from {
     opacity: 0;

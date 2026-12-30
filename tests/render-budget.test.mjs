@@ -387,3 +387,19 @@ test('El cielo transparente deja ver el polvo y se libera al subir la resolució
  surface.clear();
  assert.deepEqual([next.width,next.height,layers.length],[0,0,0]);
 });
+
+test('La malla solo recorre los enlaces para quitar un resaltado existente',()=>{
+ const render=source('features/map/render');
+ const graph={records:[{el:{},parent:-1}]};
+ let scans=0,lit=false;
+ const route={classList:{toggle(k,value){if(k==='lit')lit=value}}};
+ const wire={dataset:{line:'0'},classList:{toggle(){}},querySelector:()=>route};
+ const wires={querySelectorAll(selector){scans++;return selector==='.wire'?[wire]:[]}};
+ const light=Function('$','graph',render.slice(render.indexOf('function lightPath('),
+  render.indexOf('function affinityPercentLabel('))+';return lightPath')(()=>wires,graph);
+ light(-1);assert.equal(scans,0);
+ light(0);assert(lit);
+ light(-1);assert(!lit);
+ const count=scans;
+ light(-1);assert.equal(scans,count);
+});

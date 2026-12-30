@@ -852,7 +852,9 @@ const explorer3d=(()=>{
   enabled=!enabled;
   save('mapDimension',enabled?'3d':'2d');
   syncView();
-  if(!enabled){leave();return}
+  // Al salir de 3D dejan de aplicarse las reglas que suprimen la
+  // animación de entrada. No volver a animar el mapa que ya estaba visible.
+  if(!enabled){plane.classList.remove('enter');leave();return}
   setTransform();
   notify(stage.classList.contains('rotating')?tr('Arrastra para girar la red.','Drag to rotate the network.'):tr('Arrastra para mover el mapa.','Drag to pan the map.'),2000);
  };

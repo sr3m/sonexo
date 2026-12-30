@@ -479,8 +479,15 @@ function related(v,max=8){
  // Las pistas de un álbum externo se pueden completar tras su primera vista.
  if(albums.length>100||!v.t&&affinityLanguage!=='any')return rankNeighbors(v,max);
  if(neighborsCache.size>500)neighborsCache.clear();
- if(!neighborsCache.has(k))neighborsCache.set(k,rankNeighbors(v,Math.max(8,albums.length)));
- return neighborsCache.get(k).slice(0,max);
+ // El mapa solo necesita ocho explicaciones. Ampliar la caché si una
+ // lista pide más, sin repetir consultas cuando ya se agotaron las filas.
+ const limit=Math.min(Math.max(8,max),Math.max(8,albums.length));
+ let entry=neighborsCache.get(k);
+ if(!entry||limit>entry.limit&&entry.rows.length===entry.limit){
+  entry={limit,rows:rankNeighbors(v,limit)};
+  neighborsCache.set(k,entry);
+ }
+ return entry.rows.slice(0,max);
 }
 // Mantener el historial fuera de la caché de afinidades. El filtro solo
 // cambia las sugerencias automáticas, nunca el porcentaje de una pareja.
