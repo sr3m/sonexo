@@ -445,7 +445,7 @@ Each field accepts 2–48 elements or an empty value. Clear both and save to res
 
 ### Lyrics
 
-Open **Lyrics** while listening on YouTube, Apple Music or SoundCloud. The words appear directly below the **Lyrics** heading. On phones and tablets, the panel starts with a solid background. A soft blur can appear once the rotating map sustains 60 fps. The karaoke highlight keeps moving even when blur is off. The player shows the song title and playback controls.
+Open **Lyrics** while listening on YouTube or Apple Music. The words appear directly below the **Lyrics** heading. On phones and tablets, the panel starts with a solid background. A soft blur can appear once the rotating map sustains 60 fps. The karaoke highlight keeps moving even when blur is off. The player shows the song title and playback controls.
 
 When [LRCLIB](https://lrclib.net/) provides timestamps, the current line appears 25% larger than the surrounding lines and starts in a light tint. A soft highlight follows the words. In Classic, the sung text turns red and keeps a faint glow until the line changes. The sung text turns blue in Neon, orange in Carina and pink in Trifid. Surrounding lines soften with distance. The highlight follows word timings when available. With line timings alone, the color moves across the text at an estimated pace based on the time until the next line. Pause to hold your place or seek to jump to another verse. Scroll to bring all lines into focus, then select **Follow** to return to the current line.
 
@@ -604,17 +604,11 @@ When a track is missing from the local index, Sonexo checks public chart reports
 
 Sonexo handles the application registration centrally. Listeners never enter developer credentials. See [Spotify sign-in and playback](docs/README.md#spotify-sign-in-and-playback) for deployment settings, permissions and test cases.
 
-### SoundCloud
-
-Paste a public track or playlist in Search, the player, Playback or Saved. Add and play the link or open SoundCloud search in another tab. The [local library](src/features/library/soundcloud.js) stores links and metadata per browser and profile. Playlists expand into tracks. Filter by song, artist or genre. Clearing site data can remove these entries.
-
-The [adapter](src/services/soundcloud.js) uses [oEmbed](https://developers.soundcloud.com/docs/oembed) and the [official widget](https://developers.soundcloud.com/docs/api/html5-widget). Territory and permissions affect playback. Press ▶ inside the widget if autoplay is blocked.
-
 ### Player controls
 
 Service buttons sit alongside lyrics, Loop, album, sharing and library controls. The [volume slider](src/features/player/player-tools.js) adjusts the active output where supported. Tap the speaker to mute or restore the previous level. Use the phone buttons where software control is unavailable.
 
-Apple Music, linked Spotify and SoundCloud artwork fills the height of the controls. The Spotify embed shows the artwork and playback controls once. Narrow layouts wrap the remaining actions below it. In portrait, side margins typically range from 12–22 px plus safe-area constraints. Expanded video uses a row above the player in portrait and can move to a side column in landscape.
+With Apple Music or a linked Spotify account, the cover spans the full height of the controls. The Spotify embed shows the artwork and playback controls once. Narrow layouts wrap the remaining actions below it. In portrait, side margins typically range from 12–22 px plus safe-area constraints. Expanded video uses a row above the player in portrait and can move to a side column in landscape.
 
 ### YouTube video
 

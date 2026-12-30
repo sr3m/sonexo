@@ -1,5 +1,5 @@
 function profileStorage(key){
- return ['lastVideo','soundcloudLibrary','volumeMode','volumeTrims'].includes(key)?localStorage:sessionStorage;
+ return ['lastVideo','volumeMode','volumeTrims'].includes(key)?localStorage:sessionStorage;
 }
 function read(key,def=[]){
  try{
@@ -37,6 +37,8 @@ function restore(row){
  // Las preferencias sincronizadas conservan su copia para detectar conflictos.
  const shared=typeof profileSession!=='undefined'&&profileSession.name;
  const album=!shared?extra:typeof structuredClone==='function'?structuredClone(extra):JSON.parse(JSON.stringify(extra));
+ // Conservar los marcadores importados sin abrir enlaces ni cargar portadas del servicio retirado.
+ if(/^sc-\d+$/.test(a))Object.assign(album,{origin:'shared',url:'',cover:''});
  return item(addAlbum(album),t);
 }
 function restoreLibrary(key){

@@ -21,9 +21,9 @@ const galaxies=(()=>{
  function decodeTrack(track){
   const [source,t,artist,title,year,art,store,genres]=track;
   if(track.length===2)return item(byId.get(source),t);
-  if(/^sc-\d+$/.test(source)&&typeof soundcloudLibrary!=='undefined'){
-   const local=soundcloudLibrary.find(source);
-   if(local?.t===t&&local.artist===artist)return local;
+  if(/^sc-\d+$/.test(source)){
+   const local=byId.get(source);
+   if(local?.artist===artist&&(!t||local.tracks.includes(t)))return item(local,t);
   }
   const numeric=/^[1-9]\d{0,14}$/.test(source);
   const id=numeric?source:'shared-'+clean(artist)+'-'+clean(title);

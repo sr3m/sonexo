@@ -1,6 +1,6 @@
 let noteTimer;
 function notify(message,ms=2800){clearTimeout(noteTimer);$('toast').textContent=message;$('toast').hidden=false;noteTimer=setTimeout(()=>$('toast').hidden=true,ms)}
-function sourceName(v){return v.a.origin==='soundcloud'?'SoundCloud':v.a.origin==='apple'?'iTunes':v.a.origin==='mb'?'MusicBrainz':v.a.origin==='lb'?'ListenBrainz':'Sonexo'}
+function sourceName(v){return v.a.origin==='apple'?'iTunes':v.a.origin==='mb'?'MusicBrainz':v.a.origin==='lb'?'ListenBrainz':'Sonexo'}
 function row(v,idx,search=false,rank=0){
  const position=rank?'<span class="searchRank">'+rank+'</span>':'';
  const art=picture(v.a.origin==='kworb'?{...v.a,title:v.title}:v.a,null,search);

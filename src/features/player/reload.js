@@ -32,7 +32,7 @@ const playbackReload=(()=>{
    const song=galaxies.encodeTrack(currentSample);
    if(!galaxies.valid(data)||!galaxies.validTrack(song))return;
    const source=!streaming?'preview':streaming===spotifyEmbed?'spotifyEmbed':
-    streaming===soundcloudPlayback?'soundcloud':Object.keys(providers).find(k=>providers[k]===streaming);
+    Object.keys(providers).find(k=>providers[k]===streaming);
    if(!source)return;
    const state={path:path(),profile:profile(),data,song,source,fraction:playbackFraction,
     loop:loopOn&&queueId!=='orbit:loop'&&root.id===currentSample.id,
@@ -59,7 +59,7 @@ const playbackReload=(()=>{
   try{
    const state=take(key);
    if(!state||!galaxies.validTrack(state.song)||
-     !['youtube','apple','spotify','spotifyEmbed','soundcloud','preview'].includes(state.source)||
+     !['youtube','apple','spotify','spotifyEmbed','preview'].includes(state.source)||
      !galaxies.valid(state.data))return;
    // Recuperar la insignia y la referencia de Spotify sin repetir el sorteo.
    if(state.chart){
@@ -81,7 +81,7 @@ const playbackReload=(()=>{
   if(pendingService)await pendingService;
   if(initial!==renderId||request!==sampleRequest||currentSample)return;
   if((source==='apple'||source==='spotify')&&currentService()!==providers[source])return;
-  const direct=source==='spotifyEmbed'?spotifyEmbed:source==='soundcloud'?soundcloudPlayback:
+  const direct=source==='spotifyEmbed'?spotifyEmbed:
    source==='apple'||source==='spotify'?providers[source]:null;
   resetLoop();
   queue=[track];queueId=loop?'loop':track.id;

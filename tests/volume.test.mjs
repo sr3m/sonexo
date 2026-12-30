@@ -61,7 +61,7 @@ function setup(store=new Map()){
  const jobs=new Set();
  const env={
   read:(name,def)=>store.get(name)??def,save:(key,value)=>store.set(key,value),
-  $,names:{youtube:'YouTube',apple:'Apple Music',soundcloud:'SoundCloud',spotify:'Spotify'},
+  $,names:{youtube:'YouTube',apple:'Apple Music',spotify:'Spotify'},
   setTimeout:fn=>{jobs.add(fn);return fn},clearTimeout:fn=>jobs.delete(fn)
  };
  const api=localizedModule({language:'en'},...Object.keys(env),source('volume')+';return uniformVolume')(...Object.values(env));
@@ -105,7 +105,7 @@ test('Explicit trims learn a robust per-service median. Master, mute and automat
   await settle();
  }
  assert.equal(api.settings('youtube|new').trim,-2);
- assert.equal(api.settings('soundcloud|new').trim,0);
+ assert.equal(api.settings('apple|new').trim,0);
  assert.equal(api.settings('youtube|B').trim,-3);
  await api.adjust(p,0);await settle();assert.equal(p.value,0);
  await api.adjust(p,.47);await settle();
@@ -129,7 +129,7 @@ test('Late SDK reads, delayed ramps and immutable volume cannot change a success
  const last=b.value;
  const locked=player();
  locked.setVolume=()=>true;
- api.ready(locked,'soundcloud',3);await settle();
+ api.ready(locked,'apple',3);await settle();
  assert.equal(b.value,last);assert.equal($('volumeTrim').hidden,true);
  assert.match($('volumeState').textContent,/controlled by/);
  api.ready({},'spotify',4);

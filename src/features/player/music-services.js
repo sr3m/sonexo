@@ -30,7 +30,7 @@ async function playFromService(v,name,embedded=false){
  if(name==='youtube')return playAt(position,1,false,true);
  if(service.connected){
   if(currentService()!==service)selectService(name);
-  return v.a?.origin==='soundcloud'||name==='spotify'?playAt(position,1,false,false,null,service):playAt(position);
+  return name==='spotify'?playAt(position,1,false,false,null,service):playAt(position);
  }
  if(name==='spotify')return playAt(position,1,false,false,null,spotifyEmbed);
  notify(tr('Apple Music sin vincular. Reproduciendo el fragmento.','Apple Music is not linked. Playing the preview.'));
@@ -46,10 +46,6 @@ function bindMusicLinks(v){
   link.title=tr('Escuchar en ','Listen on ')+name+' · '+v.title+' · '+v.artist;
   link.setAttribute('aria-label',link.title);
  }
- const cloud=$('playSoundCloud');
- cloud.title=tr('Biblioteca de SoundCloud','SoundCloud library');
- cloud.setAttribute('aria-label',cloud.title);
- cloud.onclick=()=>soundcloudLibrary.open(v);
  const youtube=$('playYouTube');
  youtube.href=youtubePlayback.search(v);
  label(youtube,names.youtube);
@@ -194,7 +190,7 @@ function syncMusicServices(){
  const source=streaming?.service||(streaming?Object.keys(providers).find(k=>providers[k]===streaming):
   awaitingVideo?'youtube':currentSample&&!fullProblem&&!loadingSample?'preview':'');
  const selected=!currentSample&&!loadingSample&&target.t?idleSource():source;
- for(const [id,service] of [['playYouTube','youtube'],['playApple','apple'],['playSpotify','spotify'],['playSoundCloud','soundcloud']]){
+ for(const [id,service] of [['playYouTube','youtube'],['playApple','apple'],['playSpotify','spotify']]){
   $(id).setAttribute('aria-current',String(selected===service||selected==='preview'&&service==='apple'));
  }
  const video=$('playYouTube'),playing=source==='youtube'&&isRunning();
@@ -208,7 +204,7 @@ function syncMusicServices(){
  badge.hidden=!source;
  if(!source)return;
  const name=names[source]||'Apple Music';
- const icon={soundcloud:'soundcloud',apple:'appleMusic',spotify:'spotify',youtube:'youtube',preview:'appleMusic'}[source];
+ const icon=source==='apple'||source==='preview'?'appleMusic':source;
  if(badge.dataset.service!==source){
   badge.dataset.service=source;
   badge.innerHTML=ic(icon)+'<span>'+name+'</span>';

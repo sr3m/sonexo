@@ -10,7 +10,7 @@ function pipSuggestion(){
     streaming!==youtubePlayback||!youtubePlayback.suggestInPiP||!autoVideoOn())return;
  if(pipNext===undefined){
   const next=nextInLoop(currentSample,recentRecordings(),new Set(),loopDirect(currentSample));
-  pipNext=next?.t&&next.a?.origin!=='soundcloud'?next:null;
+  pipNext=next?.t?next:null;
  }
  return pipNext;
 }
@@ -24,7 +24,7 @@ function planNextVideo(fraction,seconds){
     navigator.onLine===false||navigator.connection?.saveData||(!autoVideoOn()&&currentService()!==youtubePlayback))return;
  if(!(fraction>0&&fraction<1)||!youtubePlayback.inIOSPiP&&fraction<.4&&(!(seconds>0)||seconds*(1-fraction)>35))return;
  const next=loopOn?loopCandidate():queue[position+1]||pipSuggestion();
- if(!next?.t||next.a?.origin==='soundcloud'){cancelVideoPlan();return}
+ if(!next?.t){cancelVideoPlan();return}
  if(next.id===preparedVideo)return;
  cancelVideoPlan();
  preparedVideo=next.id;
@@ -342,7 +342,6 @@ async function playAt(index,dir=1,previewOnly=false,video=false,issue=null,direc
  // Al omitir un candidato, la cola ya no contiene la pista descartada.
  if(!directProvider&&!video&&!previewOnly&&index!==position&&streaming?.service==='spotify'&&
     (loopOn||queue[position]===currentSample))directProvider=streaming;
- if(!directProvider&&!video&&!previewOnly&&queue[index].a?.origin==='soundcloud')directProvider=soundcloudPlayback;
  // Una cola que ya suena con fragmentos puede avanzar sin abrir un video
  // oculto. Volver a aplicar la preferencia al avanzar con la app visible.
  if(document.hidden&&!streaming&&audio.src&&!directProvider&&!video&&!previewOnly&&
@@ -400,11 +399,6 @@ async function playAt(index,dir=1,previewOnly=false,video=false,issue=null,direc
      if(loopOn&&dir===1&&reason==='noMatch'&&navigator.onLine!==false)return skipMissing(token,dir);
      stopSample();
      return spotifyPanel(v,'',message||tr('No se pudo iniciar Spotify.','Could not start Spotify.'));
-    }
-    if(provider.service==='soundcloud'){
-     stopSample();
-     return soundcloudLibrary.open(v,v.a.url,tr('No se pudo reproducir en SoundCloud. Comprueba el enlace o elige otra canción.',
-      'SoundCloud playback failed. Check the link or choose another track.'));
     }
     if(provider===youtubePlayback){
      const issue=provider.issue?.(v)||{reason,code};
@@ -527,10 +521,6 @@ function toggleAudio(){
 // En reposo, navegar solo cambia la ficha. Play inicia la sesión.
 function followServiceSelection(v){
  if(!v?.t||!currentSample||v.id===currentSample.id)return;
- if(v.a?.origin==='soundcloud'){
-  if(autoVideoOn()||streamPlaying)playSample(v);
-  return;
- }
  const autoplay=autoVideoOn();
  if(!autoplay&&(!streaming||(!streamPlaying&&!loadingSample&&!streaming.buffering)))return;
  if(!autoplay&&singleVideo&&typeof automaticVideo!=='undefined')return;
@@ -592,8 +582,6 @@ function followPlayback(restored,listenId){
   rememberRecording(currentSample);
   if(typeof rememberListen==='function')rememberListen(currentSample);
  }
- if(!loopOn&&!queueId?.startsWith('orbit:')&&streaming?.service==='soundcloud'&&!restored&&
-    !(typeof myOrbit!=='undefined'&&myOrbit.active)&&cur.id!==currentSample.id&&overlay.hidden&&$('results').hidden)go(currentSample);
  if(!loopOn||!currentSample)return;
  const from=loopSeed;
  loopMotion.begin();

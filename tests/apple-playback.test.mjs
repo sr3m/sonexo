@@ -231,7 +231,7 @@ function accountUI({advanced=false,spotifyId="",configured=false,server=false,id
 test('Reproducción separa los servicios y los enlaces de la biblioteca y del selector de videos',()=>{
  const {open,$,shown,select}=accountUI();
  select('youtube');open();
- assert.doesNotMatch(shown[0],/id="(?:openProfile|videoChoices|youtubeForm)"/);
+ assert.doesNotMatch(shown[0],/id="(?:openProfile|videoChoices|youtubeForm|scAccount)"/);
  assert.match(shown[0],/<details class="playbackExtra">.*id="youtubeSignIn"/);
  assert.equal(shown[0].split('id="spotifyChoice"').length,2);
  $('changeTrackVideo').onclick();

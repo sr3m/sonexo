@@ -12,7 +12,7 @@ function openRecord(v,stage='open'){
  const record=item(a);
  const play=a.complete&&a.tracks.length?'<button class="primary sample" id="playAlbum" data-sample="'+esc(record.id)+'">'+ic('play')+tr('Reproducir álbum','Play album')+'</button>':'';
  const controls=play?'<div class="albumPlayback">'+play+fav(record)+'</div>':fav(record);
- const source=a.url?.includes('musicbrainz.org')?'MusicBrainz':a.origin==='soundcloud'?'SoundCloud':'Apple Music';
+ const source=a.url?.includes('musicbrainz.org')?'MusicBrainz':'Apple Music';
  const more='<div class="panelBtns albumActions">'+controls+(!onMap?'<button id="albumMap" class="chip">'+ic('map')+tr('Mapa del álbum','Album map')+'</button>':'')+
  (safeUrl(link)?'<a class="chip" target="_blank" rel="noopener noreferrer" href="'+safeUrl(link)+'">'+ic(source==='MusicBrainz'?'db':'music')+source+'</a>':'')+'</div>';
  const headline='<div class="meta"><strong>'+(a.complete?a.tracks.length+' '+(a.tracks.length===1?tr('canción','song'):tr('canciones','songs')):tr('Canciones','Songs'))+'</strong><span>'+tr('Elige una para ver su mapa','Choose a song to see its map')+'</span></div>';
