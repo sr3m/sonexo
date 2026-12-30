@@ -305,6 +305,33 @@ test('Actualizar el reproductor solo destaca la canción activa y sus grupos',()
  }
 });
 
+test('Mi Órbita conserva las guías mientras solo giran las portadas y las actualiza al mover la cámara',()=>{
+ const code=readFileSync(new URL('../src/features/account/orbit.js',import.meta.url),'utf8');
+ const paths=[],guide={setAttribute(key,d){assert.equal(key,'d');paths.push(d)}};
+ let projections=0;
+ const project=(a,r,rx,ry,camera)=>{
+  projections++;
+  return {x:rx*Math.cos(a)+(camera.onDisk?camera.yaw:camera[0]),y:ry*Math.sin(a)};
+ };
+ const draw=Function('$','orbitProject',
+  'const radii=[],width=800,height=600;let yaw=0,pitch=0,shear=0;'+
+  code.slice(code.indexOf(' function guides('),code.indexOf(' function drawBonds('))+
+  `return (camera,rx=120,samples=80,digits=3)=>{
+    yaw=camera.yaw||0;pathDigits=digits;guides({children:[{}]},camera,rx,86,1,samples);
+   }`)(()=>guide,project);
+ for(let i=0;i<60;i++)draw({onDisk:true,yaw:.3});
+ assert.equal(projections,80);
+ assert.equal(paths.length,1);
+ draw({onDisk:true,yaw:.4});
+ draw({onDisk:true,yaw:.4},121);
+ draw({onDisk:true,yaw:.4},121,32);
+ draw({onDisk:true,yaw:.4},121,32,1);
+ for(let i=0;i<60;i++)draw([1,0,0,1],121,32,1);
+ draw([.9,.1,0,1],121,32,1);
+ assert.equal(projections,3*80+4*32);
+ assert.equal(new Set(paths).size,7);
+});
+
 test('El polvo aparece al alejarse y se reutiliza al girar, acercarse y volver a alejarse',()=>{
  let created=0;
  const document={createElement(tag){

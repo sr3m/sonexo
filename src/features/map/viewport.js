@@ -163,8 +163,13 @@ function finishOrbitZoom(track){
  if(!track||graph?.root?.id!==track.id||lens?.targetLevel==null)return;
  ty-=lens.offset;
  delete graph.orbitLens;
+ // Un encuadre desplazado puede recuperar anillos al soltar la lente.
+ if(level===0&&zoom===1&&!lens.offset&&!tx&&!ty&&visibleDepth===0)return;
  level=0;zoom=1;
- scheduleMapTransform();
+ // El final de una pista sigue siendo un cuadro automático. Mantener
+ // el lienzo hasta que el oyente recupere el control de la cámara.
+ if(!quickMap&&!motion.backgrounded&&typeof idleOrbit!=='undefined'&&idleOrbit.moving)setTransform(false,true);
+ else scheduleMapTransform();
 }
 function travel(next,x=0,y=0,continuous=false){
  if(!Number.isFinite(next))return;

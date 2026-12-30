@@ -110,19 +110,20 @@ function playerLoopActive(){
 function syncLoop(){
  for(const b of document.querySelectorAll('.loopButton')){
   const on=b.id==='playerLoop'?playerLoopActive():loopOn&&!personalLoop&&cur.id===currentSample?.id;
-  b.setAttribute('aria-pressed',String(on));
-  b.title=(on?tr('Desactivar','Disable'):tr('Activar','Enable'))+' Affinity Loop';
-  if(b.id==='playerLoop')b.setAttribute('aria-label',b.title);
+  playerAttr(b,'aria-pressed',String(on));
+  const title=(on?tr('Desactivar','Disable'):tr('Activar','Enable'))+' Affinity Loop';
+  if(b.id==='playerLoop')playerLabel(b,title);
+  else playerProp(b,'title',title);
  }
- $('nextAudio').hidden=queue.length<2&&!loopOn;
- $('nextAudio').disabled=!loopOn&&position>=queue.length-1;
+ const next=$('nextAudio');
+ playerProp(next,'hidden',queue.length<2&&!loopOn);
+ playerProp(next,'disabled',!loopOn&&position>=queue.length-1);
  const pending=$('queuedNext');
- pending.hidden=!queuedNext;
+ playerProp(pending,'hidden',!queuedNext);
  if(queuedNext){
   const song=queuedNext.title+' · '+queuedNext.artist;
-  $('queuedTitle').textContent=tr('Siguiente · ','Next · ')+song;
-  pending.title=tr('Quitar de la cola · ','Remove from queue · ')+song;
-  pending.setAttribute('aria-label',pending.title);
+  playerProp($('queuedTitle'),'textContent',tr('Siguiente · ','Next · ')+song);
+  playerLabel(pending,tr('Quitar de la cola · ','Remove from queue · ')+song);
  }
 }
 function toggleLoop(v){

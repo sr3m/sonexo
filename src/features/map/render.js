@@ -517,6 +517,9 @@ function showBranches(continuous=false,automatic=false){
 }
 function draw(animate=true,depth=-1,stored=null,arrival=null){
  if(motion.backgrounded)animate=false;
+ // Reiniciar la entrada antes de medir el escenario. Esa lectura también
+ // confirma el fin de la animación anterior sin medir dos veces el mapa.
+ plane.classList.remove('enter');
  // Reserve the song bar before projecting the first orbit, including on reload.
  let measured;
  if(!graph&&cur.t&&!trail[at]?.atlas&&location.pathname!=='/tv'){
@@ -579,12 +582,6 @@ function draw(animate=true,depth=-1,stored=null,arrival=null){
  $('bestMatch').hidden=graph.leaders[0]<0;
  graph.measure=document.createElement('canvas').getContext('2d');
  plane.classList.toggle('songTransition',transition);
- // Solo reiniciar una animación previa. La primera vista no necesita
- // forzar un cálculo de diseño antes de insertar sus portadas.
- if(plane.classList.contains('enter')){
-  plane.classList.remove('enter');
-  if(animate&&motion.enabled)void plane.offsetWidth;
- }
  if(animate)plane.classList.add('enter');
  $('wires').replaceChildren();
  nodes.innerHTML=box(cur,-1,g.cx,g.cy,g.size,g.label);

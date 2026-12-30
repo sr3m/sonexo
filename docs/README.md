@@ -4290,6 +4290,8 @@ The December 16, 2026 comparison runs from [e405bf0](https://github.com/sr3m/son
 
 ### Local engine timing
 
+Each song ranking prepares the seed’s track features, release year and available lyric profile once. Each candidate still passes the language, genre and optional artist filters. A new ranking picks up changed weights and new lyrics. The local catalog caches track records by album index and track title. Run `node --test tests/branch-performance.test.mjs tests/affinity-loop.test.mjs` to check ranking, limits and eligibility.
+
 Node.js 26.15 ran a catalog augmented with 300 synthetic albums of eight tracks each. The benchmark alternated revision order, discarded warm-up rounds and reported the upper median of sorted times. Output comparisons ran outside the timed region.
 
 | Operation | Timed rounds | Before | After | Time reduction |
@@ -4338,7 +4340,7 @@ The [orbit clock](https://github.com/sr3m/sonexo/blob/34b544fbee7715351776eaca4b
 | High | 4,150,000 | 2 | 2 | 48 | 2 |
 | Maximum | 12,000,000 | Native | 4 | 80 | 3 |
 
-Each dimension stays within 4,096 pixels, or 6,144 at maximum detail. The canvas never exceeds the device pixel ratio. The [3D projection](https://github.com/sr3m/sonexo/blob/34b544fbee7715351776eaca4b1c2310545c5908/src/features/explore3d/explore3d.js) caches intermediate guide samples per ring and retains the original anchors. A periodic monotone cubic Hermite interpolant joins the song radii, with a shared slope at the closing point. Each resolution samples the same curve. The perspective transition also has a continuous first derivative. The links remain single cubic curves so beams and Affinity Loop can follow the same path. My Orbit uses SVG and adjusts its guide sampling and coordinate precision without resizing covers.
+Each dimension stays within 4,096 pixels, or 6,144 at maximum detail. The canvas never exceeds the device pixel ratio. The [3D projection](https://github.com/sr3m/sonexo/blob/34b544fbee7715351776eaca4b1c2310545c5908/src/features/explore3d/explore3d.js) caches intermediate guide samples per ring and retains the original anchors. A periodic monotone cubic Hermite interpolant joins the song radii, with a shared slope at the closing point. Each resolution samples the same curve. The perspective transition also has a continuous first derivative. The links remain single cubic curves so beams and Affinity Loop can follow the same path. My Orbit uses SVG and adjusts its guide sampling and coordinate precision without resizing covers. In Albums, Genres and Artists, the four rings share a guide. The guide stays in place as covers move and updates when the projection, radii, sampling or precision change.
 
 At minimum detail, sustained rates of 29 fps or less can reduce the target to 30 fps, then to 20 fps at 24 fps or less. The clock probes the next target when it sustains over 17 fps at 20 or over 26 fps at 30. Data saver caps automatic motion at 30 fps and keeps minimum detail.
 
@@ -4385,6 +4387,14 @@ During a pinch, [the renderer](https://github.com/sr3m/sonexo/blob/34b544fbee771
 The memory test repeated three open, discover and close cycles. It forced garbage collection and inspected DOM counts and weak references from a 978-node baseline. Detaching six Sun textures allows the prior scene to be collected. Moons share handlers and retain accessible names before their visible labels mount.
 
 These are operation and node counts. Memory in megabytes, battery use and temperature require separate measurements on the target device.
+
+### Measuring the Affinity Loop transition
+
+Run `node scripts/loop-performance.mjs` with Chromium or `node scripts/loop-performance.mjs --webkit` with WebKit. The [local fixture](https://github.com/sr3m/sonexo/blob/main/scripts/loop-performance.mjs) uses the unminified build, bundled artwork and a simulated provider. It lets both cameras start turning, feeds position updates about every 220 ms near the end of a 180-second song, then confirms that the announced song reaches the player and map and that the merge layer disappears. All requests stay local.
+
+The check counts calls to the cover merge renderer and browser callbacks with a visible merge. It reports the 95th percentile callback interval, intervals over 25 ms and synchronous handoff time. Chromium also reports cumulative layout, style and main-thread task time in milliseconds over the approximately 3.75-second sample, with 3× CPU slowdown on the phone layout and 2× on desktop. WebKit runs without CPU throttling. Callback intervals do not measure displayed frames, provider latency or production performance.
+
+During the final fade the camera moves the covers and their links together. The audio callback continues to adjust gain independently and takes over drawing when rotation stops. Fixed-size cover layers use translation and scale inside the same outline. The canvas consumes cubic control points directly, including the incoming branch and its beam. Taking control of the camera restores the latest SVG geometry. The player keeps fractional time for audio and lyrics while updating the native progress slider at its one-percent steps.
 
 ### Playback and background work
 

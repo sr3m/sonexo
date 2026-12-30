@@ -224,7 +224,7 @@ function orbitSurface(stars,cloud,mist){
    ctx.drawImage(mist,w*(-.075+.085*Math.sin(phase)),h*(.1+.14*Math.cos(phase)),w*1.15,h*.8);
   }
   const scale=.9+.1*zoom**.78,light=.79+.21*zoom**.82;
-  const sceneFade=plane.classList.contains('loopFading')?Number(plane.style.getPropertyValue('--loop-out')):1;
+  const sceneFade=plane.classList.contains('loopFading')?Number(graph.centerEl.style.getPropertyValue('--loop-out')):1;
   ctx.translate(tx,ty);
   if(flat){
    const cy=h/2+(graph.center.y-h/2)*zoom;

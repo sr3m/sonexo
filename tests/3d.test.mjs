@@ -75,8 +75,8 @@ const ctx={loopMotion:{release:noop,project:noop},seedGraph:graph,limit,SEED:[{}
  cancelAnimationFrame:noop,cancelClick:noop,refreshMotion:noop,notify:noop};
 const mapCode=['network','layout','viewport','render'].map(name=>
  readFileSync(new URL('../src/features/map/'+name+'.js',import.meta.url),'utf8')).join('\n');
-const {view,travel,setQuickMap,replace,pan,projectAt}=spanishModule(...Object.keys(ctx),mapCode+'\n'+code+
- '\ngraph=seedGraph;visibleDepth=graph.depth;return {view:explorer3d,travel,setQuickMap,replace:g=>{graph=g},pan:(x,y)=>{tx=x;ty=y;setTransform()},'+
+const {view,travel,setQuickMap,replace,pan,projectAt,setLoop}=spanishModule(...Object.keys(ctx),mapCode+'\n'+code+
+ '\nlet loopOn=false;graph=seedGraph;visibleDepth=graph.depth;return {view:explorer3d,travel,setQuickMap,setLoop:v=>{loopOn=v},replace:g=>{graph=g},pan:(x,y)=>{tx=x;ty=y;setTransform()},'+
  'projectAt:n=>{level=n;zoom=layerScale(0,n);explorer3d.render()}}')(...Object.values(ctx));
 function checkProjection(){
  for(const {group,lines} of graph.mounted.values()){
@@ -163,17 +163,26 @@ test('El paneo 2D reutiliza las curvas hasta que la órbita avanza o se reconstr
  }
 });
 
-test('La órbita 2D y 3D comparte con el haz los mismos puntos que dibujaría en SVG',()=>{
+test('La órbita 2D y 3D comparte con el haz y Affinity Loop los mismos puntos que dibujaría en SVG',()=>{
  const curves=new Map();
- let beam;
+ let beam,captured;
  const surface={active:true,paint:noop,clear:noop,
   defer(path,d){curves.set(path,d);return true},
   track(el,d){assert.equal(el,light);beam=d;return true}};
  try{
   travel(2);
   ctx.motion.lights=[light];
-  for(const space of [false,true]){
+  for(const loop of [false,true])for(const space of [false,true]){
    if(view.enabled!==space)toggle.onclick();
+   setLoop(loop);
+   graph.loopIndex=loop?0:-1;
+   captured=null;
+   ctx.loopMotion.reproject=()=>(path,d)=>{
+    if(path!==edges[0].path)return false;
+    captured=d;
+    curves.set(path,d);
+    return true;
+   };
    graph.planetTime=3.2;
    view.render();
    const expected=edges.map(({path})=>path.attrs.d.match(/[-.\d]+/g).map(Number));
@@ -182,6 +191,7 @@ test('La órbita 2D y 3D comparte con el haz los mismos puntos que dibujaría en
    ctx.motion.surface=surface;
    graph.planetTime=3.2;
    view.render(true);
+   assert.deepEqual(captured,loop?expected[0]:null);
    assert.deepEqual(edges.map(({path})=>curves.get(path)),expected);
    assert.equal(beam,curves.get(edges[2].path));
    delete ctx.motion.surface;
@@ -190,6 +200,7 @@ test('La órbita 2D y 3D comparte con el haz los mismos puntos que dibujaría en
  }finally{
   delete ctx.motion.surface;
   delete ctx.motion.lights;
+  setLoop(false);delete graph.loopIndex;delete ctx.loopMotion.reproject;
   delete graph.planetTime;
   if(view.enabled)toggle.onclick();
   view.clearFlat();pan(0,0);

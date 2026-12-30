@@ -311,7 +311,13 @@ main.orbitMoving #stage #plane .band .node .art { transition: none !important }
 
 /* En 2D, la malla completa y las conexiones giran en el mismo plano.
    Las portadas y sus rótulos conservan la orientación de lectura. */
+/* Limitar la herencia de las matrices a las capas que giran. Sin soporte
+   para @property se conserva la herencia normal de las variables. */
+@property --orbit-matrix { syntax: "*"; inherits: false; initial-value: none }
+@property --orbit-inverse { syntax: "*"; inherits: false; initial-value: none }
+#plane.flatOrbit :is(#nodes, .band, .node, .unit) { --orbit-inverse: inherit }
 #plane.flatOrbit :is(#nodes, #wires) {
+  --orbit-matrix: inherit;
   transform-origin: 50% var(--orbit-center);
   transform: var(--orbit-matrix);
 }

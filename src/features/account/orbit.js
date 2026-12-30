@@ -34,7 +34,7 @@ const myOrbit=(()=>{
  const sunLabel=()=>visiting()?sharedTitle():playlist?tr('Centrar playlist','Center playlist'):tr('Tu sol · Centrar','Your sun · Center');
  const entry=v=>v?.t&&orbitEntry(profileSession.orbit,keyOf(v),galaxies.encodeTrack(v));
  const liked=v=>!!entry(v)?.liked;
- const label=v=>liked(v)?tr('Quitar Me gusta','Unlike'):tr('Me gusta','Like');
+ const label=(v,on=liked(v))=>on?tr('Quitar Me gusta','Unlike'):tr('Me gusta','Like');
  const counts=(plays,searches)=>visiting()?sharedTitle():playlist?tr('De la playlist','From playlist'):plays+(plays===1?tr(' escucha',' play'):tr(' escuchas',' plays'))+
   ' · '+searches+(searches===1?tr(' búsqueda',' search'):tr(' búsquedas',' searches'));
  const button=(id,glyph,name,text='')=>'<button id="'+id+'" title="'+esc(name)+'" aria-label="'+esc(name)+'">'+ic(glyph)+text+'</button>';
@@ -140,7 +140,7 @@ const myOrbit=(()=>{
   clearTimeout(hideTimer);
   revealed?.classList.remove('showHeart');revealed=null;
  }
- function coverHeart(host,v,id){
+ function coverHeart(host,v,id,on){
   if(!host)return;
   let el=host.querySelector('.coverHeart');
   if(!v?.t){el?.remove();return}
@@ -152,8 +152,8 @@ const myOrbit=(()=>{
    host.append(el);
   }
   el.song=v;
-  el.setAttribute('aria-pressed',String(liked(v)));
-  el.setAttribute('aria-label',label(v)+' · '+v.title);
+  playerAttr(el,'aria-pressed',String(on));
+  playerAttr(el,'aria-label',label(v,on)+' · '+v.title);
  }
  document.addEventListener('click',e=>{
   const host=e.target.closest('#playerArt,.node.center .coverlink')?.closest('#playerArt,.unit');
@@ -216,18 +216,19 @@ const myOrbit=(()=>{
  }
  function sync(){
   playerTools.syncExplore();
-  const v=playingTrack();
-  coverHeart($('playerArt'),v,'artHeart');
-  coverHeart(graph?.centerEl?.querySelector('.unit'),graph?.atlas?null:cur,'mapHeart');
-  heart.hidden=!v?.t;
+  // La barra y el mapa suelen compartir canción. Resolver su estado
+  // una vez por sincronización, incluso con una biblioteca grande.
+  const v=playingTrack(),row=entry(v),on=!!row?.liked,center=graph?.atlas?null:cur;
+  coverHeart($('playerArt'),v,'artHeart',on);
+  coverHeart(graph?.centerEl?.querySelector('.unit'),center,'mapHeart',center===v?on:liked(center));
+  playerProp(heart,'hidden',!v?.t);
   if(v?.t){
-   heart.setAttribute('aria-pressed',String(liked(v)));
-   heart.title=label(v)+' · '+v.title;
-   heart.setAttribute('aria-label',heart.title);
+   playerAttr(heart,'aria-pressed',String(on));
+   playerLabel(heart,label(v,on)+' · '+v.title);
   }
   if(!active())return;
   showTab();
-  const now=currentSample?.t&&(entry(currentSample)?.key||keyOf(currentSample));
+  const now=currentSample?.t&&(row?.key||keyOf(currentSample));
   if(following&&following.key!==now)following=null;
   if(following){
    if(!camera.playing)following.start=null;
@@ -1140,12 +1141,19 @@ const myOrbit=(()=>{
    wires.trace=wires.querySelector('.orbitPlayingLink');
   }
   if(radii.length)return;
+  // En álbumes, artistas y géneros giran las portadas aunque la cámara
+  // esté quieta. La guía solo depende de la proyección y de su detalle.
+  const guide=$('orbitGuide');
+  const pose=projection.onDisk?[3,rx,ry,samples,pathDigits,width,height,yaw,pitch,shear]:
+   [2,rx,ry,samples,pathDigits,...projection];
+  if(guide.pose&&pose.every((v,i)=>v===guide.pose[i]))return;
+  guide.pose=pose;
   const points=[];
   for(let i=0;i<samples;i++)points.push(orbitProject(i*2*Math.PI/samples,1,rx,ry,projection));
   const mid=(a,b)=>((a.x+b.x)/2).toFixed(pathDigits)+' '+((a.y+b.y)/2).toFixed(pathDigits);
   let path='M'+mid(points.at(-1),points[0])+' Q';
   points.forEach((p,i)=>{path+=coordinatePair(p)+' '+mid(p,points[(i+1)%points.length])+' '});
-  $('orbitGuide').setAttribute('d',path+'Z');
+  setOrbitPath(guide,path+'Z');
  }
  let pathDigits=1;
  const coordinatePair=p=>p.x.toFixed(pathDigits)+' '+p.y.toFixed(pathDigits);

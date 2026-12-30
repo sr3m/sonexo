@@ -155,7 +155,8 @@ test('El reloj interpola entre avisos del SDK, respeta pausa y movimiento reduci
  const original=route.d;
  wire.querySelector=()=>route;
  const lines={querySelector:()=>wire,querySelectorAll:()=>[route]};
- const group={querySelector:()=>null},levels=[];
+ const group={querySelector:()=>null},levels=[],peer=element(),beam=element();
+ plane.querySelectorAll=()=>[peer];
  const seed={id:'origen',t:'Una'},next={id:'destino',title:'Otra',artist:'Otro'};
  const graph={
   centerEl,center:to,bands:[[0]],loopIndex:0,records:[{...from,v:next,parent:-1,el}],
@@ -165,7 +166,7 @@ test('El reloj interpola entre avisos del SDK, respeta pausa y movimiento reduci
  const env={
   graph,plane,stage:{inert:false},loopOn:true,loopSeed:seed,queuedNext:null,cur:seed,currentSample:seed,idleOrbit:{moving:true},
   $:()=>({setAttribute(){}}),loopCandidate:()=>next,keyOf:v=>v.id,
-  motion:{enabled:true},explorer3d:{enabled:false},document:{hidden:false},
+  motion:{enabled:true,lights:[beam]},explorer3d:{enabled:false},document:{hidden:false},
   zoom:1,limit:x=>x,layerScale:()=>1,visibleDepth:-1,
   performance:{now:()=>now},requestAnimationFrame:cb=>{frame=cb;return 1},cancelAnimationFrame:()=>{frame=null},
   streaming:{setLoopGain:f=>levels.push(f)},isRunning:()=>running
@@ -212,27 +213,45 @@ test('El reloj interpola entre avisos del SDK, respeta pausa y movimiento reduci
  assert.equal(first.style.offsetPath,'path("'+route.d+'")');
  const before=first.style.offsetPath;
  env.motion.lightFor=i=>i===0?second:null;
- assert.equal(Number(plane.style['--loop-out']),.5);
+ assert.equal(Number(centerEl.style['--loop-out']),.5);
+ assert.equal(peer.style.opacity,'0.5000');assert.equal(beam.style.scale,'0.5000');
  assert.equal(el.style['--loop-base'],'0.0000');
  assert.equal(centerEl.style['--loop-base'],'0.0000');
- now+=250;frame(now);
+ // Con el mapa en movimiento, el reloj de audio no escribe por segunda
+ // vez la misma fusión. Una cámara más lenta tampoco detiene el fundido.
+ env.idleOrbit.moving=true;
+ controller.seek(.951,30);
+ assert.equal(route.d,frozenPose);
+ const initial=levels.length;
+ frame(now+=90);frame(now+=90);
+ assert.equal(route.d,frozenPose);
+ assert.equal(levels.length,initial+2);
+ assert(levels.at(-1)<levels.at(-2));
+ controller.project('camera');
+ assert.notEqual(route.d,frozenPose);
+ assert.equal(levels.length,initial+2);
+ env.idleOrbit.moving=false;
+ const rotated=route.d;
+ frame(now+=70);
+ assert.notEqual(route.d,rotated);
  assert.equal(second.style.offsetPath,'path("'+route.d+'")');
  assert.equal(first.style.offsetPath,before);
  assert(levels.at(-1)<.5&&levels.at(-1)>.3);
- assert(Math.abs(levels.at(-1)-Number(plane.style['--loop-out']))<.0001);
+ assert(Math.abs(levels.at(-1)-Number(centerEl.style['--loop-out']))<.0001);
  running=false;controller.sync();
  const frozen=route.d;
  now+=1200;controller.project();
  assert.equal(route.d,frozen);
  env.motion.enabled=false;controller.project();
- assert.equal(route.d,original);assert.equal(plane.style['--loop-out'],undefined);
+ assert.equal(route.d,original);assert.equal(centerEl.style['--loop-out'],undefined);
  assert(levels.at(-1)<.5);
  env.motion.enabled=true;controller.seek(.5,30);
  assert.equal(levels.at(-1),1);assert.notEqual(route.d,original);
  assert.equal(el.style['--loop-base'],undefined);
+ assert.equal(peer.style.opacity,undefined);assert.equal(beam.style.scale,undefined);
  assert.equal(centerEl.style['--loop-base'],undefined);
  controller.finish();
- assert.equal(plane.style['--loop-out'],'0.0000');
+ assert.equal(centerEl.style['--loop-out'],'0.0000');
  assert.deepEqual(end(route.d),[to.x,to.y]);
  controller.resetTrack();controller.project();
  assert.deepEqual(end(route.d),[to.x,to.y]);

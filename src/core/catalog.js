@@ -59,11 +59,14 @@ function tempo(a,t){
  const values=a.tempos.filter(Boolean).sort((a,b)=>a-b);
  return values.length>=4 ? Math.round((values[Math.floor((values.length-1)/2)]+values[Math.floor(values.length/2)])/2) : 0;
 }
-const localItems=new Map();
+// El índice del álbum es estable en el catálogo local. Evitar formar una
+// clave nueva por cada pista en cada recorrido del mapa.
+const localItems=[];
 function item(a,t=''){
  if(a.i==null)return makeItem(a,t);
- const k=a.i+'|'+t;
- if(!localItems.has(k))localItems.set(k,makeItem(a,t));
- return localItems.get(k);
+ const entries=localItems[a.i]??=new Map();
+ let entry=entries.get(t);
+ if(!entry)entries.set(t,entry=makeItem(a,t));
+ return entry;
 }
 function makeItem(a,t=''){const id=idFor(a,t);return {a,t,id,title:t||a.title,artist:a.artists?.[clean(t)]||a.artist,profile:trackTags.get(id)||[],bpm:tempo(a,t)}}

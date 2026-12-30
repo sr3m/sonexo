@@ -80,6 +80,43 @@ test('Las tandas de afinidad conservan letras, filtros, estrellas y explicacione
  }
 });
 
+test('La clasificación mantiene el filtro de género al pasar de 69 a 70',()=>{
+ const {SEED,item,match,weights,rankNeighbors}=create();
+ const candidate=item(SEED[0],SEED[0].tracks[0]);
+ const root=item({id:'demo',title:'Demo',artist:'Prueba',tags:[],tracks:['Inicio'],
+  tempos:[candidate.bpm],storeGenres:{inicio:'Metal'}},'Inicio');
+ for(const distinct of [false,true]){
+  const pick=()=>rankNeighbors(root,8,v=>v===candidate,distinct);
+  weights.genre=69;
+  assert.deepEqual(pick(),[match(root,candidate)]);
+  weights.genre=70;
+  assert.deepEqual(pick(),[]);
+ }
+});
+
+test('El mapa prepara el origen una vez y recoge las letras nuevas en la siguiente clasificación',()=>{
+ const {SEED,item,match,weights,rankNeighbors,registerLyrics}=create();
+ let reads=0;
+ const root=item({id:'demo',title:'Demo',artist:'Prueba',tags:[],tracks:['Inicio'],
+  get year(){reads++;return 2020}},'Inicio');
+ const [a,b]=[SEED[0],SEED[2]].map(album=>item(album,album.tracks[0]));
+ for(const k in weights)weights[k]=k==='lyrics'?100:0;
+ const sky='Estrellas brillantes sobre montañas lejanas cubiertas de nieve',
+  city='Autobuses veloces recorren avenidas entre edificios enormes';
+ registerLyrics(a,sky);
+ registerLyrics(b,city);
+ for(const [text,expected] of [[sky,a],[city,b]]){
+  registerLyrics(root,text);
+  for(const distinct of [false,true]){
+   reads=0;
+   const rows=rankNeighbors(root,8,null,distinct);
+   // Una lectura al clasificar y otra por cada explicación completa.
+   assert.ok(reads<=1+rows.length);
+   assert.deepEqual(rows,[match(root,expected)]);
+  }
+ }
+});
+
 test('La búsqueda compacta respeta los créditos actualizados y el índice conserva la primera edición',()=>{
  const {searchLocal,addAlbum,catalogAlbum}=Function('SEED',read('core/catalog.js')+read('features/search/local.js')+
   ';return {searchLocal,addAlbum,catalogAlbum}')(JSON.parse(read('data/catalog.json')));
