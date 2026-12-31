@@ -415,6 +415,7 @@ async function playAt(index,dir=1,previewOnly=false,video=false,issue=null,direc
    };
    try{
     await provider.play(v,{
+     fadeIn:provider.fadeTracks?()=>{if(valid())loopMotion.fadeIn()}:null,
      level(id){
       if(valid())uniformVolume.ready(provider,
        provider===youtubePlayback?'youtube':provider.service||'apple',v.id+'|'+(id||''));
