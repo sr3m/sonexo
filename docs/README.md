@@ -6,7 +6,9 @@
 
 **Learn web development by building a music map, one feature at a time.**
 
-Start with an empty page. Build a search field, inspect the browser's requests, compare seven recordings and change the real application in a separate Git branch. This edition covers [Sonexo 1.2.1 at 01840fa](https://github.com/sr3m/sonexo/tree/01840fa34c26648fb5c2c4949f1f9ab71943e038). The exercises and source index retain their original snapshot of [Sonexo 1.2.0 at 34b544f](https://github.com/sr3m/sonexo/tree/34b544fbee7715351776eaca4b1c2310545c5908). The [audio update for 1.2.1](https://github.com/sr3m/sonexo/tree/1e9efec9ff94ac03e8e6670dc96e0e5eaa459652/src/features/player) covers measured loudness, YouTube transitions and preview crossfades.
+Start with an empty page. Build a search field, inspect the browser's requests, compare seven recordings and change the real application in a separate Git branch. This edition covers [Sonexo 1.2.1 at 01840fa](https://github.com/sr3m/sonexo/tree/01840fa34c26648fb5c2c4949f1f9ab71943e038). The exercises and source index retain their original snapshot of [Sonexo 1.2.0 at 34b544f](https://github.com/sr3m/sonexo/tree/34b544fbee7715351776eaca4b1c2310545c5908).
+
+The [audio update for 1.2.1](https://github.com/sr3m/sonexo/tree/1e9efec9ff94ac03e8e6670dc96e0e5eaa459652/src/features/player) covers measured loudness, YouTube transitions and preview crossfades. The [More options update](https://github.com/sr3m/sonexo/tree/af207780f525935aa3cc89fb829dc4b165340d7c) keeps lyrics above the player and YouTube playing while you browse the menu.
 
 [Start the course](#learn-web-development-with-sonexo) · [Browse examples](manual/examples/) · [Follow one song](#follow-a-song-through-sonexo) · [Rebuild the book](manual/README.md)
 
