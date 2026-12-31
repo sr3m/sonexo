@@ -11,6 +11,7 @@
 - **Minor** Smooth the Affinity Loop cover merge in 2D and 3D and reduce repeated work in the player, song rankings and My Orbit.
 - **Minor** Show the first cover before YouTube autoplay, prepare only the needed song matches and avoid replaying the map entrance when switching to 2D.
 - **Minor** Fade embedded YouTube videos in and out with a separate Playback switch and preserve the listening level across tracks.
+- **Minor** Keep the volume slider and mute button above the lyrics when YouTube is docked on desktop.
 
 ## 1.2.0 · 2026-12-25
 

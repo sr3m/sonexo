@@ -134,6 +134,13 @@ test('El lector de escritorio reserva tres filas con y sin video acoplado',()=>{
  assert.match(file('features/player/lyric-reader.css'),/\.lyricReader:has\(#lyricLines\.synced\)\s*\{[^}]*overflow-anchor: none/);
 });
 
+test('Con el video acoplado, el volumen queda por encima de la letra flotante',()=>{
+ const dock=file('features/player/transport-dock.css');
+ const lyrics=Number(dock.match(/#lyricDock\.freeLyrics\s*\{[^}]*z-index:\s*(\d+)/)?.[1]);
+ const volume=Number(dock.match(/#volumePanel\s*\{[^}]*z-index:\s*(\d+)/)?.[1]);
+ assert.ok(volume>lyrics);
+});
+
 test('El desenfoque progresivo solo acompaña al verso activo durante el seguimiento',()=>{
  const styles=file('features/player/lyric-reader.css');
  const focus=styles.match(/@media \(forced-colors: none\) and \(prefers-contrast: no-preference\) \{([\s\S]*?)\n\}/)?.[1];
