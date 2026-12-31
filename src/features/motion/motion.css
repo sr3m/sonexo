@@ -278,7 +278,9 @@ main.backgrounded #plane * {
 }
 
 /* En el modo ligero solo se detienen las capas grandes del cielo.
-   La estela pequeña termina su recorrido sin quedar inmóvil en pantalla. */
+   Cuando el lienzo ya contiene la máscara, evitar componerla dos veces. */
+main.orbitSurface:is(.calmSky,.orbitLite)::before { animation: none }
+main.bakedDust::before { content: none }
 main.orbitLite::before,
 main.orbitLite .soundscape :is(svg,.starSheet),
 main.orbitLite .soundscape .sky > img,
@@ -341,7 +343,8 @@ main.orbitMoving #plane.spaceView:not(.deep) .band .node .art { will-change: tra
   pointer-events: none;
   transform: translateZ(0);
 }
-main.orbitSurface .soundscape :is(.sky,.starSheet),
+main > .orbitSkyLayer { position: fixed }
+main:is(.orbitSurface,.bakedDust) .soundscape :is(.sky,.starSheet),
 main.orbitSurface .galacticMist,
 main.orbitSurface #wires,
 main.orbitSurface .signalLight { display: none }

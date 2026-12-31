@@ -357,7 +357,7 @@ test('Las fotos no acumulan estrellas ni bruma y los trazos conservan sus colore
  }
 });
 
-test('El cielo transparente deja ver el polvo y se libera al subir la resolución o perder el contexto',()=>{
+test('El cielo conserva su caché al subir la resolución y se libera al perder el contexto',()=>{
  const stars={getContext(){}},cloud={},layers=[],dataset={};
  let renders=0,clears=0,lost=false;
  const ctx={setTransform(){},save(){},restore(){},rotate(){},translate(){},
@@ -389,12 +389,13 @@ test('El cielo transparente deja ver el polvo y se libera al subir la resolució
  assert.deepEqual([renders,clears,layers.length],[4,12,2]);
  assert.deepEqual([sky.width,sky.height,sky.style],[sheet.width,sheet.height,sheet.style]);
  paint(.2,levels.at(-1));
- assert.deepEqual([sky.width,sky.height,layers.length],[0,0,1]);
+ assert.ok(sky.width*sky.height<=1650000);
+ assert.deepEqual(layers,[sky,sheet]);
  paint(.2);
  assert.equal(layers.length,2);
  const fresh=layers[0];
  lost=true;paint(.2);paint(.2);
- assert.deepEqual([renders,clears,layers.length],[8,17,1]);
+ assert.deepEqual([renders,clears,layers.length],[8,18,1]);
  assert.deepEqual([fresh.width,fresh.height],[0,0]);
  surface.clear();
  assert.deepEqual(layers,[]);
@@ -423,6 +424,62 @@ test('El cielo transparente deja ver el polvo y se libera al subir la resolució
  assert.equal(layers[1].width,3886);
  surface.clear();
  assert.deepEqual([next.width,next.height,layers.length],[0,0,0]);
+});
+
+test('La máscara de polvo espera a la imagen, reutiliza el fondo y vuelve a CSS al cambiar de vista',()=>{
+ const classes=new Set(['orbitMoving','calmSky']),tones=[],images=[];
+ const gradient={addColorStop(position,color){tones.push(color)}};
+ let dust;
+ const ctx={setTransform(){},clearRect(){},save(){},restore(){},translate(){},rotate(){},fillRect(){},
+  createLinearGradient:()=>gradient,createRadialGradient:()=>gradient,drawImage(image){images.push(image)}};
+ const canvas=()=>({style:{},setAttribute(){},addEventListener(){},remove(){},before(){},getContext:()=>({...ctx})});
+ const dataset={theme:'classic'},graph={w:2056,h:950,mounted:new Map()};
+ const env={graph,window:{devicePixelRatio:2,innerHeight:1128},Image:class{constructor(){dust=this}},
+  document:{documentElement:{dataset},createElement:canvas},
+  app:{dataset:{dust:'mask.webp'},classList:{contains:k=>classes.has(k),add:k=>classes.add(k),
+   remove:k=>classes.delete(k),toggle:(k,on)=>on?classes.add(k):classes.delete(k)}},
+  stage:{prepend(){}},plane:{classList:{contains:()=>false}},zoom:.6,tx:0,ty:0,quickMap:false};
+ const stars={getContext(){}},mist={naturalWidth:300};
+ const surface=Function(...Object.keys(env),surfaceSource+';return orbitSurface')(...Object.values(env))(stars,{},mist);
+ const paint=(level=0)=>surface.paint(null,1,0,null,levels[level]);
+ paint();
+ assert.equal(dust.src,'mask.webp');
+ assert(!classes.has('bakedDust'));
+ dust.naturalWidth=1600;
+ paint();
+ assert(classes.has('bakedDust'));
+ assert.deepEqual(images,[stars,mist,dust,stars,mist]);
+ graph.planetTime=42;
+ paint(3);
+ assert.equal(images.length,5,'La resolución de los enlaces es independiente del cielo');
+ dataset.theme='neon';paint();
+ assert.equal(images.length,8);
+ assert.ok(tones.includes('#44d9ff'));
+ dataset.theme='carina';paint();
+ assert(!classes.has('bakedDust'));
+ dataset.theme='classic';paint();
+ assert(classes.has('bakedDust'));
+ classes.delete('calmSky');graph.w=700;paint();
+ assert(!classes.has('bakedDust'));
+ classes.add('calmSky');paint();surface.clear();
+ assert(!classes.has('bakedDust'));
+ const skies=[];
+ env.app.prepend=layer=>skies.push(layer);
+ env.window.innerWidth=2056;
+ images.length=0;
+ surface.personalSky();surface.personalSky();
+ assert.deepEqual(images,[dust,stars],'Mi Órbita reutiliza el cielo sin incorporar la bruma del zoom del mapa');
+ assert.equal(skies.length,1);
+ assert(skies[0].width*skies[0].height<=1650000);
+ assert(!surface.active,'Las rutas de Mi Órbita siguen en el DOM');
+ assert(classes.has('bakedDust'));
+ dataset.theme='trifid';surface.personalSky();
+ assert(!classes.has('bakedDust'));
+ assert.equal(skies[0].width,0);
+ dataset.theme='classic';surface.personalSky();
+ surface.clear();
+ assert(!classes.has('bakedDust'));
+ assert.equal(skies[1].width,0);
 });
 
 test('La malla solo recorre los enlaces para quitar un resaltado existente',()=>{

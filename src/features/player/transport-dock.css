@@ -16,7 +16,7 @@
 #playerRows { display: contents }
 :is(
   #player.servicesOnly.withSong:not(.minimized),
-  #mediaDock:has(> #youtubeDock[hidden], > #youtubeDock.detached, > #youtubeDock.inPlayer) + #player.withSong:not(.minimized)
+  #mediaDock:has(> #youtubeDock[hidden], > #youtubeDock.detached, > #youtubeDock.inPlayer, #youtubeFrame.videoChoices) + #player.withSong:not(.minimized)
 ):not(:has(> #spotifyFrame:not([hidden]))) {
   --cover-size: 100px;
   --cover-gap: 12px;
@@ -79,6 +79,18 @@
     @container transport (max-width:355px) {
       & #playerRows #playerTools { --action-size: 32px }
     }
+  }
+}
+
+/* Si fallan ambas fuentes, las alternativas se abren sobre el mapa sin
+   desplazar sus planetas ni la barra al llegar los resultados. */
+@media (max-width:680px) and (orientation:portrait) {
+  #mediaDock:has(#youtubeFrame.videoChoices):has(> #lyricDock[hidden]) {
+    grid-area: map;
+    & #youtubeFrame { height: min(220px, 30dvh, 100dvh - 310px) }
+  }
+  body:has(#youtubeFrame.videoChoices):has(#lyricDock[hidden]) #toast {
+    transform: translateY(calc(-1 * min(220px, 30dvh, 100dvh - 310px) - 50px));
   }
 }
 

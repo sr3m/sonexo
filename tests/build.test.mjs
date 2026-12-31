@@ -4,6 +4,7 @@ import {readdirSync,readFileSync} from 'node:fs';
 import {compile} from '../build.mjs';
 import {createHash} from 'node:crypto';
 import {gzipSync,inflateSync} from 'node:zlib';
+import {runInNewContext} from 'node:vm';
 import sharp from 'sharp';
 
 function checkedPath(url, output) {
@@ -86,7 +87,7 @@ test('La página carga su CSS, JS y logo por separado', () => {
   const assets = [...html.matchAll(/(?:src|href|data-(?:spotify|neon|carina|trifid))="(\.\/[^"]+)"/g)]
     .map(m => checkedPath(m[1], output));
   assert.deepEqual(new Set(assets), new Set([
-    'assets/sonexo.css', 'assets/sonexo.js', 'favicon.ico',
+    'assets/sonexo.css', 'assets/sonexo.js', 'assets/catalog.js', 'favicon.ico',
     'assets/sonexo-header.svg', 'assets/sonexo-header-green.svg', 'assets/sonexo-header-neon.svg',
     'assets/sonexo-header-carina.svg', 'assets/sonexo-header-trifid.svg',
     'manifest.webmanifest', 'assets/apple-touch-icon.png',
@@ -99,7 +100,9 @@ test('La página carga su CSS, JS y logo por separado', () => {
   for (const path of readdirSync(dir, {recursive:true})) {
     if (!/\.(css|js)$/.test(path)) continue;
     const name=path.replaceAll('\\','/');
-    const file = name==='features/player/loudness-processor.js' ? output['assets/loudness-processor.js']
+    const file = ['data/chart-global.js','data/chart-artists.js','data/seasonal.js','data/youtube.js'].includes(name) ? output['assets/catalog.js']
+      : name==='features/map/tv-receiver.css' ? output['assets/tv-receiver.css']
+      : name==='features/player/loudness-processor.js' ? output['assets/loudness-processor.js']
       : name==='features/account/orbit-dust.js' ? output['assets/orbit-dust.js']
       : ['features/motion/planet-effects.css','features/motion/planet-effects.js'].includes(name) ? output['assets/planet-effects.js']
       : name==='features/settings/guide.js' ? output['assets/help.js']
@@ -194,6 +197,7 @@ test('Los temas comparten una máscara de polvo versionada con el centro despeja
  const css=files['assets/sonexo.css'];
  const urls=css.match(/\/assets\/map-dust\.webp\?v=[a-f0-9]{12}/g);
  assert.equal(urls?.length,1);
+ assert.ok(files['index.html'].includes('data-dust=".'+urls[0]+'"'));
  const mask=sharp(files[checkedPath(urls[0],files)]);
  const {width,height,hasAlpha}=await mask.metadata();
  assert.ok(hasAlpha);
@@ -366,13 +370,41 @@ test('La primera lectura arranca una sola vez antes del CSS y sin otra descarga'
  }
 });
 
+test('La portada y la TV descargan el catálogo en paralelo y lo ejecutan antes del mapa',()=>{
+ for(const minify of [true,false]){
+  const files=compile({minify});
+  for(const page of ['index.html','tv.html']){
+   const paths=[...files[page].matchAll(/<script defer src="([^"]+)"/g)].map(([,url])=>checkedPath(url,files));
+   assert.deepEqual(paths,['assets/catalog.js','assets/sonexo.js']);
+  }
+  const data=runInNewContext(files['assets/catalog.js']+'\n;sonexoCatalog');
+  for(const [name,key] of [['catalog','SEED'],['spotify-tracks','spotifyTracks'],['stream-reports','streamSources']]){
+   assert.deepEqual(structuredClone(data[key]),JSON.parse(readFileSync(new URL('../src/data/'+name+'.json',import.meta.url))));
+  }
+  assert.equal(data.chartSnapshot.tracks.length,50);
+  assert.equal(typeof data.catalogVideos,'function');
+  assert(!files['assets/sonexo.js'].includes(data.youtubePicks[0][2]));
+ }
+});
+
+test('La pantalla de recepción se carga solo en TV y el emisor conserva sus controles',()=>{
+ const files=compile({minify:true});
+ assert.doesNotMatch(files['index.html'],/tv-receiver\.css/);
+ const url=files['tv.html'].match(/href="(\.\/assets\/tv-receiver\.css\?v=[a-f0-9]+)"/)[1];
+ assert.match(files[checkedPath(url,files)],/#tvScreen/);
+ assert.doesNotMatch(files['assets/sonexo.css'],/#tvScreen/);
+ assert.match(files['assets/sonexo.css'],/#tvAudioChoice/);
+ assert.match(files['assets/sonexo.css'],/\.tvView/);
+});
+
 test('La carga inicial respeta el presupuesto comprimido de la portada',()=>{
  const files=compile({minify:true}),html=files['index.html'];
  assert.match(html,/<link rel="preconnect" href="https:\/\/is1-ssl\.mzstatic\.com">/);
  const bytes=path=>gzipSync(files[path]).length;
  const initial=[...html.matchAll(/<(?:script|link) [^>]*?(?:src|href)="(\.\/assets\/[^"]+\.(?:js|css)\?v=[a-f0-9]+)"/g)]
   .map(([,url])=>checkedPath(url,files));
- assert(initial.includes('assets/sonexo.js')&&initial.includes('assets/sonexo.css'));
+ assert(initial.includes('assets/sonexo.js')&&initial.includes('assets/sonexo.css')&&initial.includes('assets/catalog.js'));
+ assert.ok(bytes('assets/sonexo.js')<=280*1024);
  const total=initial.reduce((sum,path)=>sum+bytes(path),bytes('index.html'));
  assert.ok(total<=395*1024,'Initial HTML, JS and CSS: '+total+' compressed bytes');
 });

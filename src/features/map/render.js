@@ -509,6 +509,16 @@ function showBranches(continuous=false,automatic=false){
  $('live').textContent=tr('Mapa de ','Map of ')+cur.title+tr(' de ',' by ')+cur.artist+'. '+count+
   (count===1?tr(' conexión visible. ',' visible connection. '):tr(' conexiones visibles. ',' visible connections. '))+tr('Nivel ','Level ')+depth+'.';
 }
+function mapControlBounds(){
+ const top=app.getBoundingClientRect().top;
+ return [...app.querySelectorAll('.mapNav,.bottom .round,.hint,#bestMatch')].map(el=>{
+  const r=el.getBoundingClientRect();
+  if(el.id==='hint'&&getComputedStyle(el).display!=='none'){
+   return {x:r.left+r.width/2,y:r.top-top+r.height/2,a:144,b:15};
+  }
+  return {x:r.left+r.width/2,y:r.top-top+r.height/2,a:r.width/2,b:r.height/2};
+ }).filter(r=>r.a>0);
+}
 function draw(animate=true,depth=-1,stored=null,arrival=null){
  const priorGraph=graph;
  if(motion.backgrounded)animate=false;
@@ -527,6 +537,10 @@ function draw(animate=true,depth=-1,stored=null,arrival=null){
  const atlas=trail[at]?.atlas;
  const transition=!!(animate&&motion.enabled&&!stored&&!disc&&!atlas&&cur.t&&
   graph?.root?.t&&graph.root.id!==cur.id&&!graph.disc&&!graph.atlas);
+ // Entre dos canciones, medir la barra al mismo tiempo que el escenario.
+ // Hacerlo después de insertar las portadas fuerza un segundo diseño.
+ const controls=transition&&graph.w===w&&graph.h===h?mapControlBounds():null;
+ const bestHidden=$('bestMatch').hidden;
  // Guardar la portada antes de liberar la rama que acaba de llegar al centro.
  // Reutilizar el elemento ya decodificado evita un destello del sustituto.
  const landed=transition&&plane.classList.contains('loopFading')&&
@@ -577,7 +591,7 @@ function draw(animate=true,depth=-1,stored=null,arrival=null){
  graph.lyricsRevision=typeof lyricRevision==='function'?lyricRevision():0;
  graph.restoreDepth=depth;
  $('bestMatch').hidden=graph.leaders[0]<0;
- graph.measure=document.createElement('canvas').getContext('2d');
+ graph.measure??=priorGraph?.measure||document.createElement('canvas').getContext('2d');
  plane.classList.toggle('songTransition',transition);
  if(animate)plane.classList.add('enter');
  $('wires').replaceChildren();
@@ -636,16 +650,9 @@ function draw(animate=true,depth=-1,stored=null,arrival=null){
  if(!$('noMatch').hidden)$('noMatch').textContent=languageActive&&cur.t?
   tr('Sin coincidencias para ese idioma. Prueba «General» en Ajustar afinidad.','No matches in that language. Try “General” in Adjust affinity.'):
   tr('Por ahora faltan datos para vincular esta selección con otros títulos.','There isn’t enough data yet to find connections for this selection.');
- const top=app.getBoundingClientRect().top;
  if(typeof scheduleLyricAffinity==='function')scheduleLyricAffinity();
  if(!stored&&!arrival&&typeof scheduleSongDiscovery==='function')scheduleSongDiscovery();
- graph.controls=[...app.querySelectorAll('.mapNav,.bottom .round,.hint,#bestMatch')].map(el=>{
-  const r=el.getBoundingClientRect();
-  if(el.id==='hint'&&getComputedStyle(el).display!=='none'){
-   return {x:r.left+r.width/2,y:r.top-top+r.height/2,a:144,b:15};
-  }
-  return {x:r.left+r.width/2,y:r.top-top+r.height/2,a:r.width/2,b:r.height/2};
- }).filter(r=>r.a>0);
+ graph.controls=controls&&bestHidden===$('bestMatch').hidden?controls:mapControlBounds();
  setTransform();
  if(carryOrbit)delete graph.carryOrbit;
  if(priorGraph&&priorGraph.root===graph.root)$('affinityDetail')?.refreshMatch?.(priorGraph);

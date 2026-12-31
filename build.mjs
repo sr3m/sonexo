@@ -263,6 +263,20 @@ self.postMessage(textures,textures);`);
     '})();'
   ].join('\n'));
   const config = serviceConfig();
+  // Los dos scripts defer se descargan en paralelo, pero siempre están
+  // listos en orden antes de DOMContentLoaded, también en la vista de TV.
+  const dataNames = 'SEED,streamSources,spotifyTracks,seasonalTracks,chartArtists,rankingUrl,chartSnapshot,chartProfiles,' +
+    'videoIdentity,videoText,catalogVideos,catalogVideoInfo,orderVideoCandidates,youtubePicks';
+  const catalogScript = compact([
+    "const sonexoCatalog = (() => {\n'use strict';",
+    bundle(['data/seasonal.js','data/chart-artists.js','data/chart-global.js','data/youtube.js']),
+    'const SEED = ' + JSON.stringify(catalog) + ';',
+    'const streamSources = ' + JSON.stringify(JSON.parse(source('data/stream-reports.json'))) + ';',
+    'const spotifyTracks = ' + JSON.stringify(JSON.parse(source('data/spotify-tracks.json'))) + ';',
+    'return {' + dataNames + '};',
+    '})();'
+  ].join('\n'));
+  new Script(catalogScript, {filename: 'catalog.js'});
   const js = compact([
     "(async () => {\n'use strict';",
     `const loadFlight=()=>import("/assets/orbit-flight.js?v=${fingerprint(flight)}");`,
@@ -278,13 +292,8 @@ self.postMessage(textures,textures);`);
     identityPreview ? readFileSync(new URL('./scripts/identity/preview.js',import.meta.url),'utf8') :
       bundle(['features/account/session.js']),
     "const $=id=>document.getElementById(id), app=document.querySelector('main');",
-    // Agrupar las tablas que comparten artistas y títulos para que gzip
-    // pueda reutilizarlos sin añadir solicitudes ni procesarlos al arrancar.
-    bundle(['data/related-releases.js','data/seasonal.js','data/chart-artists.js',
-      'data/chart-global.js','data/youtube.js']),
-    'const SEED = ' + JSON.stringify(catalog) + ';',
-    'const streamSources = ' + JSON.stringify(JSON.parse(source('data/stream-reports.json'))) + ';',
-    'const spotifyTracks = ' + JSON.stringify(JSON.parse(source('data/spotify-tracks.json'))) + ';',
+    `const {${dataNames}} = sonexoCatalog;`,
+    bundle(['data/related-releases.js']),
     'const services = ' + JSON.stringify(config) + ';',
     // Production OAuth is registered only for the canonical origin.
     process.env.VERCEL_ENV==='production' && config.spotifyId
@@ -332,6 +341,7 @@ self.postMessage(textures,textures);`);
       return [path, readFileSync(new URL('./src/' + path, import.meta.url))];
     })),
     'assets/sonexo.js': js,
+    'assets/catalog.js': catalogScript,
     // Older cached pages still request the separate startup script.
     'assets/profile-start.js': profileStart,
     'assets/solar-worker.js': solarWorker,
@@ -346,6 +356,7 @@ self.postMessage(textures,textures);`);
     'assets/mediabunny.js': media,
   };
   files['assets/sonexo.css'] = compact(versionUrls(bundle(styles), files), 'css');
+  files['assets/tv-receiver.css'] = compact(bundle(['features/map/tv-receiver.css']), 'css');
   // Respaldo para los accesos que buscan el icono de Apple en la raíz.
   files['apple-touch-icon.png'] = files['assets/apple-touch-icon.png'];
   files['manifest.webmanifest'] = versionUrls(source('manifest.webmanifest'), files);
@@ -371,7 +382,10 @@ self.postMessage(textures,textures);`);
     assets: {js:fingerprint(js), css:fingerprint(files['assets/sonexo.css'])},
   }, null, 2) + '\n';
   // cleanUrls resuelve /tv directamente, sin reescribir a /index.html.
-  files['tv.html'] = files['index.html'].replace('<head>', '<head>\n    <meta name="robots" content="noindex">');
+  const receiverStyle=versionUrls('<link rel="stylesheet" href="./assets/tv-receiver.css">',files);
+  files['tv.html'] = files['index.html']
+    .replace('<head>', '<head>\n    <meta name="robots" content="noindex">')
+    .replace('</head>', receiverStyle+'\n</head>');
   return files;
 }
 

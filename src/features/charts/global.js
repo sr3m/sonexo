@@ -45,8 +45,8 @@ function chartTrack(entry) {
 }
 // El ranking puede llegar antes que las portadas. Mantener los puestos sin
 // hacer consultas por cada canción ni consumir la rotación de inicio.
-function chartSearchSongs() {
-  return homeChart.tracks.map(entry=>chartTrack(entry)||item({
+function chartSearchSongs(rows=homeChart.tracks) {
+  return rows.map(entry=>chartTrack(entry)||item({
     id:'kworb-'+chartKey(entry),artist:entry.artist,title:'',origin:'kworb',
     tags:[],tracks:[entry.title]
   },entry.title));
