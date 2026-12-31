@@ -289,6 +289,8 @@ After five idle seconds, or five seconds of center playback without camera input
 
 When the next song is a direct connection, its cover moves along the link and merges with the center. The rotating map draws the two covers and their links together in 2D and 3D. The audio fade keeps its own timing, even when the camera slows down. Pause or seek to hold or move the merge with the song.
 
+As the covers meet, the other planets move toward the center one after another, each with its links attached. Particles spiral inward with them. The new song briefly stands alone. Its related songs then move out from the center with their links attached. Once the branches open, particles travel along the curves and resume their counterclockwise orbit. The covers still move when **Particles** is off. Reduced motion skips the animation.
+
 Albums, playlists and Affinity Loop can crossfade compatible previews. With data saver off, Sonexo prepares the next track six seconds before the end. Once the next preview starts, the two overlap for up to three seconds with an equal-power crossfade. The incoming preview keeps its position when it takes over. Devices that restrict volume changes or simultaneous playback may briefly pause between tracks. Apple Music, Spotify and YouTube advance sequentially.
 
 ## Data sources

@@ -1,0 +1,24 @@
+.liquidPair {
+  position: absolute; pointer-events: none; z-index: 1;
+  width: 400%; aspect-ratio: 1; top: calc(-1.5 * var(--s)); left: -150%;
+  contain: layout paint;
+}
+.liquidCover {
+  position: absolute; top: 50%; left: 50%; translate: -50% -50%;
+  width: 25%; aspect-ratio: 1; overflow: hidden; container-type: inline-size;
+  background: linear-gradient(135deg,var(--c1),var(--c2));
+}
+.liquidCover img, .liquidCover .substitute {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+}
+.liquidCover img:not(.ready) { opacity: 0 }
+
+.liquidBridge {
+  position: absolute; top: 50%; left: 50%; width: 32%; aspect-ratio: 1;
+  translate: -50% -50%; filter: blur(7px);
+}
+.liquidBridge .liquidCover { width: 100% }
+.liquidPair > .liquidCover:last-child {
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}

@@ -2,12 +2,104 @@ import {spanishModule} from './localized-module.mjs';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import loopFusion from '../src/features/player/loop-fusion.js';
 const read=name=>readFileSync(new URL('../src/features/'+name+'.js',import.meta.url),'utf8');
 const source=read('player/loop-motion');
-const {loopPose,loopEdge,loopEnvelope,loopMorph}=Function(source+';return {loopPose,loopEdge,loopEnvelope,loopMorph}')();
+const {loopPose,loopEdge,loopEnvelope,loopEase,loopOpening}=Function(source+';return {loopPose,loopEdge,loopEnvelope,loopEase,loopOpening}')();
+const {loopMorph,planetPull,pullRadius}=loopFusion(loopEase);
 const from={x:600,y:350,s:90},to={x:300,y:250,s:170};
 const end=d=>d.match(/[-\d.]+/g).map(Number).slice(-2);
 const start=d=>d.match(/[-\d.]+/g).map(Number).slice(0,2);
+
+test('La contracción empieza y termina por turnos, también con muchos planetas y fragmentos cortos',()=>{
+ for(const count of [1,5,7,19,90]){
+  const at=t=>Array.from({length:count},(_,i)=>pullRadius(t,i,count));
+  assert.ok(at(0).every(r=>r===1));
+  assert.ok(at(1).every(r=>r===0));
+  assert.ok(at(.31).every(r=>r<1));
+  const half=at(.5);
+  assert.ok(half.every((r,i)=>!i||r>half[i-1]));
+  for(let n=1;n<=50;n++){
+   const before=at((n-1)/50);
+   assert.ok(at(n/50).every((r,i)=>r<=before[i]));
+  }
+ }
+ assert.ok(pullRadius(.06,0,7)<1);
+ assert.equal(pullRadius(.06,1,7),1);
+ for(const [f,duration] of [[.95,30],[.9,1]]){
+  assert.ok(Math.abs(loopPose(f,from,to,duration).closing-.5)<1e-8);
+ }
+});
+
+test('Cada curva acompaña sus dos extremos al girar, adelantar y volver atrás',()=>{
+ const style=()=>({removeProperty(k){delete this[k]}});
+ function peer(x,y){
+  const unit={style:style()};
+  return {x,y,unit,el:{style:style(),querySelector:()=>unit}};
+ }
+ const records=[peer(500,250),peer(300,90),peer(100,250),peer(300,410)];
+ const graph={records,loopIndex:0,w:600,h:600,center:to};
+ const edges=records.slice(1).map(({x,y},j)=>({path:j+1,index:j+1,start:-1,end:j+1,
+  d:[300,250,300,250,x,y,x,y],ratio:1}));
+ edges.push({path:4,index:null,start:1,end:2,d:[300,90,200,130,100,250],ratio:1});
+ const wave=planetPull(graph,{edges:[],to},edges,(edge,d)=>{edge.drawn=d});
+ for(const t of [.5,1,.06,.5]){
+  wave.paint({closing:t});
+  const radii=records.slice(1).map(p=>+p.unit.style.scale);
+  if(t===.5)assert.ok(radii[0]<radii[1]&&radii[1]<radii[2]);
+  if(t===1)assert.ok(radii.every(r=>r===0));
+  if(t===.06)assert.ok(radii[0]<1&&radii[1]===1&&radii[2]===1);
+  const end=i=>edges[i-1].drawn.slice(-2);
+  assert.deepEqual(edges[3].drawn.slice(0,2),end(1));
+  assert.deepEqual(edges[3].drawn.slice(-2),end(2));
+  for(const i of [1,2,3]){
+   const [x,y]=records[i].el.style.translate.split(' ').map(parseFloat);
+   const [a,b]=wave.routes.get(i).points.slice(-2);
+   assert.ok(Math.hypot(a+x-end(i)[0],b+y-end(i)[1])<.001);
+  }
+  wave.routes.get(3).points=[300,250,300,290,290,330,270,360];
+ }
+ wave.clear();
+ assert.ok(records.slice(1).every(r=>!r.unit.style.scale&&!r.el.style.translate));
+ assert.deepEqual(edges[2].drawn.slice(-2),[270,360]);
+});
+
+test('Tras la fusión se abre el mapa completo antes de que salga el polvo',()=>{
+ assert.deepEqual(loopOpening(140),{scale:0,flow:0});
+ assert.deepEqual(loopOpening(620),{scale:.5,flow:0});
+ assert.deepEqual(loopOpening(1100),{scale:1,flow:0});
+ assert.deepEqual(loopOpening(2025),{scale:1,flow:.5});
+ assert.deepEqual(loopOpening(2950),{scale:1,flow:1});
+ for(let ms=-100;ms<=3300;ms+=13){
+  const a=loopOpening(ms),b=loopOpening(ms+13);
+  assert(a.scale<=b.scale&&a.flow<=b.flow);
+  if(a.flow>0)assert.equal(a.scale,1);
+ }
+});
+
+test('El zoom no desplaza el origen del despliegue y un cambio de preferencia lo libera',()=>{
+ const wires={style:{}},group={style:{transform:'scale(.6)'}},song={id:'a'};
+ const graph={h:700,center:{y:280},root:song};
+ const plane={classList:{remove(){}},style:{setProperty(){},removeProperty(){}}};
+ const motion={enabled:true},env={graph,motion,plane,zoom:.6,$:()=>wires,loopOn:true,
+  document:{hidden:false},streaming:{},currentSample:song,cur:song,isRunning:()=>true,
+  performance:{now:()=>0},requestAnimationFrame:()=>1,cancelAnimationFrame(){}};
+ const clock=Function(...Object.keys(env),source+';return loopMotion')(...Object.values(env));
+ clock.sync();
+ graph.mounted=new Map([[0,{group}]]);
+ graph.loopReveal={start:300};
+ clock.project('camera',920);
+ assert.equal(group.style.scale,.5);
+ assert.equal(group.style.translate,'0 -21px');
+ assert.equal(wires.style.scale,group.style.scale);
+ assert.equal(wires.style.transformOrigin,'50% 308px');
+ motion.enabled=false;
+ clock.project('sync',930);
+ assert.equal(graph.loopReveal,undefined);
+ assert.equal(group.style.transform,'scale(.6)');
+ for(const key of ['translate','scale','opacity'])assert.equal(group.style[key],'');
+ for(const key of ['scale','transformOrigin'])assert.equal(wires.style[key],'');
+});
 
 test('El volumen y la portada comparten un fundido de tres segundos al terminar la canción',()=>{
  for(const duration of [15,30,90,240,600]){
@@ -147,7 +239,7 @@ test('La estrella, el enlace dorado y el botón siguen el destino de Loop y se r
  check(undefined,-1);
 });
 
-test('El reloj interpola entre avisos del SDK, respeta pausa y movimiento reducido y conserva la llegada durante la carga',()=>{
+test('El reloj interpola entre avisos del SDK, respeta pausa y movimiento reducido y conserva la llegada durante la carga',async()=>{
  function element(){
   const classes=new Set();
   return {
@@ -164,18 +256,19 @@ test('El reloj interpola entre avisos del SDK, respeta pausa y movimiento reduci
  const original=route.d;
  wire.querySelector=()=>route;
  const lines={querySelector:()=>wire,querySelectorAll:()=>[route]};
- const group={querySelector:()=>null},levels=[],peer=element(),beam=element();
+ const group=element(),wires=element(),levels=[],peer=element(),beam=element();
  plane.querySelectorAll=()=>[peer];
  const seed={id:'origen',t:'Una'},next={id:'destino',title:'Otra',artist:'Otro'};
  const graph={
-  centerEl,center:to,bands:[[0]],loopIndex:0,records:[{...from,v:next,parent:-1,el}],
+  h:600,centerEl,center:to,bands:[[0]],loopIndex:0,records:[{...from,v:next,parent:-1,el}],
   mounted:new Map([[0,{lines,group}]])
  };
- let now=10,frame,running=true;
+ let now=10,frame,running=true,loadMask;
  const env={
   graph,plane,stage:{inert:false},loopOn:true,loopSeed:seed,queuedNext:null,cur:seed,currentSample:seed,idleOrbit:{moving:true},
-  $:()=>({setAttribute(){}}),loopCandidate:()=>next,keyOf:v=>v.id,
+  $:id=>id==='wires'?wires:{setAttribute(){}},loopCandidate:()=>next,keyOf:v=>v.id,
   motion:{enabled:true,lights:[beam]},explorer3d:{enabled:false},document:{hidden:false},
+  loadLoopFusion:()=>new Promise(resolve=>{loadMask=resolve}),
   zoom:1,limit:x=>x,layerScale:()=>1,visibleDepth:-1,
   performance:{now:()=>now},requestAnimationFrame:cb=>{frame=cb;return 1},cancelAnimationFrame:()=>{frame=null},
   streaming:{setLoopGain:f=>levels.push(f)},isRunning:()=>running
@@ -224,6 +317,12 @@ test('El reloj interpola entre avisos del SDK, respeta pausa y movimiento reduci
  env.motion.lightFor=i=>i===0?second:null;
  assert.equal(Number(centerEl.style['--loop-out']),.5);
  assert.equal(peer.style.opacity,'0.5000');assert.equal(beam.style.scale,'0.5000');
+ // Sin máscara disponible las portadas reales siguen visibles.
+ assert.equal(el.style['--loop-base'],'1.0000');
+ assert.equal(centerEl.style['--loop-base'],'0.5000');
+ loadMask({default:()=>({loopMorph,renderLiquid:()=>({layer:{remove(){}}})})});
+ await Promise.resolve();
+ controller.seek(.949,30);controller.seek(.95,30);
  assert.equal(el.style['--loop-base'],'0.0000');
  assert.equal(centerEl.style['--loop-base'],'0.0000');
  // Con el mapa en movimiento, el reloj de audio no escribe por segunda
@@ -253,6 +352,7 @@ test('El reloj interpola entre avisos del SDK, respeta pausa y movimiento reduci
  assert.equal(route.d,frozen);
  env.motion.enabled=false;controller.project();
  assert.equal(route.d,original);assert.equal(centerEl.style['--loop-out'],undefined);
+ assert.equal(wires.style.opacity,undefined);
  assert(levels.at(-1)<.5);
  env.motion.enabled=true;controller.seek(.5,30);
  assert.equal(levels.at(-1),1);assert.notEqual(route.d,original);

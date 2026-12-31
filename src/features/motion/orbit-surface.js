@@ -35,7 +35,8 @@ function orbitSurface(stars,cloud,mist,viewport=window){
  function svg(d){
   return Array.isArray(d)?'M'+d[0]+' '+d[1]+'C'+d[2]+' '+d[3]+' '+d[4]+' '+d[5]+' '+d[6]+' '+d[7]:d;
  }
- function readPath(path){return svg(pending.get(path)??path.getAttribute('d'))}
+ function geometry(path){return pending.get(path)??path.getAttribute('d')}
+ function readPath(path){return svg(geometry(path))}
  // Reservar curvas solo para los pocos haces que viajan por la órbita.
  // Al volver al SVG, entregar la posición final al navegador.
  const beams=new Map();
@@ -111,7 +112,7 @@ function orbitSurface(stars,cloud,mist,viewport=window){
   return cached;
  }
  function stroke(path,color,width,alpha){
-  const d=pending.get(path)??path.getAttribute('d');
+  const d=geometry(path);
   if(!d)return;
   ctx.strokeStyle=color;
   ctx.globalAlpha=alpha*fade;
@@ -297,10 +298,12 @@ function orbitSurface(stars,cloud,mist,viewport=window){
   const scale=.9+.1*zoom**.78,light=.79+.21*zoom**.82;
   const sceneFade=plane.classList.contains('loopFading')?Number(graph.centerEl.style.getPropertyValue('--loop-out')):1;
   ctx.translate(tx,ty);
-  if(flat){
+  const reveal=graph.loopReveal;
+  if(flat||reveal?.scale<1){
    const cy=h/2+(graph.center.y-h/2)*zoom;
    ctx.translate(w/2,cy);
-   ctx.transform(...flat,0,0);
+   if(reveal?.scale<1)ctx.scale(reveal.scale,reveal.scale);
+   if(flat)ctx.transform(...flat,0,0);
    ctx.translate(-w/2,-cy);
   }
   ctx.lineCap='round';
@@ -337,7 +340,7 @@ function orbitSurface(stars,cloud,mist,viewport=window){
    if(!light.isConnected){beams.delete(light);continue}
    const i=Number(light.dataset.routeIndex);
    const depth=graph.records?.[i]?.depth;
-   fade=sceneFade*(graph.mounted.get(depth)?.alpha??1);
+   fade=sceneFade*(reveal?.beams??1)*(graph.mounted.get(depth)?.alpha??1);
    if(!fade)continue;
    if(flat)flatBand(depth);
    glint(light,d,i===graph.leader?'#ffba40':red);
@@ -350,5 +353,5 @@ function orbitSurface(stars,cloud,mist,viewport=window){
   if(failed)return;
   try{draw(paths,yaw,pitch,flat,detail)}catch{failed=true;clear()}
  }
- return {clear,paint,personalSky,track,defer,readPath,get active(){return !!sheet}};
+ return {clear,paint,personalSky,track,defer,readPath,geometry,get active(){return !!sheet}};
 }

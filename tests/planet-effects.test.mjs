@@ -1,8 +1,53 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bendGrain,collisionPath,dominantTint,flatRing,grain,grainCount,grainPhase,ringPoint} from '../src/features/motion/planet-effects.js';
+import {bendGrain,collisionPath,contractDust,dominantTint,dustCurve,dustFlight,flatRing,grain,grainCount,grainPhase,ringPoint,travelDust} from '../src/features/motion/planet-effects.js';
 
 const near=(a,b)=>assert.ok(Math.hypot(a.x-b.x,a.y-b.y)<1e-6,JSON.stringify({a,b}));
+
+test('Both sides of the particle stream contract to the cover even off the viewport center',()=>{
+ for(const center of [{x:0,y:0},{x:350,y:217}])for(const lane of [-1,0,1]){
+  let previous=Infinity;
+  for(let i=100;i>=0;i--){
+   const p={x:312,y:490};
+   contractDust(p,center.x,center.y,i/100,lane);
+   if(i===100)near(p,{x:312,y:490});
+   if(i===0)near(p,center);
+   const distance=Math.hypot(p.x-center.x,p.y-center.y);
+   assert.ok(distance<previous);
+   previous=distance;
+  }
+ }
+});
+
+test('Particles use the displayed cubic in the local 2D plane and the projected 3D scene',()=>{
+ const center={x:300,y:250},d='M300 250C350 255 550 345 600 350';
+ const xyz=[300,250,350,255,550,345,600,350];
+ for(const [space,from,mid,to] of [
+  [true,center,{x:450,y:300},{x:600,y:350}],
+  [false,{x:0,y:0},{x:75,y:25},{x:150,y:50}]
+ ]){
+  const curve=dustCurve(d,center,.5,space);
+  assert.deepEqual(curve,dustCurve(xyz,center,.5,space));
+  for(const [t,point] of [[0,from],[.5,mid],[1,to]]){
+   const p={x:-30,y:80};
+   travelDust(p,curve,t,0,0);
+   near(p,point);
+  }
+  const orbit={x:234,y:35},p={...orbit};
+  travelDust(p,curve,1,-.86,1);
+  near(p,orbit);
+ }
+ assert.equal(dustCurve('M0 0',center,.5,false),undefined);
+});
+
+test('Each stream joins the counterclockwise arc including across phase zero',()=>{
+ const routes=[.02,.41,.78].map(phase=>({phase}));
+ for(const [phase,index,arc] of [[.99,0,.03],[.01,0,.01],[.40,1,.01],[.42,2,.36],[.78,2,0]]){
+  const flight=dustFlight(routes,phase);
+  assert.equal(flight.route,routes[index]);
+  assert.ok(Math.abs(flight.arc-arc)<1e-8);
+ }
+});
 
 test('Asteroids meet at their visible rims, separate and conserve normal momentum',()=>{
  let seed=75;
