@@ -3,6 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const source=readFileSync(new URL('../src/features/motion/idle-orbit.js',import.meta.url),'utf8');
+function pointerOn(selector,pointerId=1){
+ const target={closest:query=>query.split(',').some(s=>s.trim()===selector)?target:null};
+ return {pointerId,target};
+}
 
 function setup(space=false,sample={id:'song',t:'A'},project=null,PerformanceObserver){
  const events={},timers=new Map(),frames=new Map(),camera={ms:0,pitch:0,shear:0};
@@ -165,12 +169,19 @@ test('Las lunas enfocadas giran enseguida sin despertar la cámara y respetan la
  step(7000);assert.equal(requests(),0);
  events.pointerdown(peek);check('running');
  events.pointerup(peek);check('running');
- events.pointerdown({pointerId:1});check('paused');
+ for(const id of ['#volumeButton','#volumeLevel','#muteAudio','#out','#orbitSky','.moonPlay']){
+  const event=pointerOn(id);
+  events.pointerdown(event);check('running');
+  events.input(event);events.changed();check('running');
+  events.pointerup(event);check('running');
+ }
+ events.pointerdown(pointerOn('#orbitPlanets [data-point]'));check('paused');
  events.pointerup({pointerId:1});check('running');
- events.pointerdown({pointerId:2});events.pointerdown({pointerId:3});check('paused');
+ events.pointerdown(pointerOn('#orbitSun',2));events.pointerdown(pointerOn('#orbitSystem .systemCover',3));check('paused');
+ events.pointerup({pointerId:2});check('paused');
  orbit.releaseHeld();check('running');
  events.pointerup({pointerId:3});check('running');
- events.pointerdown({pointerId:4});check('paused');
+ events.pointerdown(pointerOn('#orbitSun',4));check('paused');
  env.motion.backgrounded=true;orbit.visibility(true);orbit.releaseHeld();check('paused');
  env.motion.backgrounded=false;orbit.visibility(false);check('running');
  view.canMove=false;orbit.activity();check('paused');
@@ -780,10 +791,10 @@ for(const space of [false,true])test('Ver siguiente canción conserva el giro y 
  assert(env.graph.planetTime>t);
 });
 
-test('Mi Órbita sigue girando al abrir y cerrar la ficha de la siguiente canción',()=>{
- const {orbit,step,events,env}=setup(true);
- const view={count:6,canMove:true,playing:true,time:0,advance(dt){this.time+=dt},draw(){}};
- orbit.play(env.youtubePlayback,true);
+for(const playing of [false,true])test('Mi Órbita conserva la espera y el giro al ajustar controles '+(playing?'con música':'sin música'),()=>{
+ const {orbit,step,events,env,pending}=setup(true);
+ const view={count:6,canMove:true,playing,time:0,advance(dt){this.time+=dt},draw(){}};
+ orbit.play(env.youtubePlayback,playing);
  orbit.setPersonal(view);
  const code=readFileSync(new URL('../src/features/account/orbit.js',import.meta.url),'utf8');
  const start=code.lastIndexOf("document.addEventListener('click'");
@@ -793,16 +804,28 @@ test('Mi Órbita sigue girando al abrir y cerrar la ficha de la siguiente canci�
  Function('root','document','active','activity','idleOrbit','queueMicrotask','inspect','hovered',focus)(
   root,env.document,()=>true,orbit.activity,orbit,fn=>fn(),()=>{},null);
  Function('document','active','activity','idleOrbit',click)(env.document,()=>true,orbit.activity,orbit);
- step(5000);
- for(let i=0;i<30;i++)step(100);
- for(const id of ['#peekNext','#peekNext','#nextSongInfo']){
+ const slider=pointerOn('#volumeLevel');
+ step(4700);events.pointerdown(slider);events.input(slider);events.keydown(slider);events.wheel(slider);
+ step(300);step(100);
+ assert.ok(view.time>0,'El control pulsado no debe aplazar el inicio');
+ events.pointerup(slider);
+ for(const id of ['#peekNext','#nextSongInfo','#volumeButton','#volumeLevel','#muteAudio','#seek','#orbitPlay','#orbitSky']){
   const before=view.time;
-  const e={pointerId:3,target:{closest:selector=>selector.split(',').some(s=>s.trim()===id)}};
+  const e=pointerOn(id,3);
   events.pointerdown(e);env.document.activeElement=e.target;events.focusout();
+  events.input(e);step(100);
+  assert(view.time>before,'El giro debe continuar durante la pulsación en '+id);
+  const during=view.time;
   events.pointerup(e);events.click(e);
   step(100);
-  assert(view.time>before,'El clic no debe reiniciar los cinco segundos de espera');
+  assert(view.time>during,'El clic no debe reiniciar los cinco segundos de espera en '+id);
  }
+ const sun=pointerOn('#orbitSun'),paused=view.time;
+ events.pointerdown(sun);events.changed();step(6000);
+ assert.equal(view.time,paused);assert.equal(pending(),0);
+ events.pointerup(sun);events.click(sun);step(4999);
+ assert.equal(view.time,paused);
+ step(1);step(100);assert.ok(view.time>paused);
 });
 
 test('Discover hands the camera to the browser without leaving a pending frame',()=>{
@@ -814,8 +837,14 @@ test('Discover hands the camera to the browser without leaving a pending frame',
  assert.equal(view.draws,1);
  assert.equal(layer.playState,'running');
  assert.equal(pending(),0);
- events.pointerdown({pointerId:1});
- assert.equal(layer.playState,'paused');
+ events.pointerdown(pointerOn('#volumeLevel'));
+ assert.equal(layer.playState,'running');
+ for(const selector of ['#orbitWires .planetDots','#orbitWires .orbitDots']){
+  events.pointerdown(pointerOn(selector,2));
+  assert.equal(layer.playState,'paused');
+  events.pointercancel({pointerId:2});
+  assert.equal(layer.playState,'running');
+ }
  events.pointerup({pointerId:1});
  step(7000);
  assert.equal(layer.playState,'running');
@@ -823,6 +852,8 @@ test('Discover hands the camera to the browser without leaving a pending frame',
  view.moonAnimations=null;
  orbit.sync();
  assert.equal(pending(),1);
+ step(100);
+ assert.equal(view.draws,2,'Volver de Descubrir debe mover la cámara sin otra espera');
 });
 
 for(const space of [false,true])test('El mapa '+(space?'3D':'2D')+' supera el límite inicial del teléfono y regula el detalle alrededor de 50 fps',()=>{

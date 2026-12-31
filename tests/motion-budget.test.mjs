@@ -192,6 +192,17 @@ test('La estrella fugaz se conserva en todos los temas y en Descubrir sin ilumin
   [[0,0],[364,.26],[780,.1],[1235,0]]);
 });
 
+test('Durante el giro, la cámara y las capas aplican juntos el cambio de movimiento reducido',()=>{
+ const {reduced,motion,app}=fixture();
+ let reads=0;
+ Object.defineProperty(reduced,'matches',{get(){reads++;return true}});
+ motion.setOrbit(true);
+ assert.ok(motion.enabled&&app.classList.contains('flowing'));
+ assert.equal(reads,0,'Un cuadro no debe consumir el cambio antes del evento');
+ reduced.emit();
+ assert.ok(!motion.enabled&&!app.classList.contains('flowing'));
+});
+
 test('El pulso de la canción en móvil respeta el movimiento reducido, el ahorro y los equipos limitados',()=>{
  const f=fixture({mobile:true});
  assert(f.app.classList.contains('songPulse'));

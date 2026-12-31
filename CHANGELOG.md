@@ -4,6 +4,7 @@
 
 ## Pending changes
 
+- **Minor** Preserve the listening level on unmetered players and gently match compatible previews to their measured average loudness.
 - **Minor** Keep YouTube intros audible and crossfade compatible previews in albums and playlists as well as Affinity Loop.
 
 ## 1.2.1 · 2026-12-30
@@ -17,7 +18,7 @@
 - **Minor** Fade embedded YouTube videos in and out with a separate Playback switch and preserve the listening level across tracks.
 - **Minor** Steady the Sun during My Orbit zoom, soften its rays and slow the surface rotation while keeping the plasma arcs in motion.
 - **Minor** Keep the volume slider and mute button above the lyrics when YouTube is docked on desktop.
-- **Minor** Preserve the listening level on unmetered players and gently match compatible previews to their measured average loudness.
+- **Minor** Keep My Orbit moving through volume and zoom adjustments, clicks on empty sky and hovering over moons.
 
 ## 1.2.0 · 2026-12-25
 
