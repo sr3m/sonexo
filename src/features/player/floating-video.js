@@ -1,7 +1,7 @@
 // Solo se mueve la superficie visible. El iframe nunca cambia de padre.
 const floatingVideo=(()=>{
  const dock=$('youtubeDock'),group=$('mediaDock'),handle=$('youtubeDrag'),restore=$('youtubeMaximize');
- let active=false,drag=null,layoutFrame=0,temporary=false;
+ let active=false,drag=null,layoutFrame=0,shared=false;
  const positions=new Map();
  const desktop=window.matchMedia?.('(min-width:681px) and (min-height:501px)');
  const reader=$('lyricDock'),transport=$('transportDock'),player=$('player');
@@ -20,7 +20,7 @@ const floatingVideo=(()=>{
  function applySize(el,size){
   if(!size){
    // El ancho automático acompaña a la barra mientras no se redimensione a mano.
-   const width=el===reader&&free&&(dock.hidden?player:transport)?.offsetWidth;
+   const width=el===reader&&free&&(transport?.offsetWidth||player?.getBoundingClientRect?.().width);
    if(width)el.style.width=width+'px';
    else el.style.removeProperty('width');
    el.style.removeProperty('height');return;
@@ -82,21 +82,23 @@ const floatingVideo=(()=>{
   }
  }
  function layout(){
-  detached=!!(desktop?.matches&&active&&!temporary);
-  // En el teléfono la miniatura ocupa el lugar de la portada. Al abrir
-  // un panel temporal el visor sale de la barra para seguir visible.
-  inPlayer=!!(transport&&desktop&&!desktop.matches&&active&&!temporary);
+  // Mientras el panel ocupa parte de la pantalla, acoplar el mismo visor.
+  // Conservar la elección del oyente para cuando vuelva al mapa.
+  const mini=shared&&desktop ? !desktop.matches : active;
+  detached=!!(desktop?.matches&&mini);
+  inPlayer=!!(transport&&desktop&&!desktop.matches&&mini);
   dock.classList.toggle('detached',detached);
-  dock.classList.toggle('floating',active&&!detached);
+  dock.classList.toggle('floating',mini&&!detached);
   dock.classList.toggle('inPlayer',inPlayer);
+  restore.hidden=!mini;
   if(!desktop)return;
-  free=desktop.matches&&!active&&!reader.hidden&&(dock.hidden||!!$('youtubeFrame').querySelector('iframe'));
+  free=desktop.matches&&!mini&&!reader.hidden&&(shared||dock.hidden||!!$('youtubeFrame').querySelector('iframe'));
   reader.classList.toggle('freeLyrics',free);
-  applySize(reader,free&&sizes.get(reader));
+  applySize(reader,free&&!shared&&sizes.get(reader));
   applySize(group,detached&&!reader.hidden&&sizes.get(group));
   const grip=$('lyricDrag');
-  if(grip)grip.disabled=!(free||detached);
-  if(!free)reader.style.removeProperty('transform');
+  if(grip)grip.disabled=shared||!(free||detached);
+  if(!free||shared)reader.style.removeProperty('transform');
   if(detached||free||inPlayer)dock.style.removeProperty('transform');
   if(!detached&&group?.style.transform&&!group.offsetWidth)group.style.removeProperty('transform');
  }
@@ -106,7 +108,6 @@ const floatingVideo=(()=>{
   return detached||(!active&&group?.offsetWidth)?group:dock;
  }
  function mode(el=surface()){
-  if(temporary)return 'panel';
   if(free)return 'lyrics';
   if(detached)return reader.hidden?'detached':'paired';
   if(active)return 'mini';
@@ -119,22 +120,13 @@ const floatingVideo=(()=>{
   const left=viewport?.offsetLeft||0,top=viewport?.offsetTop||0;
   const x=left+inset('left');
   let y=top+inset('top');
-  let bottom=top+(viewport?.height??window.innerHeight)-inset('bottom');
-  let right=left+(viewport?.width??window.innerWidth)-inset('right');
+  const bottom=top+(viewport?.height??window.innerHeight)-inset('bottom');
+  const right=left+(viewport?.width??window.innerWidth)-inset('right');
   // El logo y las flechas se mueven entre la cabecera y la barra móvil.
   // Medir al abrir, redimensionar o empezar un gesto, nunca al arrastrar.
-  if(active&&!inPlayer){
+  if(detached){
    const nav=$('home')?.closest?.('header,.bottom')?.getBoundingClientRect();
    if(nav?.height&&nav.bottom+8+el.offsetHeight<=bottom)y=Math.max(y,nav.bottom+8);
-  }
-  if(active&&!temporary&&window.innerHeight<=500&&window.innerWidth>window.innerHeight){
-   const reader=$('lyricDock');
-   if(reader&&!reader.hidden){
-    const edge=reader.getBoundingClientRect().left;
-    if(edge>x+el.offsetWidth)right=Math.min(right,edge-4);
-    const transport=player?.getBoundingClientRect?.();
-    if(transport)bottom=Math.min(bottom,transport.top-4);
-   }
   }
   const width=Math.max(0,right-el.offsetWidth-x);
   const height=Math.max(0,bottom-el.offsetHeight-y);
@@ -166,7 +158,9 @@ const floatingVideo=(()=>{
   // contiene el video y los controles es la referencia de la letra.
   const bar=area.origin||player?.getBoundingClientRect?.();
   if(!bar?.width)return place(area,{x:.5,y:.5});
-  place(area,pointAt(area,bar.left+(bar.width-area.miniW)/2,bar.top-area.miniH-12));
+  // Dentro del visor las traslaciones se aplican antes del zoom de TV.
+  const width=area.origin?transport.offsetWidth:bar.width;
+  place(area,pointAt(area,bar.left+(width-area.miniW)/2,bar.top-area.miniH-12));
  }
  // La miniatura nace fuera de los controles.
  function defaultMini(area){
@@ -178,7 +172,12 @@ const floatingVideo=(()=>{
   }
   place(area,pointAt(area,left,Math.max(area.y,top)));
  }
- function positionSurface(opening=false){
+ function positionSurface(){
+  if(shared){
+   // Con video, el lector ya está anclado a la cuadrícula de la barra.
+   if(free&&!transport.offsetWidth)defaultLyrics(bounds());
+   return;
+  }
   // Al abrir la letra debajo del video, respetar la posición del visor
   // sin sobrescribirla al mover la ventana conjunta.
   if(detached){
@@ -189,8 +188,7 @@ const floatingVideo=(()=>{
   }
   const area=bounds(),point=positions.get(mode(area.el));
   if(area.el===group)dock.style.removeProperty('transform');
-  if(temporary&&opening)move(area,area.x,area.y);
-  else if(point)place(area,point);
+  if(point)place(area,point);
   else if(free)defaultLyrics(area);
   else if(active)defaultMini(area);
   else area.el.style.removeProperty('transform');
@@ -298,18 +296,27 @@ const floatingVideo=(()=>{
   window.visualViewport?.[method]('resize',resize);
   window.visualViewport?.[method]('scroll',resize);
  }
- function set(on,transient=false){
-  if(on===active&&temporary===(on&&transient))return;
-  active=on;temporary=on&&transient;
+ function sharePanel(on){
+  // Un submenú más ancho puede desplazar la barra sin redimensionarla.
+  if(shared===on){if(on&&free)positionSurface();return}
+  cancel();
+  shared=on;
+  transport.classList.toggle('panelPlayer',on);
+  layout();
+  // Un desplazamiento sin cambio de ancho no dispara ResizeObserver.
+  if(!inPlayer&&(!dock.hidden||free))positionSurface();
+ }
+ function set(on){
+  if(on===active)return;
+  active=on;
   cancel();
   if(layoutFrame)cancelAnimationFrame(layoutFrame);
   layoutFrame=0;
   layout();
-  restore.hidden=!on;
   dock.style.removeProperty('transform');
   if(!group)listen(on);
   if(inPlayer)return;
-  if(on)positionSurface(true);
+  if(on)positionSurface();
   else if(free)resize();
   else if(group&&positions.has(mode()))positionSurface();
  }
@@ -323,7 +330,7 @@ const floatingVideo=(()=>{
  desktop?.addEventListener?.('change',()=>{
   labels();
   // El modo acoplado corresponde a botones distintos en cada interfaz.
-  if(!temporary&&!dock.hidden&&$('youtubeFrame').querySelector('iframe'))set(!desktop.matches);
+  if(!dock.hidden&&$('youtubeFrame').querySelector('iframe'))set(!desktop.matches);
   resize();
  });
  if(group){
@@ -339,6 +346,6 @@ const floatingVideo=(()=>{
    if(desktop&&player)observer.observe(player);
   }
  }
- return {show,set,switchSide,bindLyrics,closeLyrics,resize,labels,
-  get active(){return active},get inPlayer(){return inPlayer},get interacting(){return !!(drag||sizing)}};
+ return {show,set,sharePanel,switchSide,bindLyrics,closeLyrics,resize,labels,
+  get shared(){return shared},get active(){return shared?inPlayer:active},get inPlayer(){return inPlayer},get interacting(){return !!(drag||sizing)}};
 })();

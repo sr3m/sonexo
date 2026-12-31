@@ -23,7 +23,7 @@ function setup(expanded=false,bar=null,desktop=false){
  if(desktop){
   const layout={matches:desktop===true,addEventListener:(name,fn)=>events.set(name,fn)};
   window.matchMedia=()=>layout;
-  nodes.transportDock={};
+  nodes.transportDock={classList:{toggle(k,v){this[k]=v}}};
   nodes.stage={style:{...dock.style}};
   nodes.youtubeSize={setAttribute(){}};
   nodes.youtubeMaximize.setAttribute=()=>{};
@@ -345,38 +345,60 @@ test('Minimizar en móvil acopla el visor a la izquierda sin desplazar el mapa y
  assert(nodes.youtubeMaximize.hidden);
 });
 
-test('Un panel temporal deja arrastrar el video y lo devuelve a la barra del teléfono al cerrar',()=>{
- const {api,classes,dock,window,nodes,handle,point,frames,where}=setup(true,null,'phone');
- Object.assign(window,{innerWidth:390,innerHeight:844});
- nodes.mediaDock.offsetWidth=0;
- api.set(true);
- api.set(true,true);
- assert(api.active&&!api.inPlayer&&classes.has('floating'));
- assert.match(dock.style.transform,/translate3d/);
- handle.onpointerdown(point(20,54));
- handle.onpointerup(point(100,84));
- for(const fn of frames)fn();
- assert(!api.inPlayer);
- assert.deepEqual(where(),{left:84,top:74});
- api.set(true);
- assert(api.inPlayer&&classes.has('inPlayer'));
- assert.equal(dock.style.transform,undefined);
- api.set(true,true);
- assert.deepEqual(where(),{left:4,top:44});
+test('El menú mantiene la miniatura en la barra y recuerda si el video estaba ampliado',()=>{
+ for(const mini of [true,false]){
+  const {api,classes,dock,window,nodes,paint}=setup(true,null,'phone');
+  Object.assign(window,{innerWidth:390,innerHeight:844});
+  nodes.mediaDock.offsetWidth=0;
+  api.set(mini);
+  api.sharePanel(true);
+  assert(api.active&&api.inPlayer&&classes.has('inPlayer'));
+  assert.equal(dock.style.transform,undefined);
+  assert(nodes.transportDock.classList.panelPlayer);
+  Object.assign(window,{innerWidth:844,innerHeight:390});
+  api.resize();paint();
+  api.sharePanel(true); // Entrar en otro nivel no reemplaza la selección.
+  assert(api.inPlayer&&nodes.lyricDrag.disabled);
+  api.sharePanel(false);
+  assert.equal(api.inPlayer,mini);
+  assert.equal(nodes.youtubeMaximize.hidden,!mini);
+  assert(!nodes.transportDock.classList.panelPlayer);
+ }
 });
 
-test('Al abrir un panel la miniatura deja libres el logo y las dos flechas, también después de girar',()=>{
- const {api,nodes,window,where,paint,handle,point}=setup(true,null,'phone');
- let bottom=58;
- nodes.home={closest:()=>({getBoundingClientRect:()=>({height:54,bottom})})};
- nodes.mediaDock.offsetWidth=0;
- api.set(true,true);
- assert.equal(where().top,66);
- handle.onpointerdown(point(24,75));
- handle.onpointerup(point(34,0));
- assert.equal(where().top,66);
- bottom=93;
- Object.assign(window,{innerWidth:390,innerHeight:844});
- api.resize();paint();
- assert.equal(where().top,101);
+test('El menú ancla la letra sobre la barra sin perder el tamaño o la posición elegidos',()=>{
+ const bar={left:245,width:650,top:748};
+ const {api,dock,nodes,paint,point}=setup(true,{get offsetWidth(){return bar.width},getBoundingClientRect:()=>bar},true);
+ const {lyricDock:reader,lyricDrag:grip,corner}=nodes;
+ dock.hidden=true;
+ Object.defineProperty(reader,'offsetWidth',{get(){return parseFloat(this.style.width)}});
+ api.bindLyrics(grip);paint();
+ grip.onpointerdown(point(255,336));grip.onpointerup(point(125,125));
+ corner.onkeydown({key:'ArrowLeft',preventDefault(){},stopPropagation(){}});
+ const saved=reader.getBoundingClientRect();
+ assert.equal(reader.offsetWidth,662);
+ bar.left=25;
+ api.sharePanel(true);
+ assert(grip.disabled);
+ assert.deepEqual(reader.getBoundingClientRect(),{left:25,top:326});
+ assert.equal(reader.offsetWidth,650);
+ bar.left=245;
+ api.sharePanel(false);
+ assert(!grip.disabled);
+ assert.deepEqual(reader.getBoundingClientRect(),saved);
+ assert.equal(reader.offsetWidth,662);
+});
+
+test('Un video separado vuelve a su posición después de cerrar el menú',()=>{
+ const {api,group,nodes,handle,point,classes}=setup(true,null,true);
+ nodes.lyricDock.hidden=true;
+ api.set(true);
+ group.style.transform='translate3d(600px,200px,0)';
+ handle.onpointerdown(point(610,210));handle.onpointerup(point(460,180));
+ const saved=group.getBoundingClientRect();
+ api.sharePanel(true);
+ assert(!classes.has('detached')&&!api.active);
+ api.sharePanel(false);
+ assert(classes.has('detached')&&api.active);
+ assert.deepEqual(group.getBoundingClientRect(),saved);
 });

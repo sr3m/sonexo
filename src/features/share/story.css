@@ -81,8 +81,15 @@
 @media (min-width: 790px), (min-width: 600px) and (max-height: 500px) {
   #backdrop #panel:has(.storyComposer) { width: min(790px,97vw); max-width: none }
   .storyComposer { grid-template-columns: minmax(0,1fr) minmax(280px,1fr); align-items: center; gap: 18px }
+  /* La vista previa necesita su propia fila si el reproductor estrecha el panel. */
+  body:has(#transportDock.panelPlayer) .storyComposer {
+    grid-template-columns: repeat(auto-fit,minmax(min(100%,280px),1fr));
+  }
   .storyFrame { width: min(100%,max(138px,56.25dvh - 74px)) }
   .storyControls { gap: 13px }
+}
+@media (min-width: 1440px) and (min-height: 501px) {
+  :root:not(.tvView) body:has(#transportDock.panelPlayer):has(.storyComposer) { --panel-space: 790px }
 }
 @media (max-height: 500px) {
   #panel:has(.storyComposer) .panelHead { padding-block: 4px }
