@@ -161,8 +161,12 @@ const loopMotion=(()=>{
  }
  let duration=0,reportedAt=0,rate=1,running=false,arriving=false;
  let gain=1,baseVolume,lastVolume,locked=false;
- function applyGain(factor){
-  if(gain===factor)return;
+ // YouTube comparte el reloj del bucle también en canciones sueltas y listas.
+ // Al desactivar sus fundidos, solo continúa la animación de las portadas.
+ const clockActive=()=>loopOn||streaming?.fadeTracks;
+ function applyGain(factor,force=false){
+  if(streaming?.fadeTracks===false)factor=1;
+  if(!force&&gain===factor)return;
   gain=factor;
   if(streaming){
    try{streaming.setLoopGain?.(factor)?.catch?.(()=>{})}catch{}
@@ -361,7 +365,7 @@ const loopMotion=(()=>{
  }
  function tick(now){
   frame=0;
-  if(!loopOn||held||!isRunning()||offscreen())return;
+  if(!clockActive()||held||!isRunning()||offscreen())return;
   if(motion.saving&&gain===1){
    if(now<nextFrame-1){frame=requestAnimationFrame(tick);return}
    const interval=1000/30;
@@ -370,7 +374,7 @@ const loopMotion=(()=>{
   project('clock',now);
  }
  function project(source,now=performance.now()){
-  if(!loopOn||streaming?.service==='spotify'){release();return}
+  if(!clockActive()||streaming?.service==='spotify'){release();return}
   if(held){paint(1);return}
   const f=readPosition(now);
   // Durante el fundido hay dos relojes. La cámara coloca la portada y
@@ -378,7 +382,7 @@ const loopMotion=(()=>{
   // reduce su cadencia, se detiene o aún no tiene una rama enlazada.
   const orbiting=typeof idleOrbit!=='undefined'&&idleOrbit.moving;
   if(source==='camera'&&orbiting&&frame&&binding){paint(f);return}
-  const fade=loopEnvelope(f,duration,arriving);
+  const fade=loopEnvelope(f,duration,arriving||streaming?.fadeTracks);
   if(fade.incoming===1)arriving=false;
   let factor=fade.gain;
   if(!streaming){
@@ -416,8 +420,10 @@ const loopMotion=(()=>{
   rate=Number.isFinite(speed)&&speed>0?speed:1;
   reportedAt=performance.now();
   loopMotion.onTime?.();
-  if(loopOn&&!held)project('seek',reportedAt);
+  if(clockActive()&&!held)project('seek',reportedAt);
  }
+ // Un visor nuevo necesita la orden inicial aunque el anterior acabara a cero.
+ function fadeIn(){applyGain(0,true)}
  function finish(){
   if(!loopOn)return;
   held=true;progress=1;
@@ -436,7 +442,8 @@ const loopMotion=(()=>{
    loopMotion.onTime?.();
   }
   if(!loopOn||streaming?.service==='spotify'){
-   held=arriving=false;applyGain(1);
+   held=arriving=false;
+   if(!streaming?.fadeTracks)applyGain(1);
   }else if(held){
    // La portada queda en el centro hasta confirmar el audio de destino.
    if(streaming&&arriving&&!loadingSample&&loopSeed?.id!==currentSample?.id)applyGain(0);
@@ -481,7 +488,7 @@ const loopMotion=(()=>{
   if(!following)release();
   project('sync',now);
  }
- return {sync,seek,finish,begin,resetTrack,project,release,reproject,getVolume,setVolume,visibility,
+ return {sync,seek,fadeIn,finish,begin,resetTrack,project,release,reproject,getVolume,setVolume,visibility,
   // El lector comparte el reloj incluso sin Loop y solo escucha mientras está abierto.
   onTime:null,
   get duration(){return duration},

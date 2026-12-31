@@ -1332,6 +1332,43 @@ test('Spotify loop skips an unresolved match and stays on Spotify with automatic
  assert.equal(app.current(),first);
 });
 
+test('YouTube usa el mismo reloj para las listas y Affinity Loop, incluso al cambiar los fundidos',async()=>{
+ for(const loop of [true,false]){
+  const {tracks,playQueue,graph,$,videos,youtubePlayback,syncPlayer}=setup({connected:false,auto:true});
+  const levels=[];
+  youtubePlayback.fadeTracks=true;
+  youtubePlayback.setLoopGain=value=>levels.push(value);
+  youtubePlayback.seek=()=>{};
+  youtubePlayback.play=(v,cb)=>{videos.push({v,cb});cb.fadeIn?.();cb.playing()};
+  graph.records=[{v:tracks[1],depth:0,parent:-1,score:9}];
+  playQueue(tracks,'playlist');
+  if(loop)$('playerLoop').onclick();
+  const first=videos[0].cb;
+  const at=(cb,time,expected)=>{
+   cb.progress(time/180,180);
+   assert(Math.abs(levels.at(-1)-expected)<1e-8);
+  };
+  at(first,0,0);at(first,.375,.5);at(first,.75,1);
+  at(first,177,1);at(first,178.5,.5);
+  first.pause();first.playing();
+  assert(Math.abs(levels.at(-1)-.5)<.01);
+  $('seek').value=40;$('seek').oninput();
+  assert.equal(levels.at(-1),1);
+  at(first,178.5,.5);
+  first.ended();await flush();
+  assert.equal(videos[1].v,tracks[1]);
+  const second=videos[1].cb;
+  at(second,.375,.5);
+  youtubePlayback.fadeTracks=false;syncPlayer();
+  at(second,179,1);
+  youtubePlayback.fadeTracks=true;syncPlayer();
+  at(second,178.5,.5);
+  first.fadeIn();first.progress(.5,180);
+  assert(Math.abs(levels.at(-1)-.5)<1e-8);
+  $('closeAudio').onclick();
+ }
+});
+
 test('A YouTube playlist prepares one next track across pause and resume, without a second player',async()=>{
  const {tracks,playQueue,prepared,stopped,videos,navigator,document,audio}=setup({connected:false,auto:true});
  let loads=0;

@@ -3085,6 +3085,8 @@ The exponent converts a relative amplitude adjustment from decibels. Normal star
 
 The readback and reuse thresholds answer different questions. An error of 0.018 can pass the first check yet exceed the second. When debugging a quantized provider, record both the last command and the level read at the next startup.
 
+**Trace a YouTube fade.** With a master level of 70% and a normalized level of 50%, look at the last 1.5 seconds of a 180-second video. At 178.5 seconds the envelope is halfway down and the embedded player receives 25. At 0.375 seconds into the next video it receives 25 again. The slider stays at 70% throughout. Moving the slider or changing the volume in the video sets a new listening level.
+
 ### Learn from adjustments without learning from fades
 
 Suppose three distinct YouTube tracks have corrections of −2, −3 and +6 dB. A fourth track has no entry. The code selects up to nine recent corrections with the service prefix, sorts the values numerically, then takes the rounded median. The sorted values are −3, −2, +6. The new correction is −2 dB.
@@ -4549,6 +4551,10 @@ The [Personal tier](https://developer.spotify.com/personal/documentation/web-api
 Run `node --test tests/spotify*.test.mjs tests/music-shortcuts.test.mjs tests/apple-playback.test.mjs` for simulated sign-in, rejection, renewal, device and playback checks. With approved access, verify a real track beyond preview length, pause, seek, reload and disconnect. The Spotify player does not feed lyrics, story audio or My Orbit listening counts.
 
 ### YouTube and tab changes
+
+**More → Playback → YouTube fades** defaults to on. The local `youtubeFades` preference works independently of autoplay, volume normalization and Affinity Loop. On supported devices, `loopEnvelope` raises the volume over the first 0.75 seconds and lowers it over the last 3 seconds. It caps the two intervals at 15% and 20% of the video duration, respectively. Pausing holds the transition and seeking recalculates it.
+
+For a new video with fades enabled, Sonexo requests playback after setting the initial level. The [YouTube IFrame API](https://developers.google.com/youtube/iframe_api_reference#Changing_the_player_volume) accepts integer percentages. The adapter keeps an audible fade at or above 1% so the autoplay check can still recognize silence. It leaves mute under the listener's control. The active viewer carries the listening level across a track change or Picture-in-Picture transfer. The adapter filters delayed replies to recent volume commands for up to 300 ms. The two videos play sequentially and loading can introduce a gap. Run `node --test tests/youtube-playback.test.mjs tests/youtube-controls.test.mjs tests/player.test.mjs tests/loop-motion.test.mjs tests/volume.test.mjs` to check the transitions.
 
 Affinity Loop, albums and ordered playlists prepare the next YouTube video ID at 40% progress or within 35 seconds of the end. Offline status and data saving block preparation. A confirmed native iOS PiP session can prepare a successor while hidden and before the usual progress thresholds. When possible it switches tracks in the same visible player. A missed end event can be recovered when the player reports that the current video has ended.
 

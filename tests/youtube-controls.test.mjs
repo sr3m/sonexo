@@ -219,26 +219,36 @@ test('El selector del visor permite cambiar a la décima opción y muestra el vi
  assert.deepEqual(calls,[[v,'ID9'],[0,1,false,true]]);
 });
 
-test('La reproducción automática y continua están activas de inicio y recuerdan las preferencias',()=>{
+test('YouTube recuerda los fundidos, la reproducción automática y la continua por separado',()=>{
  const {env,$,saved}=page();
  delete saved.youtubeAutoplay;
  const calls=[];
- const service={supportsContinuous:true,setContinuous:on=>{calls.push(on);saved.youtubeContinuous=on?'on':'off'}};
- const init=()=>Function(...Object.keys(env),'youtubePlayback',code+';return automaticVideo')(...Object.values(env),service);
+ let synced=0;
+ const service={supportsContinuous:true,setContinuous:on=>{calls.push(on);saved.youtubeContinuous=on?'on':'off'},
+  setFades:on=>saved.youtubeFades=on?'on':'off'};
+ const init=()=>Function(...Object.keys(env),'youtubePlayback','streaming','loopMotion',code+';return automaticVideo')(
+  ...Object.values(env),service,service,{sync(){synced++}});
  const auto=init();
  assert.match(auto.markup(),/id="youtubeAutoplay" checked/);
  assert.match(auto.markup(),/id="youtubeContinuous" checked/);
+ assert.match(auto.markup(),/id="youtubeFades" checked/);
  assert.doesNotMatch(auto.markup(),/youtubeAutoMini|miniventana/i);
  auto.bind();
  const toggle=$('youtubeContinuous');toggle.checked=false;toggle.onchange();
  assert.deepEqual(calls,[false]);assert.match(init().markup(),/id="youtubeContinuous">/);
  auto.set(false);
+ assert.match(init().markup(),/id="youtubeFades" checked/);
+ const fades=$('youtubeFades');fades.checked=false;fades.onchange();
+ assert.equal(synced,1);
  assert.doesNotMatch(init().markup(),/ checked/);
  toggle.checked=true;toggle.onchange();assert.deepEqual(calls,[false,true]);
  assert.match(init().markup(),/id="youtubeContinuous" checked/);
  service.iosPiPControls=true;
  assert.match(init().markup(),/canción afín/);
  service.supportsContinuous=false;assert.doesNotMatch(auto.markup(),/youtubeContinuous/);
+ assert.match(init().markup(),/id="youtubeFades">/);
+ fades.checked=true;fades.onchange();assert.match(init().markup(),/id="youtubeFades" checked/);
+ assert.equal(synced,2);assert.equal(saved.youtubeAutoplay,'off');
 });
 
 test('La apertura automática deja pintar el primer mapa y cede ante una nueva selección',async()=>{

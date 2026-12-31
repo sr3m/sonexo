@@ -272,16 +272,22 @@ const youtubePlayback=(()=>{
   if(!next?.t||preparation?.key!==key(next))cancelPreparation();
   discardHandoff();
   const run=current;
-  current=null;
   if(!run){closePip();return}
   clearWatch(run);release(run);
   // En iOS el iframe con playsinline=0 es dueño de la ventana flotante.
   // Destruirlo al terminar la canción cierra PiP antes de cargar la siguiente.
   const continuing=run.ended&&(nativePip(run)||run.fullscreen&&presentation.isIOS()&&!document.hidden);
   const reuse=next?.t&&(!run.fullscreen||continuing)&&!run.recovering&&!!choice?.standard===run.standard;
+  const reuseWindow=reuse&&pip?.started&&!pip.win.closed&&pip.player.loadVideoById;
+  const reuseFrame=reuse&&run.ready&&run.player?.loadVideoById&&visible(run);
+  // Conservar el nivel de escucha al cambiar de video, sin subir el volumen
+  // entre el final del primero y loadVideoById en el mismo visor.
+  if(run.started&&silent(volumePlayer()))run.intentionalMute=true;
+  if(run.gain<1&&(!fades||!reuseWindow&&!reuseFrame))setLoopGain(1);
+  current=null;
   // La ventana visible ya tiene permiso. Al avanzar la cola, desvincular
   // la pista sin cerrar la ventana ni solicitar otro gesto del usuario.
-  if(reuse&&pip?.started&&!pip.win.closed&&pip.player.loadVideoById){
+  if(reuseWindow){
    cancelPipStart(pip);
    clearInterval(pip.timer);
    pip.run=null;
@@ -292,7 +298,7 @@ const youtubePlayback=(()=>{
    handoff={next:key(next),pip};
   }else{
    closePip();
-   if(!reuse||!run.ready||!run.player?.loadVideoById||!visible(run))return removePlayer(run);
+   if(!reuseFrame)return removePlayer(run);
    bindPip(false);
    // Conservar el reproductor que el usuario ya autorizó. Si el nuevo ID
    // está resuelto, loadVideoById ocurre en el mismo gesto de selección.
@@ -301,6 +307,7 @@ const youtubePlayback=(()=>{
    handoff={next:key(next),slot:run.slot,player:run.player,frame:run.frame,
     silent:run.silent,fullscreen:run.fullscreen,muted:run.intentionalMute};
   }
+  handoff.mix=run.mix;
   const saved=handoff;
   queueMicrotask(()=>{if(handoff===saved)discardHandoff()});
  }
@@ -322,7 +329,7 @@ const youtubePlayback=(()=>{
   // Los dispositivos con volumen físico pueden rechazar el ajuste del SDK.
   // Eso no debe interrumpir playVideo ni dejar el visor sin vigilancia.
   try{player.unMute?.()}catch{}
-  try{if(player.getVolume?.()===0)player.setVolume?.(55)}catch{}
+  try{if(player.getVolume?.()===0&&player.setVolume)writeVolume(player,55)}catch{}
  }
  // El resto del reproductor trabaja en [0,1]. YouTube usa porcentajes
  // enteros y mantiene el silencio separado del nivel guardado.
@@ -330,12 +337,56 @@ const youtubePlayback=(()=>{
   if(pip?.ready)return pip.run===current&&current?pip.player:null;
   return current?.ready?current.player:null;
  }
+ let fades=read('youtubeFades','on')!=='off';
+ function setFades(enabled){
+  fades=enabled;
+  save('youtubeFades',enabled?'on':'off');
+  if(!enabled&&current?.gain<1)setLoopGain(1);
+ }
+ // El iframe confirma las escrituras por mensajes. Durante un fundido puede
+ // devolver un porcentaje anterior. Un cambio ajeno a esas órdenes sí es
+ // un nuevo nivel de escucha y tiene prioridad sobre el de Sonexo.
+ function baseVolume(p){
+  const value=p.getVolume?.();
+  if(!Number.isFinite(value))return;
+  const mix=current.mix;
+  if(mix){
+   if(value===mix.last){mix.pending.clear();return mix.base}
+   if(mix.pending.get(value)>Date.now())return mix.base;
+   current.mix=null;
+  }
+  return limit(value,0,100);
+ }
+ function writeVolume(p,base,force=false){
+  const mix=current.mix??{last:p.getVolume?.(),pending:new Map()};
+  // El cero del SDK significa silencio para la detección de autoplay.
+  // Usar el mínimo audible sin tocar mute ni unMute durante la transición.
+  const level=base?Math.max(1,Math.round(base*(current.gain??1))):0;
+  if(force||mix.last!==level){
+   // Al pasar a PiP, el nuevo visor puede tardar en confirmar el nivel.
+   if(force)mix.pending.set(p.getVolume?.(),Date.now()+300);
+   p.setVolume(level);
+   mix.pending.set(mix.last,Date.now()+300);
+   mix.last=level;
+  }
+  mix.base=base;
+  current.mix=mix;
+ }
+ function setLoopGain(factor){
+  const p=volumePlayer();
+  if(!p?.getVolume||!p.setVolume||!Number.isFinite(factor))return;
+  current.gain=fades?limit(factor,0,1):1;
+  try{
+   const base=baseVolume(p);
+   if(base>0)writeVolume(p,base);
+  }catch{/* El dispositivo puede reservarse el control de volumen. */}
+ }
  function getVolume(){
   const p=volumePlayer();
   if(!p?.getVolume||!p.setVolume)return;
   if(p.isMuted?.())return 0;
-  const value=p.getVolume();
-  if(Number.isFinite(value))return limit(value,0,100)/100;
+  const value=baseVolume(p);
+  if(Number.isFinite(value))return value/100;
  }
  function setVolume(value,automatic=false){
   const p=volumePlayer();
@@ -343,12 +394,12 @@ const youtubePlayback=(()=>{
   const level=Math.round(limit(value,0,1)*100);
   if(automatic){
    if(!level||p.isMuted?.())return false;
-   p.setVolume(level);
+   writeVolume(p,level);
    return true;
   }
   if(level===0&&p.mute)p.mute();
   else{
-   p.setVolume(level);
+   writeVolume(p,level,true);
    if(level>0)p.unMute?.();
   }
   current.intentionalMute=level===0;
@@ -515,10 +566,10 @@ const youtubePlayback=(()=>{
   lastIssue=null;
   choice=null;
   if(handoff&&(handoff.next!==k||!handoff.pip&&!visible(handoff)||!window.YT?.Player))discardHandoff();
-  const reuse=handoff?.pip?null:handoff;handoff=null;
+  const reuse=handoff?.pip?null:handoff,mix=handoff?.mix;handoff=null;
   // El nuevo intento es dueño del visor desde antes de la consulta.
   // Cerrar o cambiar de canción durante la búsqueda también lo libera.
-  const run=current={key:k,standard,title:v.title,cb};
+  const run=current={key:k,standard,title:v.title,cb,mix};
   if(reuse)Object.assign(run,{slot:reuse.slot,frame:reuse.frame,player:reuse.player});
   soundControl(false);
   const failed=failedIds(v);
@@ -597,7 +648,7 @@ const youtubePlayback=(()=>{
    run.intentionalMute=!!(transfer?.muted||previous?.muted);
    run.lastTime=transfer?start:null;
    run.advanced=false;
-   soundControl(run.silent);
+   soundControl(run.silent&&!run.intentionalMute);
    // Solo el iframe vigente puede cambiar la cola o el estado de Sonexo.
    const alive=()=>current===run&&run.id===id&&run.frame===frame&&!run.recovering;
    const frame=run.frame=previous?.frame||document.createElement('iframe');
@@ -613,7 +664,7 @@ const youtubePlayback=(()=>{
     if(!alive()||run.ended||!run.ready||fullscreen===run.fullscreen||!presentation.isIOS())return;
     const seconds=parseInt(externalUrl(run).searchParams.get('t'))||0;
     let volume;
-    try{volume=run.player.getVolume?.()}catch{}
+    try{volume=baseVolume(run.player)}catch{}
     const muted=run.intentionalMute||silent(run.player);
     const paused=run.paused||playerState(run.player)===2;
     if(fullscreen)maximize();
@@ -646,6 +697,11 @@ const youtubePlayback=(()=>{
     cb.options(rows,id);
    }
    const buffering=()=>{if(alive())cb.ready?.('Cargando video de YouTube…','Loading YouTube video…')};
+   function prepareLevel(){
+    if(cb.fadeIn)cb.fadeIn();
+    else if(run.mix)setLoopGain(1);
+    cb.level?.(id);
+   }
    if(transfer&&!run.paused)buffering();
    // Si el navegador exige un gesto, esperar sin avanzar en silencio.
    const requestTap=()=>{
@@ -779,11 +835,11 @@ const youtubePlayback=(()=>{
      if(transfer){
       bindPip(true);
       try{
-       if(Number.isFinite(transfer.volume))e.target.setVolume?.(transfer.volume);
+       if(Number.isFinite(transfer.volume)&&e.target.setVolume)writeVolume(e.target,transfer.volume,true);
        if(transfer.muted)e.target.mute?.();
       }catch{}
      }
-     if(!transfer)cb.level?.(id);
+     if(!transfer)prepareLevel();
      if(run.paused){
       cb.ready?.('Pulsa ▶ para continuar en YouTube','Press ▶ to resume YouTube');
       return;
@@ -794,6 +850,11 @@ const youtubePlayback=(()=>{
      if(alive())whenVisible(run,()=>{
       if(!run.intentionalMute)soundOn(e.target);
       run.monitor();
+      if(!transfer&&cb.fadeIn){
+       e.target.playVideo();
+       checkGesture();
+       return;
+      }
       // autoplay=1 ya puede estar arrancando. No enviar dos órdenes
       // simultáneas, sobre todo al cargar un iframe en Safari.
       if(!e.target.getPlayerState){e.target.playVideo();return}
@@ -908,7 +969,7 @@ const youtubePlayback=(()=>{
     bindPip(true);
     buffering();
     run.watchdog=setTimeout(timedOut,14000);
-    cb.level?.(id);
+    prepareLevel();
     try{pip.player.loadVideoById(selection)}catch{closePip(true)}
     return;
    }
@@ -920,7 +981,7 @@ const youtubePlayback=(()=>{
      buffering();
      if(alive())whenVisible(run,()=>{
       if(!run.intentionalMute)soundOn(run.player);
-      cb.level?.(id);
+      prepareLevel();
       run.monitor();run.player.loadVideoById(selection);checkGesture();
      });
      return;
@@ -932,7 +993,8 @@ const youtubePlayback=(()=>{
    }
    whenVisible(run,()=>{
     try{
-     const opts=new URLSearchParams({enablejsapi:'1',playsinline:'1',autoplay:'1',origin:location.origin,controls:'1'});
+    // Fijar el primer nivel antes de pedir Play evita un arranque a todo volumen.
+    const opts=new URLSearchParams({enablejsapi:'1',playsinline:'1',autoplay:cb.fadeIn?'0':'1',origin:location.origin,controls:'1'});
      if(transfer){
       opts.set('playsinline',run.fullscreen?'0':'1');
       opts.set('autoplay',run.paused||transfer.muted?'0':'1');
@@ -1013,8 +1075,8 @@ const youtubePlayback=(()=>{
  function transferVolume(from,to){
   // Un visor puede permitir reproducción pero bloquear el control de volumen.
   try{
-   const value=from.getVolume?.();
-   if(Number.isFinite(value))to.setVolume?.(value);
+   const value=baseVolume(from);
+   if(Number.isFinite(value)&&to.setVolume)writeVolume(to,value,true);
    if(silent(from))to.mute?.();
    else if(Number.isFinite(value))to.unMute?.();
   }catch{}
@@ -1085,7 +1147,7 @@ const youtubePlayback=(()=>{
   let seconds=state.start,playing=state.playing||!!state.blocked,volume,muted;
   if(restore&&state.started&&state.ready&&!state.blocked&&run&&run===current){
    if(run.restore){
-    try{volume=player.getVolume?.()}catch{}
+    try{volume=baseVolume(player)}catch{}
     muted=silent(player);
    }else transferVolume(player,run.player);
   }
@@ -1395,7 +1457,7 @@ const youtubePlayback=(()=>{
   get iosPiPControls(){return presentation.isIOS()},
   get inIOSPiP(){return nativePip(current)&&presentation.isIOS()},
   get suggestInPiP(){return this.inIOSPiP&&continuous()},
-  setContinuous,
+  setContinuous,setFades,setLoopGain,get fadeTracks(){return fades},
   get floating(){return floatingVideo.active},
   allowPreviewFallback:false,get url(){return current?.id?watch(current.id):''}
  };

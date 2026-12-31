@@ -28,7 +28,13 @@ const automaticVideo=(()=>{
   else play();
  }
  function markup(){
-  if(!eligible())return '';
+  const canAutoplay=eligible();
+  if(!canAutoplay&&streaming!==youtubePlayback)return '';
+  const fades='<label class="videoPreference"><span><b>'+tr('Fundidos de YouTube','YouTube fades')+
+   '</b><small>'+tr('El volumen sube al empezar cada video y baja en los últimos 3 segundos.',
+    'Volume rises at the start of each video and falls over the last 3 seconds.')+
+   '</small></span><input type="checkbox" role="switch" id="youtubeFades"'+(read('youtubeFades','on')!=='off'?' checked':'')+'></label>';
+  if(!canAutoplay)return fades;
   const continuous=typeof youtubePlayback!=='undefined'&&youtubePlayback.supportsContinuous?
    '<label class="videoPreference"><span><b>'+tr('Reproducción continua','Continuous playback')+
    '</b><small>'+(youtubePlayback.iosPiPControls?
@@ -39,9 +45,14 @@ const automaticVideo=(()=>{
    '</small></span><input type="checkbox" role="switch" id="youtubeContinuous"'+(read('youtubeContinuous','on')!=='off'?' checked':'')+'></label>':'';
   return '<label class="videoPreference"><span><b>'+tr('YouTube automático','YouTube autoplay')+
    '</b><small>'+tr('Reproducir al abrir Sonexo y al cambiar de canción','Play when Sonexo opens and when you change songs')+
-   '</small></span><input type="checkbox" role="switch" id="youtubeAutoplay"'+(active?' checked':'')+'></label>'+continuous;
+   '</small></span><input type="checkbox" role="switch" id="youtubeAutoplay"'+(active?' checked':'')+'></label>'+continuous+fades;
  }
  function bind(v){
+  const fades=$('youtubeFades');
+  if(fades)fades.onchange=()=>{
+   youtubePlayback.setFades(fades.checked);
+   if(streaming===youtubePlayback)loopMotion.sync();
+  };
   const continuous=$('youtubeContinuous');
   if(continuous)continuous.onchange=()=>youtubePlayback.setContinuous(continuous.checked);
   const button=$('youtubeAutoplay');
