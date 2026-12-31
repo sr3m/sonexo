@@ -462,31 +462,38 @@ const loopMotion=(()=>{
   const personal=typeof personalLoop!=='undefined'&&personalLoop;
   const following=!personal&&!graph.atlas&&loopOn&&loopSeed?.id===cur.id&&cur.t&&currentSample?.id===cur.id;
   const next=following||personal?loopCandidate():queuedNext;
-  // Una elección manual identifica la edición exacta, incluso en una rama
-  // exterior. Solo las conexiones directas pueden viajar por el enlace al centro.
-  const manual=!!(following&&queuedNext);
+  // La clave de grabación evita repeticiones, pero puede agrupar varias
+  // ediciones. Señalar solo la que el reproductor va a solicitar.
+  const manual=!!(following&&queuedNext&&next);
   let index;
   if(manual)index=graph.records.findIndex(p=>p.v.id===next.id);
-  else if(following)index=next?graph.bands[0].find(i=>keyOf(graph.records[i].v)===keyOf(next))??-1:-1;
+  else if(following)index=next?graph.bands[0].find(i=>graph.records[i].v.id===next.id)??-1:-1;
   const tip=next?tr('Siguiente · ','Next · ')+next.title+' · '+next.artist:loopOn?tr('Siguiente','Next'):streaming?tr('Canción siguiente','Next song'):tr('Fragmento siguiente','Next preview');
   const button=$('nextAudio');
   if(button.title!==tip){button.title=tip;button.setAttribute('aria-label',tip)}
-  if(graph.loopIndex!==index||!!graph.manualNext!==manual){
+  // Una pista externa a la selección (p. ej. en un mapa acústico) usa
+  // la miniatura del centro sin introducir otra escala en la comparación.
+  const pin=index===-1?next:null;
+  if(graph.loopIndex!==index||!!graph.manualNext!==manual||graph.loopPin?.v.id!==pin?.id){
    graph.loopIndex=index;graph.manualNext=manual;
-   if(visibleDepth>=0){showLeader(visibleDepth,true);refreshMotion()}
+   graph.loopPin=pin?{...match(cur,pin),parent:-1,depth:0}:null;
+   if(visibleDepth>=0){
+    showLeader(visibleDepth,true);refreshMotion();
+    $('affinityDetail')?.refreshMatch?.();
+   }
   }
   // La llegada desde el catálogo es temporal. No reemplazar active, que
   // también alimenta el historial, las letras y las mezclas del usuario.
   if(branchFrame){cancelAnimationFrame(branchFrame);branchFrame=0}
-  const restore=graph.arrival&&(!following||graph.arrival!==next);
-  if(restore||next&&index===-1&&!manual&&mode!=='sound'&&graph.arrival!==next){
+  const restore=graph.arrival&&(!following||graph.arrival.id!==next?.id);
+  if(restore||next&&index===-1&&!manual&&mode!=='sound'&&graph.arrival?.id!==next.id){
    const net=graph;
    branchFrame=requestAnimationFrame(()=>{
     branchFrame=0;
     if(offscreen()){deferred=true;return}
     if(net!==graph)return;
     if(restore)return draw(false,visibleDepth);
-    if(!loopOn||next!==loopCandidate()||currentSample?.id!==cur.id)return;
+    if(!loopOn||next.id!==loopCandidate()?.id||currentSample?.id!==cur.id)return;
     const capacity=geometry(net.w,net.h,8,displayMode.tvScale,true).spots.length;
     const rows=loopProjection(net,active,next,capacity);
     if(rows)draw(false,visibleDepth,null,rows);

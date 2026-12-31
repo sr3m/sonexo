@@ -6,7 +6,7 @@ import {spanishModule} from './localized-module.mjs';
 
 const read=file=>readFileSync(new URL('../src/'+file,import.meta.url),'utf8');
 const code=[...engineFiles,'data/related-releases.js','features/map/render.js',
- 'features/player/next-in-loop.js','features/player/affinity-loop.js'].map(read).join('\n');
+ 'features/player/next-in-loop.js','features/player/affinity-loop.js','features/player/loop-motion.js'].map(read).join('\n');
 function session(){
  const storage=new Map();
  const env={SEED:JSON.parse(read('data/catalog.json')),matchMedia:()=>({matches:false}),
@@ -15,9 +15,15 @@ function session(){
   indexRelatedReleases();
   const songs=albums.flatMap(a=>a.tracks.filter(t=>t&&!interlude(t)).map(t=>branchItem(a,t)));
   let graph,cur,position,queue,queueId,currentSample,scans=0;
+  const document={hidden:false},motion={enabled:false},visibleDepth=0,streaming={},mode='style';
+  const previewPlan=null,preparedVideo='',playbackFraction=0;
+  function planNextVideo(){}
+  const buttons={},$=id=>buttons[id]??={setAttribute(){},querySelector(){return null}};
+  function ic(){return ''}
+  function refreshMotion(){}
   function credit(){}
   function notify(){}
-  function syncPlayer(){}
+  function syncPlayer(){loopMotion.sync()}
   function isRunning(){return true}
   function playAt(i){position=i;currentSample=queue[i]}
   const catalog=related;
@@ -38,7 +44,7 @@ function session(){
  `)(...Object.values(env));
 }
 
-test('Sleepyhead · apagar y reactivar conserva la estrella y reproduce la pista anticipada',()=>{
+test('Sleepyhead · apagar y reactivar conserva la clasificación original y reproduce la pista anticipada',()=>{
  for(const reason of ['available','heard','origin','artist']){
   const app=session();
   // Perfiles de prueba para dos lanzamientos externos, sin consultar proveedores.
@@ -53,25 +59,42 @@ test('Sleepyhead · apagar y reactivar conserva la estrella y reproduce la pista
   const net=app.map(root,rows);
   app.play(root);
   const expected=reason==='available'?best:other;
-  const star=()=>net.records[net.leaders[0]].v;
+  const highest=()=>net.records[net.leaders[0]].v;
   const label=()=>app.branchDetails(net,net.leaders[0]).affinity;
   const original=label();
   for(let i=0;i<3;i++){
-   assert.equal(star(),best);
+   assert.equal(highest(),best);
    assert.equal(app.preview(),expected);
    assert.equal(app.loopVisited.size,0);
    app.toggle();
    assert.equal(app.loopCandidate(),expected);
-   assert.equal(star(),best);
+   assert.equal(net.records[net.leader].v,expected);
+   assert.equal(highest(),best);
    assert.equal(label(),original);
-   if(i<2)app.toggle();
+   if(i<2){app.toggle();assert.equal(net.records[net.leader].v,best)}
   }
   assert.equal(app.advance(),expected);
   assert.equal(app.scans(),0);
  }
 });
 
-test('El relevo temporal no expulsa la estrella ni el origen y la vista previa no busca en el catálogo',()=>{
+test("What I've Done · la estrella y el salto eligen la misma edición de Numb aunque haya una versión anterior",()=>{
+ const app=session();
+ const track=(title,artist)=>app.item({id:title,title,artist,tracks:[title],tags:['hard rock']},title);
+ const root=track("What I've Done",'LINKIN PARK'),heard=track('Is It Really You?','Sleep Token & Loathe');
+ const next=track('Numb','LINKIN PARK'),live=track('Numb (Live)','LINKIN PARK');
+ assert.equal(app.keyOf(next),app.keyOf(live));
+ const rows=[heard,live,next].map((v,i)=>({...app.match(root,v),score:[21,14,18.48][i],linked:true}));
+ const net=app.map(root,rows);
+ app.hear(heard);app.play(root);app.toggle();
+ assert.equal(net.records[net.leaders[0]].v,heard);
+ assert.equal(net.records[net.leader].v,next);
+ assert.equal(net.loopIndex,net.leader);
+ assert.equal(app.branchDetails(net,net.leader).affinity,'77% de afinidad');
+ assert.equal(app.advance(),next);
+});
+
+test('El relevo del catálogo cabe junto al origen incluso con dos espacios y conserva la selección original',()=>{
  const app=session(),root=app.songs.find(v=>v.t==='MERCURIO');
  const [best,...rest]=app.related(root,24);
  const [second,third,other]=rest.filter(m=>m.score<best.score);
@@ -90,8 +113,11 @@ test('El relevo temporal no expulsa la estrella ni el origen y la vista previa n
  assert.equal(shown.records[shown.leaders[0]].v,best.v);
  assert.equal(rows[0].v,second.v);
  const tiny=app.map(root,rows,230);
- assert.equal(app.loopProjection(tiny,rows,other.v,2),undefined);
+ const compact=app.loopProjection(tiny,rows,other.v,2);
+ assert.deepEqual(compact.map(m=>m.v),[third.v,other.v]);
  assert.equal(tiny.records[tiny.leaders[0]].v,best.v);
+ const stronger=app.loopProjection(app.map(root,rows.slice(0,2)),rows,best.v,2);
+ assert.deepEqual(stronger.map(m=>m.v),[third.v,best.v]);
 });
 
 test('Make Them Cry · si termina antes del redibujo, Loop reproduce la estrella visible de Don Toliver',()=>{

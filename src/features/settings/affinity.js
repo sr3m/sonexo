@@ -56,8 +56,8 @@ function settings(){
    'Chord sequence compares chords in order. Progression recognizes the same pattern in different keys. Structure compares song sections. Add missing profiles in <b>Compare</b>.')+'</p>';
   const rule=tr('La estrella llena requiere un mínimo del 50 % y al menos dos criterios musicales. La época solo ayuda a ordenar.',
    'A solid star requires at least 50% affinity and two musical criteria. Era only affects the ranking.')+
-   (cur.t?tr(' El contorno indica que la canción con mayor afinidad tiene evidencia limitada.',
-    ' An outline means the highest-scoring song has limited supporting evidence.'):'');
+   (cur.t?tr(' El contorno indica que hay pocos datos para respaldar la afinidad.',
+    ' An outline indicates limited evidence for the match.'):'');
   const extra=cur.t?'<h3>'+tr('Escuchas en común','Played together')+'</h3><p>'+
    tr('Explora otras grabaciones que aparecen en las mismas sesiones de escucha según ListenBrainz.','Explore other recordings that appear in the same listening sessions on ListenBrainz.')+
    '</p><button id="social" class="chip">'+ic('earth')+tr('Explorar con ListenBrainz','Explore with ListenBrainz')+'</button><h3>'+tr('Afinidad acústica','Acoustic affinity')+'</h3><p>'+
@@ -157,31 +157,36 @@ function settings(){
  });
 }
 function topMatch({preserve=false,selectedSong,focusedId}={}){
- const p=graph.records[graph.leader];
- if(!p)return;
+ const shown=branchRow(graph,graph.leader);
+ if(!shown)return;
+ const guided=graph.guided;
+ const p=leaderMatch(graph,shown);
  const relative=!qualifies(p);
- if(relative&&(!cur.t||graph.atlas||!directSongMatch(p)))return;
+ if(!guided&&relative&&(!cur.t||graph.atlas||!directSongMatch(p)))return;
  if(graph.atlas&&!graph.artistTree)return inspectArtistMatch(p);
  const from=graph.records[p.parent]?.v||cur,v=p.v;
- const affinity=branchDetails(graph,graph.leader).affinity;
+ const affinity=p!==shown?(p.percent==null?tr('Sin datos de afinidad','No affinity data'):affinityPercentLabel(p.percent,false)):
+  branchDetails(graph,graph.leader).affinity;
  const acoustic=Number.isFinite(p.seedBpm);
  function loopNote(){
-  if(!from.t||p.parent!==-1||graph.atlas||loopOn&&!graph.guided)return '';
+  if(!from.t||p.parent!==-1||graph.atlas)return '';
+  if(guided){
+   if(graph.manualNext)return '<p>'+tr('Elegiste esta canción para la cola.','You queued this song.')+'</p>';
+   const best=graph.records[graph.leaders[0]];
+   return best&&best!==p?'<p>'+esc(best.v.title)+' · '+loopSkipReason(from,best,loopVisited)+'</p>':'';
+  }
+  if(loopOn)return '';
   // Solo al abrir la ficha. Usar el mismo historial y las mismas conexiones
   // que al pulsar ∞ sin iniciar una sesión ni ampliar el catálogo.
-  const heard=loopOn?loopVisited:recentRecordings();
+  const heard=recentRecordings();
   const direct=loopDirect(from);
-  const t=loopOn?graph.records[graph.loopIndex]?.v||loopCandidate():
-   nextInLoop(from,heard,loopUnavailable,direct,true);
-  if(t?.id===v.id)return '<p>'+(loopOn?tr('También sonará a continuación.','This song will also play next.'):
-   tr('Será la siguiente si activas Affinity Loop.','This song will play next if you enable Affinity Loop.'))+'</p>';
-  const why=loopOn&&graph.manualNext?tr('Elegiste esta canción para la cola.','You queued this song.'):
-   loopSkipReason(from,p,heard);
-  if(!t)return '<p>'+why+' '+(loopOn?tr('Fin de la cola.','End of queue.'):
-   tr('Al activar Affinity Loop se buscará en el catálogo.','Affinity Loop will search the catalog when enabled.'))+'</p>';
+  const t=nextInLoop(from,heard,loopUnavailable,direct,true);
+  if(t?.id===v.id)return '<p>'+tr('Será la siguiente si activas Affinity Loop.','This song will play next if you enable Affinity Loop.')+'</p>';
+  const why=loopSkipReason(from,p,heard);
+  if(!t)return '<p>'+why+' '+tr('Al activar Affinity Loop se buscará en el catálogo.','Affinity Loop will search the catalog when enabled.')+'</p>';
   const destination=direct.find(row=>row.v===t);
   const percent=destination?' · '+mapPercent(destination,from)+'%':'';
-  const label=loopOn?tr('Siguiente en cola','Up next'):tr('Si activas Affinity Loop','If you enable Affinity Loop');
+  const label=tr('Si activas Affinity Loop','If you enable Affinity Loop');
   return '<p><b>'+label+'</b> · '+esc(t.title)+' · '+esc(t.artist)+percent+'<br>'+why+'</p>';
  }
  // Comparar cada alternativa con el origen de esta rama, incluso cuando la
@@ -197,7 +202,7 @@ function topMatch({preserve=false,selectedSong,focusedId}={}){
    if(excluded.has(key))continue;
    // AcousticBrainz usa mediciones de 0 a 1. Las escuchas de ListenBrainz
    // se vuelven a evaluar con el modelo local, como en la ficha del mapa.
-   if(acoustic&&!Number.isFinite(row.seedBpm))continue;
+   if(acoustic!==Number.isFinite(row.seedBpm))continue;
    const stored=acoustic||directSongMatch(row);
    const candidate=stored?row:match(from,t,true);
    const percent=stored?mapPercent(row,from):candidate.percent;
@@ -228,8 +233,10 @@ function topMatch({preserve=false,selectedSong,focusedId}={}){
  const origin=from.t?tr('Canción de origen','Source song'):tr('Álbum de origen','Source album');
  const basis=p.depth?tr('de este nivel','at this level'):graph.disc?tr('entre las sugerencias de las pistas','among the track recommendations')
   :tr('entre las conexiones directas','among direct connections');
- const title=tr('Mayor afinidad','Best match');
- const explanation=tr('La estrella indica la mayor afinidad ','The star marks the best match ')+basis+
+ const title=guided?tr('Siguiente','Up next'):tr('Mayor afinidad','Best match');
+ const explanation=guided?tr('La estrella indica la canción que sonará a continuación en Affinity Loop.',
+  'The star marks the song that will play next in Affinity Loop.'):
+  tr('La estrella indica la mayor afinidad ','The star marks the best match ')+basis+
   tr('. Las líneas más gruesas y luminosas indican mayor afinidad.','. Thicker, brighter lines indicate closer matches.');
  function detail(row){
   const {v,criteria=[],reasons=[]}=row;
@@ -250,7 +257,8 @@ function topMatch({preserve=false,selectedSong,focusedId}={}){
   return '<div class="hero">'+picture(v.a)+'<div><h3 tabindex="-1">'+esc(v.title)+'</h3><p>'+esc(v.artist)+'</p><strong class="bestPercent">'+esc(percent)+'</strong></div></div>'+
    (row===p?loopNote():'')+evidence+(matches?'<p><b>'+count+'</b><br>'+esc(cap(matches))+'</p>':'')+'<div class="pills">'+why+'</div><div class="panelBtns">'+(v.t?sampleButton(v):'')+
    '<button class="primary" id="followBest">'+ic('map')+action+'</button>'+queueNextButton(v)+'</div>'+metadata+
-   (row===p?'':'<button class="smallLink" id="returnBest">'+tr('Volver a la mayor afinidad','Back to best match')+'</button>');
+   (row===p?'':'<button class="smallLink" id="returnBest">'+(guided?tr('Volver a la siguiente canción','Back to the next song'):
+    tr('Volver a la mayor afinidad','Back to best match'))+'</button>');
  }
  const body='<div class="instructions affinity"><p>'+origin+'</p><h3>'+esc(from.title)+'</h3><p>'+esc(from.artist)+'</p>'+
   '<div id="affinityDetail" data-panel-video>'+detail(p)+'</div>'+more+'<p>'+explanation+'</p>'+
@@ -290,7 +298,7 @@ function topMatch({preserve=false,selectedSong,focusedId}={}){
  const net=graph;
  $('affinityDetail').refreshMatch=(previous=graph)=>{
   if(previous!==net||graph.root!==net.root)return;
-  if(graph.leader<0)return dismiss();
+  if(!branchRow(graph,graph.leader))return dismiss();
   const focus=document.activeElement;
   const option=next[focus?.dataset?.alternative];
   const control=['.sample','.queueSong','h3'].find(selector=>focus?.matches('#affinityDetail '+selector));

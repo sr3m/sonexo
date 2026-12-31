@@ -23,7 +23,7 @@ function setup(mobile=false){
  const api=localizedModule(locale,...Object.keys(env),script+`
  let graph,cur,active,mode,at=0,trail=[],currentSample=null;
  function open(root,records,options={}){
-  cur=root;graph={root,records,leader:0,...options.graph};active=options.active||records;
+  cur=root;graph={root,records,leader:0,leaders:[0],...options.graph};active=options.active||records;
   mode=options.mode||'style';trail=[options.step||{}];loopOn=!!graph.guided;topMatch();
  }
  function phone(root,rows,h,queuedId){
@@ -32,7 +32,7 @@ function setup(mobile=false){
   return net;
  }
  const song=title=>item(SEED.find(a=>a.tracks.includes(title)),title);
- return {open,item,related,match,keyOf,qualifies,loopVisited,loopUnavailable,affinityGroups,phone,song,weightBand};
+ return {open,item,related,match,keyOf,qualifies,loopVisited,loopUnavailable,affinityGroups,phone,song,weightBand,showLeader};
  `)(...Object.values(env));
  return {...api,locale,SEED,view,visits,buttons,storage};
 }
@@ -57,14 +57,40 @@ test('La ficha anticipa la misma pista antes de activar Loop sin reservarla ni c
  assert(view.body.includes('tabindex="-1">'+winner.v.title));
 });
 
-test('La ficha distingue el destino elegido de la mayor afinidad',()=>{
- const {song,related,open,view}=setup();
+test('La ficha de Loop muestra la elección manual con su propio porcentaje y conserva las alternativas',()=>{
+ const {song,related,open,view,buttons,match}=setup(true);
  const root=song('MERCURIO'),rows=related(root).map(direct).sort(byScore);
- open(root,rows,{graph:{guided:true,manualNext:true,leader:0,loopIndex:rows.length-1}});
- assert.equal(view.title,'Mayor afinidad');
+ const chosen=rows.at(-1).v;
+ open(root,rows,{graph:{guided:true,manualNext:true,leader:rows.length-1,loopIndex:rows.length-1}});
+ assert.equal(view.title,'Siguiente');
  assert.match(view.body,/Elegiste esta canción para la cola/);
- assert(view.body.includes('Siguiente en cola</b> · '+rows.at(-1).v.title));
- assert(view.body.includes('tabindex="-1">'+rows[0].v.title));
+ assert(view.body.includes('tabindex="-1">'+chosen.title));
+ assert(view.body.includes('bestPercent">'+match(root,chosen,true).percent+'% de afinidad'));
+ assert(view.options[0].html.includes(rows[0].v.title));
+ view.options[0].onclick();
+ assert.match(buttons.affinityDetail.innerHTML,/Volver a la siguiente canción/);
+ buttons.returnBest.onclick();
+ assert.equal(buttons.sample.sampleItem,chosen);
+ assert.equal(buttons.panelTitle.innerHTML,'Siguiente');
+});
+
+test('La ficha compara la pista en cola con el centro incluso en otra rama o fuera del mapa',()=>{
+ const {song,related,open,view,match,buttons,qualifies,showLeader}=setup();
+ const root=song('Yellow'),[parent,other]=related(root);
+ const chosen=other.v,center=match(root,chosen,true),ratio=center.percent;
+ const rows=[direct(parent),{...match(parent.v,chosen),parent:0,depth:1,starEligible:!qualifies(center)}];
+ buttons.wires={querySelector:()=>null};
+ buttons.bestMatch={setAttribute(){},classList:{toggle(name,on){this[name]=on}}};
+ for(const index of [1,-1]){
+  const pin=index<0?direct(other):null;
+  open(root,index<0?rows.slice(0,1):rows,{graph:{guided:true,manualNext:true,leader:index,loopIndex:index,loopPin:pin}});
+  showLeader(0);
+  assert.equal(buttons.bestMatch.classList.relativeMatch,!qualifies(center));
+  assert.equal(view.title,'Siguiente');
+  assert(view.body.includes('bestPercent">'+ratio+'% de afinidad'));
+  assert(view.body.includes('Canción de origen</p><h3>'+root.title));
+  assert.equal(buttons.sample.sampleItem,chosen);
+ }
 });
 
 test('MERCURIO muestra Moscow Mule al 73 % y explica la estrella de contorno',()=>{
@@ -252,15 +278,15 @@ test('La ficha conserva el ranking del mapa al saltar escuchadas y fallidas, sin
  const live=item(next.v.a,next.v.title+' (Live)');
  assert.equal(keyOf(live),keyOf(next.v));
  loopVisited.add(keyOf(best.v));loopVisited.add(keyOf(heard.v));loopUnavailable.add(keyOf(failed.v));
- open(root,[best,{...origin,origin:true},heard,failed,next,{...next,v:live}].map(direct),{graph:{guided:true,loopIndex:4}});
- assert.equal(view.title,'Mayor afinidad');assert.equal(view.options.length,4);
+ open(root,[best,{...origin,origin:true},heard,failed,next,{...next,v:live}].map(direct),{graph:{guided:true,leader:4,loopIndex:4}});
+ assert.equal(view.title,'Siguiente');assert.equal(view.options.length,4);
  assert.match(view.body,/evita repetir canciones ya escuchadas/);
- assert(view.body.includes('Siguiente en cola</b> · '+next.v.title));
+ assert(view.body.includes('tabindex="-1">'+next.v.title));
  for(const row of view.options)row.onclick();
  const ids=new Set(visits.map(args=>keyOf(args[0])));
  assert.equal(ids.size,4);
- for(const excluded of [root,best.v])assert(!ids.has(keyOf(excluded)));
- for(const visible of [origin,heard,failed,next])assert(ids.has(keyOf(visible.v)));
+ for(const excluded of [root,next.v])assert(!ids.has(keyOf(excluded)));
+ for(const visible of [best,origin,heard,failed])assert(ids.has(keyOf(visible.v)));
 });
 
 test('Al explorar una rama exterior se usa su propia pista de origen',()=>{
@@ -308,7 +334,7 @@ test('Cambiar de idioma mantiene la estrella, los cinco resultados y sus porcent
   const scores=view.options.map(r=>r.percent);
   assert.equal(scores.length,5);
   locale.language='en';show();
-  assert.equal(view.title,'Best match');
+  assert.equal(view.title,guided?'Up next':'Best match');
   assert(view.body.includes('More matches'));
   assert(view.body.includes('shared criteria'));
   assert(view.body.includes(percent+'% affinity'));

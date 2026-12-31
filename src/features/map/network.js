@@ -10,28 +10,24 @@ function directSongMatch(p){
  return !!p?.v?.t&&p.parent===-1&&!p.number&&p.linked!==false&&Number.isFinite(p.score)&&p.score>0;
 }
 // Si se agotó la primera capa, dar al relevo una posición temporal para
-// la animación. La selección original, su estrella y el regreso se conservan.
+// la animación sin cambiar la selección original ni perder el regreso.
 function loopProjection(net,source,next,capacity){
  const best=net.records[net.leaders[0]];
  if(!capacity||Number.isFinite(best?.seedBpm))return;
  const planned=match(net.root,next);
- // Un resultado del catálogo no compite con una selección manual ni se
- // mezcla con otra escala. Cuando no cabe, sigue visible en «Siguiente».
- if(!planned.linked||best&&compareSongScores(planned,best)<=0)return;
+ if(!planned.linked)return;
  const artist=affinityOtherArtist&&primaryArtistKey(next);
  const original=new Map(source.map(m=>[m.v,m])),rows=[];
  for(const i of net.bands[0]){
   const p=net.records[i];
-  if(!p.origin&&artist&&primaryArtistKey(p.v)===artist){
-   if(p===best)return;
-   continue;
-  }
+  if(!p.origin&&(keyOf(p.v)===keyOf(next)||artist&&primaryArtistKey(p.v)===artist))continue;
   const row=original.get(p.v);
   if(!row)return;
   rows.push(row);
  }
  if(rows.length>=capacity){
-  const slot=rows.findLastIndex(m=>!m.origin&&m.v!==best?.v);
+  let slot=rows.findLastIndex(m=>!m.origin&&m.v!==best?.v);
+  if(slot<0)slot=rows.findLastIndex(m=>!m.origin);
   if(slot<0)return;
   rows.splice(slot,1);
  }

@@ -44,10 +44,19 @@ function mapPercent(p,source){
  if(p.parent===-1&&p.v.t&&p.linked===true&&p.score>0&&p.score<=24)return scorePercent(p.score);
  return match(source,p.v,true).percent;
 }
+// Una miniatura fuera del mapa no ocupa una posición en las ramas.
+function branchRow(net,i){
+ return i===-1?net.loopPin:net.records[i];
+}
+// La estrella y su ficha comparan una pista encolada en una rama exterior
+// con la canción que suena. El enlace conserva la relación con su padre.
+function leaderMatch(net,row){
+ return net.guided&&row.parent>=0?{...match(net.root,row.v,true),parent:-1,depth:0}:row;
+}
 // Cada enlace compara sus dos extremos. La ficha también puede mostrar
 // la afinidad de una recomendación indirecta con el centro del mapa.
 function branchDetails(net,i){
- const p=net.records[i],v=p.v,source=net.records[p.parent]?.v||net.root;
+ const p=branchRow(net,i),v=p.v,source=net.records[p.parent]?.v||net.root;
  if(p.rank)return artistRankDetail(p);
  if(net.atlas&&!net.artistTree)return networkDetails(net,p,source);
  const acoustic=Number.isFinite(p.seedBpm)&&Number.isFinite(p.score);
@@ -112,7 +121,7 @@ function leaveTrace(){
  traceTimer=setTimeout(()=>{trace.hidden=true},350);
 }
 function describeBranch(i,btn,touch=false){
- const p=graph.records[i],trace=$('trace');
+ const p=branchRow(graph,i),trace=$('trace');
  const {affinity,album,context,reference}=branchDetails(graph,i);
  const hint=touch&&(!graph.atlas||graph.artistTree)?tr('Toca otra vez para centrar la canción','Tap again to center this song'):'';
  const action=queueNextButton(p.v);
@@ -129,7 +138,7 @@ function describeBranch(i,btn,touch=false){
  if(action){
   const button=trace.querySelector('.queueSong');
   button.onclick=()=>{
-   if(!btn.isConnected||graph.records[i]!==p)return;
+   if(!btn.isConnected||branchRow(graph,i)!==p)return;
    cancelClick();trace.hidden=true;
    p.el?.classList.remove('on');lightPath(-1);
    toggleQueuedNext(p.v);
@@ -274,37 +283,15 @@ function overviewLabels(level,first,depth){
   if(tagWidth)el.style.setProperty('--tagW',tagWidth+'px');
  }
 }
-// Si el historial o la cola cambian el destino, señalarlo por separado.
-function markLoopTarget(i){
- const prior=graph.records[graph.markedNext]?.el;
- const el=graph.records[i]?.el;
- if(prior===el&&graph.markedNext===i&&(!el||el.classList.contains('loopTarget')))return;
- if(prior){
-  prior.classList.remove('loopTarget');
-  prior.querySelector('.loopNextMark')?.remove();
-  const btn=prior.querySelector('.coverlink');
-  btn.setAttribute('aria-label',btn.dataset.beforeQueue);
- }
- graph.markedNext=i;
- if(!el)return;
- const btn=el.querySelector('.coverlink');
- btn.dataset.beforeQueue=btn.getAttribute('aria-label');
- btn.setAttribute('aria-label',btn.dataset.beforeQueue+' · '+tr('Siguiente en cola','Up next'));
- el.classList.add('loopTarget');
- btn.insertAdjacentHTML('beforeend','<span class="loopNextMark" aria-hidden="true">'+ic('skip')+'</span>');
-}
-// La estrella siempre responde a la referencia elegida. Si la primera
-// capa ya no está montada, conservar una miniatura junto al centro.
+// El ranking se conserva en leaders. Durante Loop solo el destino del
+// reproductor puede recibir la estrella, la línea y el acceso a la ficha.
 function showLeader(depth,force=false){
  const guided=graph.loopIndex!==undefined&&!graph.atlas;
- const i=graph.leaders[graph.artistTree&&depth?1:0]??-1;
- const p=graph.records[i],old=graph.records[graph.leader];
+ const i=guided?graph.loopIndex:graph.leaders[graph.artistTree&&depth?1:0]??-1;
+ const p=branchRow(graph,i),old=graph.records[graph.leader];
  const badge=$('bestMatch');
- const target=guided&&graph.loopIndex>=0&&graph.loopIndex!==i?graph.loopIndex:undefined;
- if(graph.markedNext!==undefined&&graph.markedNext!==target)markLoopTarget(undefined);
- if(target>=0&&old===p)markLoopTarget(target);
  const pin=graph.centerEl?.querySelector?.('.bestPin');
- if(!force&&pin&&old===p&&!p?.el&&graph.guided===guided)return;
+ if(!force&&pin&&graph.leader===i&&p&&!p.el&&graph.guided===guided)return;
  pin?.remove();
  if(old?.el?.classList.contains("best")){
   if(!force&&old===p&&graph.guided===guided)return;
@@ -313,17 +300,20 @@ function showLeader(depth,force=false){
   const btn=old.el.querySelector('.coverlink');
   btn.setAttribute('aria-label',btn.dataset.originalLabel);
  }
- if(target>=0&&old!==p)markLoopTarget(target);
  $('wires').querySelector('.wire.best')?.classList.remove('best');
  graph.guided=guided;graph.leader=i;
  badge.hidden=!p;
- const relative=!!p&&!qualifies(p);
+ const relative=!!p&&!qualifies(leaderMatch(graph,p));
  badge.classList?.toggle('relativeMatch',relative);
+ badge.classList?.toggle('upNext',guided);
  if(!p){
+  badge.title='';
+  badge.removeAttribute?.('aria-label');
   if(typeof watchLeader==='function')watchLeader(null);
   return;
  }
- const label=relative?tr('Mayor afinidad disponible','Best available match'):tr('Mayor afinidad','Best match');
+ const title=guided?tr('Siguiente','Up next'):tr('Mayor afinidad','Best match');
+ const label=!guided&&relative?tr('Mayor afinidad disponible','Best available match'):title;
  const star='<span aria-hidden="true" class="winner'+(relative?' relativeMatch':'')+'">'+ic('star')+'</span>';
  if(p.el){
   const btn=p.el.querySelector('.coverlink');
@@ -343,7 +333,7 @@ function showLeader(depth,force=false){
   b.onfocus=()=>{if(b.matches(':focus-visible'))describeBranch(i,b)};
   graph.centerEl.append(b);loadArt(b);
  }
- if(badge.lastChild?.nodeType===3)badge.lastChild.textContent=tr('Mayor afinidad','Best match');
+ if(badge.lastChild?.nodeType===3)badge.lastChild.textContent=title;
  badge.title=label+' · '+p.v.title+' · '+p.v.artist;
  badge.setAttribute('aria-label',badge.title);
  if(typeof watchLeader==='function')watchLeader(graph.root?.t&&p.v.t?p.el:null);
@@ -455,6 +445,7 @@ function showBranches(continuous=false,automatic=false){
   visibleDepth=depth;
   if(graph.manualNext&&graph.loopIndex===-1&&queuedNext){
    graph.loopIndex=graph.records.findIndex(p=>p.v.id===queuedNext.id);
+   if(graph.loopIndex>=0)graph.loopPin=null;
   }
   showLeader(depth);
   if(quickMap){
@@ -519,6 +510,7 @@ function showBranches(continuous=false,automatic=false){
   (count===1?tr(' conexión visible. ',' visible connection. '):tr(' conexiones visibles. ',' visible connections. '))+tr('Nivel ','Level ')+depth+'.';
 }
 function draw(animate=true,depth=-1,stored=null,arrival=null){
+ const priorGraph=graph;
  if(motion.backgrounded)animate=false;
  // Reiniciar la entrada antes de medir el escenario. Esa lectura también
  // confirma el fin de la animación anterior sin medir dos veces el mapa.
@@ -615,7 +607,7 @@ function draw(animate=true,depth=-1,stored=null,arrival=null){
  if($('centerLoop'))$('centerLoop').onclick=()=>toggleLoop(cur);
  // En el receptor solo showMusic actualiza la barra. Redimensionar el
  // mapa no debe sustituir el progreso remoto por los servicios locales.
- if(location.pathname!=='/tv')syncPlayer();
+ if(location.pathname!=='/tv')syncMapPlayer();
  syncMapTabs(disc);
  if(typeof myOrbit!=='undefined'&&myOrbit.active)myOrbit.showTab();
  syncFullscreenLabel();
@@ -639,7 +631,7 @@ function draw(animate=true,depth=-1,stored=null,arrival=null){
  $('tune').title=mode==='sound'?tr('Perfiles acústicos de AcousticBrainz','Acoustic profiles from AcousticBrainz'):mode==='community'?tr('Escuchas en común de ListenBrainz','Shared listening on ListenBrainz'):tr('Ajustar afinidad','Adjust affinity');
  document.title=atlas?graph.root.title+' · SONEXO':cur.id===topSong?.id?
   document.querySelector('main h1').textContent:cur.title+' · '+cur.artist+' — SONEXO';
- $('noMatch').hidden=!!atlas||active.length>0;
+ $('noMatch').hidden=!!atlas||active.length>0||!!arrival||!!graph.loopPin;
  if(!$('noMatch').hidden)$('noMatch').textContent=languageActive&&cur.t?
   tr('Sin coincidencias para ese idioma. Prueba «General» en Ajustar afinidad.','No matches in that language. Try “General” in Adjust affinity.'):
   tr('Por ahora faltan datos para vincular esta selección con otros títulos.','There isn’t enough data yet to find connections for this selection.');
@@ -655,4 +647,5 @@ function draw(animate=true,depth=-1,stored=null,arrival=null){
  }).filter(r=>r.a>0);
  setTransform();
  if(carryOrbit)delete graph.carryOrbit;
+ if(priorGraph&&priorGraph.root===graph.root)$('affinityDetail')?.refreshMatch?.(priorGraph);
 }

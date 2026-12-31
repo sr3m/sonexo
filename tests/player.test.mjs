@@ -103,6 +103,7 @@ function setup({volumeMode='off',auto,spotifyEmbed,compare,fetchTracks,idleOrbit
  function go(v,_,start,disc,origin){moves.push([v.id,origin?.id]);cur=v}
  function accountPanel(){notify(fullProblem)}
  return {uniformVolume,syncPlayer,syncLoopChoice,playFromService,playAt,loopMotion,playQueue,playSample,followServiceSelection,toggleQueuedNext,loopCandidate,releaseSeekBar,
+  redraw(records){graph={...graph,records};syncMapPlayer()},
   samples,audio,activeDeck:()=>audio,isRunning,current:()=>currentSample,choosePreview:()=>playAt(position,1,true)};
  `)(...Object.values(env));
  if(!mobile)for(const v of tracks)api.samples.set(v.id,{url:'https://audio.example/'+v.t,link:album.url});
@@ -315,6 +316,28 @@ test('YouTube descarta la precarga anterior si la estrella cambia en el mismo ma
  assert.equal(cancelled.length,1);
  cb.ended();await flush();
  assert.deepEqual(videos.map(video=>video.v),[root,second]);
+});
+
+test('Al recortar el mapa se reemplazan a la vez la precarga y la ficha abierta, incluso al reactivar Loop',async()=>{
+ const {tracks,graph,$,playSample,prepared,cancelled,videos,redraw}=setup({connected:false,auto:true});
+ const [root,visible,removed]=tracks;
+ graph.root=root;
+ graph.records=[{v:visible,depth:0,parent:-1,score:15},{v:removed,depth:0,parent:-1,score:19}];
+ await playSample(root);
+ $('playerLoop').onclick();
+ videos[0].cb.progress(.6,180);
+ $('peekNext').onclick();
+ assert.equal($('nextSongTitle').textContent,removed.title);
+ assert.deepEqual(prepared,[removed.id]);
+ redraw(graph.records.slice(0,1));
+ assert.equal($('nextSongTitle').textContent,visible.title);
+ assert.deepEqual(prepared,[removed.id,visible.id]);
+ assert.equal(cancelled.length,1);
+ $('playerLoop').onclick();$('playerLoop').onclick();
+ assert.equal(prepared.at(-1),visible.id);
+ assert.equal(prepared.length,3);
+ videos[0].cb.ended();await flush();
+ assert.deepEqual(videos.map(video=>video.v),[root,visible]);
 });
 
 test('PiP sugiere una afín solo para una canción suelta, con reproducción continua y sin cambiar Loop',async()=>{
