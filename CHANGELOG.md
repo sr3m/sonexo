@@ -12,6 +12,7 @@
 - **Minor** Show the first cover before YouTube autoplay, prepare only the needed song matches and avoid replaying the map entrance when switching to 2D.
 - **Minor** Fade embedded YouTube videos in and out with a separate Playback switch and preserve the listening level across tracks.
 - **Minor** Steady the Sun during My Orbit zoom, soften its rays and slow the surface rotation while keeping the plasma arcs in motion.
+- **Minor** Keep the volume slider and mute button above the lyrics when YouTube is docked on desktop.
 
 ## 1.2.0 · 2026-12-25
 
