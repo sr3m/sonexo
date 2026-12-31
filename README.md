@@ -41,6 +41,10 @@ Built by [sr3m](https://github.com/sr3m) with assistance from **Codex GPT 6.3-As
 | Find out why I hear a preview | [Playback and accounts](#playback-and-accounts) · [Configuration](#project-configuration) |
 | Modify or deploy Sonexo | [Project layout](#project-layout) · [API](#server-api) · [Tests](#tests-and-troubleshooting) |
 
+## What's new in 1.2.1
+
+Use the volume slider or zoom buttons in [My Orbit](#my-orbit) and the planets keep moving. Hover over a moon to see its controls as it travels. Press the moon to hold it still. The Sun also stays steadier during zoom. [See all changes](CHANGELOG.md).
+
 ## What's new in 1.2.0
 
 Songs on the same album can sound very different. [Compare two tracks](#how-affinity-works) to see how their individual traits, the specificity of their tags and related genres affect their ranking. Sonexo learns which descriptors tend to occur together from its bundled catalog. The calculation runs on your device and uses your existing weights. It does not analyze recordings or upload listening history to train the model.
@@ -238,7 +242,9 @@ The [personal score](src/core/orbit.js) is **base + 2 × log₂(1 + plays) + log
 
 Songs have elliptical moon orbits. When enough candidates exist, each planet starts with five moons and gains one each at 5 plays, 21 plays and a best match of at least 80%. Personal songs and repeated versions are excluded. With connectivity and data saver off, related artists can supply additional tracks.
 
-Open a song planet and hover over a moon or focus it with the keyboard. The moons hold still so you can choose **Play** or **Like**. Choose **Pause** to pause the song, or select the cover to see its details and explore its map.
+Adjust the volume, use the zoom buttons or click empty space and the orbits keep moving, even without music. Press the Sun, a planet or a moon to hold the system still.
+
+Open a song planet and hover over a moon to reveal **Play** and **Like** as it moves. Keyboard focus holds the moon still while you choose an action. Select the cover to see song details and explore its map.
 
 Zoom out or choose **Discover** to see the outer branches. In 3D, the dust curves with the paths from the Sun to your planets, even when you turn the galaxy edge-on. As you zoom out, most moons shrink to points of light and then disappear. Larger collections make this change sooner. Zoom in, hover over a planet or focus it with the keyboard to see its moons again. The current song and the next track keep their controls.
 

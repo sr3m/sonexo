@@ -6,7 +6,7 @@
 
 **Learn web development by building a music map, one feature at a time.**
 
-Start with an empty page. Build a search field, inspect the browser's requests, compare seven recordings and change the real application in a separate Git branch. The source tours follow [Sonexo 1.2.0 at 34b544f](https://github.com/sr3m/sonexo/tree/34b544fbee7715351776eaca4b1c2310545c5908).
+Start with an empty page. Build a search field, inspect the browser's requests, compare seven recordings and change the real application in a separate Git branch. This edition covers [Sonexo 1.2.1 at 01840fa](https://github.com/sr3m/sonexo/tree/01840fa34c26648fb5c2c4949f1f9ab71943e038). The exercises and source index retain their original snapshot of [Sonexo 1.2.0 at 34b544f](https://github.com/sr3m/sonexo/tree/34b544fbee7715351776eaca4b1c2310545c5908).
 
 [Start the course](#learn-web-development-with-sonexo) · [Browse examples](manual/examples/) · [Follow one song](#follow-a-song-through-sonexo) · [Rebuild the book](manual/README.md)
 
@@ -1454,7 +1454,7 @@ Now inspect [search.js L73–89](https://github.com/sr3m/sonexo/blob/34b544fbee7
 
 Type **Obsesión de Aventura**. Sonexo can show a result before the network answers. Select it and the map may already display a star while other comparisons are running. Start playback, tap the heart, then move the camera. Each action changes a different piece of state. The easiest way to understand the application is to follow one recording across those boundaries.
 
-This edition follows the [source snapshot](https://github.com/sr3m/sonexo/tree/34b544fbee7715351776eaca4b1c2310545c5908) at `34b544f`. The package reports **1.2.0**. One subsequent change in the [changelog](https://github.com/sr3m/sonexo/blob/34b544fbee7715351776eaca4b1c2310545c5908/CHANGELOG.md#L5-L9) keeps the initial match on screen while automatic comparisons finish. Two builds can therefore report 1.2.0 and behave differently. Use the commit to reproduce the examples.
+The exercises follow the [source snapshot](https://github.com/sr3m/sonexo/tree/34b544fbee7715351776eaca4b1c2310545c5908) at `34b544f`. The package reports **1.2.0**. One subsequent change in the [changelog](https://github.com/sr3m/sonexo/blob/34b544fbee7715351776eaca4b1c2310545c5908/CHANGELOG.md#L5-L9) keeps the initial match on screen while automatic comparisons finish. Two builds can therefore report 1.2.0 and behave differently. Use the commit to reproduce the examples.
 
 ### Choose a route
 
@@ -4424,7 +4424,9 @@ These tests cover outputs, cleanup and continuity. The historical timings vary a
 
 ### Playback in My Orbit
 
-In an open song system, each visible moon has a **Play** button between its cover and heart in the tab order. Hovering over a moon or focusing its controls pauses the orbital animations while the Sun keeps moving. The controls open toward the outside of the orbit when space permits. **Play** sends that moon’s recording to the same player as the central song. Clicking the cover opens the song details.
+In My Orbit, pressing the Sun, a planet or a moon [pauses the orbit](https://github.com/sr3m/sonexo/blob/01840fa34c26648fb5c2c4949f1f9ab71943e038/src/features/motion/idle-orbit.js#L385-L402). This includes distant songs drawn as SVG dots. The volume slider, other player controls, zoom buttons and clicks on empty sky leave the clock running and preserve the initial five-second delay. Returning from Discover hands motion back to the camera immediately. A drag or pinch still gives the user control of the camera.
+
+In an open song system, each visible moon has a **Play** button between its cover and heart in the tab order. Hover reveals the controls while the moons keep moving. Pressing the moon or focusing its controls with the keyboard holds the moons still while the Sun keeps moving. The controls open toward the outside of the orbit when space permits. **Play** sends that moon’s recording to the same player as the central song. Clicking the cover opens the song details.
 
 The queue generator draws the opening song from the collection, avoiding the previous queue opener in that tab when alternatives exist. The excluded opener can still appear later.
 

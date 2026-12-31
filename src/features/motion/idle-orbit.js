@@ -110,7 +110,7 @@ function orbitBudget(compact,saving){
 // actual, sin devolver la portada que se está pulsando a su posición inicial.
 const idleOrbit=(()=>{
  const delay=5000,speed=.36,trace=$('trace');
- let personal=null;
+ let personal=null,layersRunning=false;
  const held=new Set(),pipGuide=$('pipGuide');
  let timer=0,wake=0,frame=0,idleDue=0,playDue=0,last=0,started=0,phase=0,root,space;
  let budget,lite=false,nextFrame=0,blur=false;
@@ -183,12 +183,13 @@ const idleOrbit=(()=>{
   return streaming?streamPlaying:typeof audio!=='undefined'&&!audio.paused&&!audio.ended;
  }
  function eligible(){
-  return (personal?personal.canMove:graph?.root&&graph.records.length)&&motion.enabled&&!document.body?.classList?.contains?.('inFlight')&&!document.hidden&&!motion.backgrounded&&
+  return (personal?!held.size&&personal.canMove:graph?.root&&graph.records.length)&&motion.enabled&&!document.body?.classList?.contains?.('inFlight')&&!document.hidden&&!motion.backgrounded&&
    overlay.hidden&&results.hidden&&!pipGuide?.open&&!quickMap&&
    !stage.classList.contains('drag')&&!stage.classList.contains('gesturing');
  }
  function stop(){
   cancelSeek();
+  layersRunning=false;
   for(const animation of personal?.moonAnimations||[]){
    if(animation.playState==='running')animation.pause();
   }
@@ -330,6 +331,7 @@ const idleOrbit=(()=>{
  }
  function setPersonal(view){
   stop();
+  held.clear();
   personal=view;
   sync();
  }
@@ -346,14 +348,20 @@ const idleOrbit=(()=>{
   // En Descubrir y al enfocar un planeta, el navegador mueve las capas
   // sin esperar el reposo del mapa ni pedir cuadros de la cámara.
   if(personal?.moonAnimations){
-   if(timer||frame||wake||held.size)stop();
-   if(held.size)return;
+   if(timer||frame||wake)stop();
    const rate=pace(playing);
    for(const animation of personal.moonAnimations){
     if(animation.playbackRate!==rate)animation.updatePlaybackRate(rate);
     if(animation.playState!=='running')animation.play();
    }
+   layersRunning=true;
    return;
+  }
+  // Al volver de Descubrir o de un planeta, la cámara toma el relevo
+  // de las capas en movimiento sin otra espera de cinco segundos.
+  if(layersRunning){
+   layersRunning=false;idleDue=0;
+   return start();
   }
   if(frame||wake){
    if(!playing)setIdlePlayback(false);
@@ -377,16 +385,20 @@ const idleOrbit=(()=>{
  // Recuperar las acciones al instante sin interrumpir el giro.
  // Consultar la cola no es un gesto de cámara.
  const isPeek=e=>e?.target?.closest?.('#peekNext, #nextSongInfo');
+ // En Mi Órbita solo inmovilizar el objeto pulsado y su sistema. Los
+ // controles, incluso los que están junto a una luna, no toman la cámara.
+ const isBody=e=>e.target?.closest?.('#orbitSun, #orbitPlanets [data-point], #orbitSystem .systemCover, #orbitWires .planetDots, #orbitWires .orbitDots');
  function input(e){
-  if(isPeek(e))return;
+  if(personal||isPeek(e))return;
   if(timer||frame||wake)idleDue=performance.now()+delay;
   setIdlePlayback(false);
  }
  const capture={capture:true,passive:true};
  window.addEventListener('pointerdown',e=>{
-  if(isPeek(e))return;
-  held.add(e.pointerId);input();
-  if(personal?.moonAnimations)stop();
+  if(personal?!isBody(e):isPeek(e))return;
+  held.add(e.pointerId);
+  if(personal)stop();
+  else input();
  },capture);
  function releaseHeld(e){
   // Un iframe que toma el foco no es un gesto en el mapa. No aplazar
@@ -439,5 +451,5 @@ const idleOrbit=(()=>{
  if(pipGuide)changes.observe(pipGuide,{attributeFilter:['open']});
  for(const el of [results,overlay,trace])changes.observe(el,{attributeFilter:['hidden']});
  for(const el of [app,plane,stage])changes.observe(el,{attributeFilter:['class']});
- return {sync,reset,activity,isPeek,visibility,releaseHeld,seek,cancelSeek,setPersonal,get moving(){return !personal&&!!(frame||wake)}};
+ return {sync,reset,activity,isBody,visibility,releaseHeld,seek,cancelSeek,setPersonal,get moving(){return !personal&&!!(frame||wake)}};
 })();
