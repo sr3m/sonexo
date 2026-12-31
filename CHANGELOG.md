@@ -11,6 +11,8 @@
 - **Minor** Add inner glow, orbiting particles and drifting asteroids one at a time above 50 FPS, with individual controls in Customization.
 - **Minor** Draw sharper, sparser particles that drift counterclockwise around the first orbit and bend near planets. Spread them across the sky in My Orbit.
 - **Minor** Tint the inner glow with the album color, the theme accent at the center and gold on the best match.
+- **Minor** Keep the galaxy and My Orbit moving while browsing menus, adjusting affinity or searching. Pause rotation on direct map contact.
+- **Minor** Let two drifting asteroids collide at random intervals, scatter fragments and rebound at different speeds.
 
 ## 1.2.1 · 2026-12-30
 

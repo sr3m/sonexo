@@ -82,6 +82,58 @@ async function check(browser,width,height){
  assert.equal(await active(),'planetGlow particles asteroids');
  assert.equal(await page.locator('.asteroidField i:visible').count(),touch?3:6);
  assert.deepEqual(requests,['assets/planet-effects.js','assets/planet-dust.webp','assets/asteroids.webp']);
+ const rockState=()=>page.locator('.asteroidPair i').first().evaluate(el=>getComputedStyle(el).animationPlayState);
+ const position=()=>page.locator('#plane .band .node').first().evaluate(el=>el.getBoundingClientRect().x);
+ const pointer={pointerId:47,pointerType:touch?'touch':'mouse',buttons:1};
+ await press('#mobileMore');
+ const beforeMenu=await position();
+ await advance(450);
+ assert.notEqual(await position(),beforeMenu,'The galaxy stopped behind More options');
+ assert.equal(await rockState(),'running');
+ if(await page.locator('#panel [data-action=tune]').count())await press('#panel [data-action=tune]');
+ else{await press('#cross');await press('#tune')}
+ const slider=page.locator('#panel input[data-w]').first();
+ const beforeAdjust=await position();
+ await slider.dispatchEvent('pointerdown',pointer);
+ await slider.dispatchEvent('input');
+ await advance(500);
+ assert.notEqual(await position(),beforeAdjust,'The affinity slider took control of the camera');
+ await slider.dispatchEvent('pointerup',{...pointer,buttons:0});
+ await press('#cross');
+ await press('#mobileSearch');
+ await page.locator('#results').waitFor({state:'visible'});
+ const searching=await position();
+ await advance(350);
+ assert.notEqual(await position(),searching,'Opening search stopped the map');
+ await press('#cancelFind');
+ const planet=page.locator('#plane .band .coverlink').first();
+ await planet.dispatchEvent('pointerdown',pointer);
+ assert.equal(await rockState(),'paused');
+ assert.equal(await page.locator('main.orbitMoving').count(),0);
+ await planet.dispatchEvent('pointercancel',{...pointer,buttons:0});
+ assert.equal(await rockState(),'running');
+ // Inspect the composited animation at contact. No wait for a random pass.
+ const encounter=await page.locator('.asteroidPair').evaluate(el=>{
+  const rocks=Array.from(el.querySelectorAll('i')),debris=el.querySelector('span');
+  const chip=debris.getAnimations()[0],impact=chip.effect.getTiming().delay;
+  const clocks=rocks.map(r=>r.getAnimations()[0]);
+  const distance=ms=>{
+   for(const a of clocks){a.pause();a.currentTime=impact+ms}
+   chip.pause();chip.currentTime=impact+ms;
+   const [a,b]=rocks.map(r=>r.getBoundingClientRect());
+   return [Math.hypot(a.x+a.width/2-b.x-b.width/2,a.y+a.height/2-b.y-b.height/2),
+    Number(getComputedStyle(debris).opacity)];
+  };
+  const result={before:distance(-750),hit:distance(0),burst:distance(100),after:distance(1700)};
+  for(const a of clocks)a.finish();
+  return result;
+ });
+ assert.ok(encounter.hit[0]<encounter.before[0]&&encounter.hit[0]<encounter.after[0]);
+ assert.equal(encounter.before[1],0);
+ assert.ok(encounter.burst[1]>.6);
+ assert.equal(encounter.after[1],0);
+ await page.waitForFunction(()=>document.querySelector('.asteroidPair')?.style.getPropertyValue('--start')==='0s');
+ assert.equal(await page.locator('.asteroidField i:visible').count(),touch?3:6);
  if(touch){
   await press('#saved');
   await advance(2300);
@@ -106,7 +158,11 @@ async function check(browser,width,height){
  await press('#panel [data-action=customization]');
  await page.locator('.mapEffects').waitFor();
  await advance(500);
- assert.equal(await page.locator('.asteroidField i').first().evaluate(el=>getComputedStyle(el).animationPlayState),'paused');
+ assert.equal(await rockState(),'running');
+ if(touch){
+  assert.equal(await page.locator('#orbitSystem .moonSlot').first().evaluate(el=>el.getAnimations()[0].playState),'running');
+  assert.equal(await page.locator('#orbitSun canvas').first().evaluate(el=>el.getAnimations()[0].playState),'running');
+ }
  assert.equal(await page.locator('.mapEffects').evaluate(el=>el.scrollWidth<=el.clientWidth),true);
  for(const key of ['particles','planetGlow','asteroids']){
   await press('[data-look='+key+'][data-pick=off]');

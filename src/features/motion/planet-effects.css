@@ -65,17 +65,65 @@ main[data-effects~="planetGlow"] {
   aspect-ratio: 1;
   background: url("/assets/asteroids.webp") no-repeat;
   background-size: 300% 200%;
-  animation: asteroidDrift linear infinite;
 }
-main:not(.drifting) .asteroidField i { scale: .74 }
-main:not(.drifting) .asteroidField i:nth-child(n+4) { display: none }
+.asteroidField > i { animation: asteroidDrift linear infinite }
+main:not(.drifting) .asteroidField > * { scale: .74 }
+main:not(.drifting) .asteroidField > i:nth-child(n+3) { display: none }
 @keyframes asteroidDrift {
   0% { opacity: 0; transform: translate(0,0) rotate(0deg) }
   14%, 82% { opacity: var(--light) }
   100% { opacity: 0; transform: translate(var(--dx),var(--dy)) rotate(var(--spin)) }
 }
+.asteroidPair {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.asteroidPair i {
+  top: 0;
+  translate: -50% -50%;
+  animation: asteroidBounce var(--pass) linear var(--start) both;
+}
+@keyframes asteroidBounce {
+  0% { opacity: 0; transform: translate(var(--from),calc(-1 * var(--slide))) rotate(var(--spin)) }
+  13%, 87% { opacity: .68 }
+  50% { opacity: .92; transform: translate(0,0) rotate(0deg) }
+  100% { opacity: 0; transform: translate(var(--to),var(--slide)) rotate(calc(-1.5 * var(--spin))) }
+}
+.asteroidPair::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  width: 52px;
+  height: 52px;
+  translate: -50% -50%;
+  background: radial-gradient(closest-side,#fff6d9 2%,#ffc487b3 10%,#ff966033 40%,transparent);
+  animation: impactLight .52s ease-out var(--impact) both;
+}
+@keyframes impactLight {
+  0% { opacity: 0; transform: scale(.18) }
+  12% { opacity: .95; transform: scale(.72) }
+  100% { opacity: 0; transform: scale(1.24) }
+}
+.asteroidPair span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  aspect-ratio: 1.55;
+  background: #ffddaa;
+  border-radius: 60% 20%;
+  box-shadow: 0 0 4px #ffb877aa;
+  animation: asteroidChip 1s ease-out var(--impact) both;
+}
+@keyframes asteroidChip {
+  0% { opacity: 0; transform: translate(0,0) rotate(0deg) }
+  8% { opacity: .95 }
+  100% { opacity: 0; transform: translate(var(--dx),var(--dy)) rotate(240deg) scale(.35) }
+}
 main:is(.sleeping,.orbitGesture,:has(> #stage:is(.drag,.gesturing,.quickMap))) {
-  & .asteroidField, & .asteroidField i, & .planetDust {
+  & .asteroidField, & .asteroidField i, & .asteroidPair::before, & .asteroidPair span, & .planetDust {
     animation-play-state: paused;
   }
 }
