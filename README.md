@@ -41,6 +41,10 @@ Built by [sr3m](https://github.com/sr3m) with assistance from **Codex GPT 6.3-As
 | Find out why I hear a preview | [Playback and accounts](#playback-and-accounts) · [Configuration](#project-configuration) |
 | Modify or deploy Sonexo | [Project layout](#project-layout) · [API](#server-api) · [Tests](#tests-and-troubleshooting) |
 
+## What's new in 1.2.1
+
+[Normal volume](#normalize-volume) keeps your chosen level on YouTube and other players that only expose a volume control. On compatible previews you can see the average loudness and target as you listen. Try playing an album or playlist with previews to hear the next track fade in as the current one ends.
+
 ## What's new in 1.2.0
 
 Songs on the same album can sound very different. [Compare two tracks](#how-affinity-works) to see how their individual traits, the specificity of their tags and related genres affect their ranking. Sonexo learns which descriptors tend to occur together from its bundled catalog. The calculation runs on your device and uses your existing weights. It does not analyze recordings or upload listening history to train the model.
@@ -273,7 +277,7 @@ After five idle seconds, or five seconds of center playback without camera input
 
 When the next song is a direct connection, its cover moves along the link and merges with the center. The rotating map draws the two covers and their links together in 2D and 3D. The audio fade keeps its own timing, even when the camera slows down. Pause or seek to hold or move the merge with the song.
 
-With compatible previews and data saver off, Sonexo prepares the next track six seconds before the end and crossfades over the final three seconds using equal-power curves. The first output waits for the next to start. Devices that restrict volume changes or simultaneous playback may briefly pause between tracks. Apple Music, Spotify and YouTube advance sequentially.
+Albums, playlists and Affinity Loop can crossfade compatible previews. With data saver off, Sonexo prepares the next track six seconds before the end. Once the next preview starts, the two overlap for up to three seconds with an equal-power crossfade. The incoming preview keeps its position when it takes over. Devices that restrict volume changes or simultaneous playback may briefly pause between tracks. Apple Music, Spotify and YouTube advance sequentially.
 
 ## Data sources
 
@@ -578,7 +582,7 @@ Use **More → Saved** for your library and **More → Playback** for music serv
 
 ### Normalize volume
 
-Open **Playback → Normalize volume**. On mobile, open **More options** first. **Normal** is the default. Choose **Quiet**, **Loud** or **Off** to change it. The panel identifies live measurement, estimated levels and sources that require their own volume controls. For a walkthrough, open **How Sonexo works** and find **Normalize volume**.
+Open **Playback → Normalize volume**. On mobile, open **More options** first. **Normal** is the default. Choose **Quiet**, **Loud** or **Off** to change it. On compatible previews the panel shows the average loudness so far and the target in LUFS. Sonexo gradually adjusts the gain toward −14 LUFS in Normal and recovers after a loud peak. With YouTube and other volume-only players, Normal preserves your listening level unless you have saved adjustments. For a walkthrough, open **How Sonexo works** and find **Normalize volume**.
 
 While listening, use **−** or **+** beside **This track** to correct a recording. Sonexo remembers the change on this device. After you adjust three different tracks on one service, it estimates a starting level for other tracks there. **Clear learned levels** resets these adjustments. See [how it works](docs/README.md#volume-normalization) and the [playback guide](https://github.com/sr3m/sonexo/wiki/Playback#normalize-volume).
 
@@ -616,7 +620,7 @@ With Apple Music or a linked Spotify account, the cover spans the full height of
 
 **More → Playback** contains automatic YouTube playback and continuous playback where supported. Both default to on and respect saved opt-outs. Apple Music or Spotify retains priority when selected. A blocked autoplay attempt can require **Play with sound**.
 
-**YouTube fades** is on by default under **More → Playback**. Each embedded video fades in over the first 0.75 seconds and fades out over the last 3 seconds. Short videos use shorter fades. The same setting covers single songs, albums, playlists and Affinity Loop. Videos play one at a time, so a loading gap is possible. The volume slider keeps your listening level. Devices that restrict volume changes and apps opened outside Sonexo control their own sound.
+**YouTube fades** is on by default under **More → Playback**. Each embedded video starts at 80% of your chosen level and reaches it in 0.15 seconds. The level dips to 80% over the final half second. The same setting covers single songs, albums, playlists and Affinity Loop. Videos play one at a time, so a loading gap is possible. The volume slider keeps your listening level. Devices that restrict volume changes and apps opened outside Sonexo control their own sound.
 
 Playback starts in the bar. On desktop the video replaces the left cover. Detach it to move the same viewer within the page or dock it again without losing position. The [embedded player](https://developers.google.com/youtube/iframe_api_reference#Requirements) retains its minimum dimensions. **Change video** lists alternatives or accepts a link. External account links are grouped separately.
 

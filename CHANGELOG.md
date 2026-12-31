@@ -4,6 +4,10 @@
 
 ## Pending changes
 
+- **Minor** Keep YouTube intros audible and crossfade compatible previews in albums and playlists as well as Affinity Loop.
+
+## 1.2.1 · 2026-12-30
+
 - **Minor** Keep the first song match visible until background comparisons finish, then update the star, details and Affinity Loop together.
 - **Minor** Give YouTube videos labeled “No Lyrics”, “No Voice” or “No Vocals” lower priority when a preferred recording is available.
 - **Minor** Keep Affinity Loop, Up next and YouTube preparation on the visible song ranking while a lyrics update waits for the map to redraw.
@@ -13,6 +17,7 @@
 - **Minor** Fade embedded YouTube videos in and out with a separate Playback switch and preserve the listening level across tracks.
 - **Minor** Steady the Sun during My Orbit zoom, soften its rays and slow the surface rotation while keeping the plasma arcs in motion.
 - **Minor** Keep the volume slider and mute button above the lyrics when YouTube is docked on desktop.
+- **Minor** Preserve the listening level on unmetered players and gently match compatible previews to their measured average loudness.
 
 ## 1.2.0 · 2026-12-25
 
