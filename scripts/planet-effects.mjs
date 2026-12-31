@@ -1,0 +1,103 @@
+// Check the actual lazy module and CSS on a controlled browser clock.
+// Use npm run perf for real timing. All requests here use local fixtures.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {chromium,webkit} from 'playwright';
+import {compile} from '../build.mjs';
+
+const files=compile({minify:true}),origin='http://localhost';
+const albums=JSON.parse(readFileSync(new URL('../src/data/catalog.json',import.meta.url)));
+const saved=albums.slice(0,6).map(a=>({a:a.url.split('/').pop(),t:a.tracks[0]}));
+files['index.html']=files['index.html'].replace(/<link rel="preconnect"[^>]*>/g,'');
+const types={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',webp:'image/webp',json:'application/json',png:'image/png'};
+async function check(browser,width,height){
+ const touch=width<680,errors=[],requests=[];
+ const page=await browser.newPage({viewport:{width,height},hasTouch:touch,isMobile:touch,
+  serviceWorkers:'block',locale:'es-DO',reducedMotion:'no-preference'});
+ page.setDefaultTimeout(4500);
+ await page.addInitScript(rows=>localStorage.setItem('sonexo.v1.saved',JSON.stringify(rows)),saved);
+ page.on('pageerror',error=>errors.push(error.message));
+ await page.route('**/*',route=>{
+  const req=route.request(),url=new URL(req.url()),key=url.pathname.slice(1)||'index.html';
+  if(url.origin===origin&&Object.hasOwn(files,key)){
+   if(/planet-|asteroids/.test(key))requests.push(key);
+   return route.fulfill({body:files[key],contentType:types[key.split('.').pop()]});
+  }
+  if(req.resourceType()==='image')return route.fulfill({body:files['assets/sonexo-512.png'],contentType:'image/png'});
+  return route.abort();
+ });
+ await page.clock.install({time:new Date('2026-01-01T00:00:00Z')});
+ await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'));
+ const advance=ms=>page.clock.runFor(ms);
+ const active=()=>page.evaluate(()=>document.querySelector('main').dataset.effects||'');
+ async function open(reload=false){
+  requests.length=0;
+  if(reload)await page.reload();
+  else await page.goto(origin+'/#ejemplo=blinding-lights');
+  await advance(520);
+  await page.locator('#plane.songMap .center .art').first().waitFor({state:'attached'});
+  assert.equal(await active(),'');
+  assert.deepEqual(requests,[]);
+ }
+ const press=selector=>page.locator(selector).first().evaluate(btn=>btn.click());
+ await open();
+ await advance(1800);
+ await page.locator('main[data-effects=planetGlow]').waitFor();
+ assert.deepEqual(requests,['assets/planet-effects.js']);
+ const glow=selector=>page.locator(selector).first().evaluate(el=>getComputedStyle(el,'::after').backgroundImage);
+ assert.match(await glow('#plane .center .coverlink > .art'),/radial-gradient/);
+ assert.match(await glow('#plane .band .coverlink > .art'),/radial-gradient/);
+ assert.doesNotMatch(await glow('#player .art'),/radial-gradient/);
+ const loaded=page.waitForResponse(res=>res.url().includes('planet-dust.webp'));
+ await advance(1900);
+ await (await loaded).finished();
+ await advance(160);
+ assert.equal(await active(),'planetGlow particles');
+ const dust=page.locator('#plane > .planetDust');
+ await dust.waitFor();
+ assert.equal(await dust.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
+ await advance(1900);
+ assert.equal(await active(),'planetGlow particles asteroids');
+ assert.equal(await page.locator('.asteroidField i:visible').count(),touch?3:6);
+ assert.deepEqual(requests,['assets/planet-effects.js','assets/planet-dust.webp','assets/asteroids.webp']);
+ if(touch){
+  await press('#saved');
+  await advance(2300);
+  await page.locator('#orbitWorld > .planetDust').waitFor();
+  await press('#orbitPlanets > .orbitSong');
+  await advance(1200);
+  await page.locator('#orbitSystem > .planetDust').waitFor();
+  assert.equal(await page.locator('.planetDust').count(),1);
+ }else{
+  await press('#explore3d');
+  await advance(400);
+  assert.equal(await dust.count(),1);
+  assert.match(await glow('#plane .center .coverlink > .art'),/radial-gradient/);
+ }
+ await press('#mobileMore');
+ await press('#panel [data-action=customization]');
+ await page.locator('.mapEffects').waitFor();
+ await advance(500);
+ assert.equal(await page.locator('.asteroidField i').first().evaluate(el=>getComputedStyle(el).animationPlayState),'paused');
+ assert.equal(await page.locator('.mapEffects').evaluate(el=>el.scrollWidth<=el.clientWidth),true);
+ for(const key of ['particles','planetGlow','asteroids']){
+  await press('[data-look='+key+'][data-pick=off]');
+  assert.ok(!(await active()).includes(key));
+ }
+ assert.equal(await page.locator('.planetDust').count(),0);
+ assert.equal(await page.locator('.asteroidField').count(),0);
+ await open(true);
+ await advance(6500);
+ assert.equal(await active(),'');
+ assert.deepEqual(requests,[]);
+ assert.deepEqual(errors,[]);
+ await page.close();
+ console.log(browser.browserType().name(),width+'×'+height,'passed');
+}
+for(const engine of [chromium,webkit]){
+ const browser=await engine.launch();
+ try{
+  await check(browser,1440,900);
+  await check(browser,390,844);
+ }finally{await browser.close()}
+}

@@ -227,11 +227,18 @@ self.postMessage(textures,textures);`);
     'return help();}'
   ].join('\n'));
   // El navegador evalúa cada módulo una sola vez, aunque se reabra el panel.
-  function panelStyles(path) {
-    const css = compact(bundle([path]), 'css');
+  function panelStyles(path, assets) {
+    const styles = bundle([path]);
+    const css = compact(assets ? versionUrls(styles, assets) : styles, 'css');
     return 'if(typeof document!=="undefined"){const style=document.createElement("style");'+
       'style.textContent='+JSON.stringify(css)+';document.head.append(style);}';
   }
+  const planetMedia = Object.fromEntries(['planet-dust.webp','asteroids.webp'].map(name=>
+    ['assets/'+name,readFileSync(new URL('./src/assets/'+name,import.meta.url))]));
+  const planetEffects = compact([
+    panelStyles('features/motion/planet-effects.css', planetMedia),
+    versionUrls(bundle(['features/motion/planet-effects.js']),planetMedia)
+  ].join('\n'));
   const customization = compact([
     panelStyles('features/settings/appearance.css'),
     bundle(['features/settings/customization.js'])
@@ -260,6 +267,7 @@ self.postMessage(textures,textures);`);
     "(async () => {\n'use strict';",
     `const loadFlight=()=>import("/assets/orbit-flight.js?v=${fingerprint(flight)}");`,
     `const loadOrbitDust=()=>import("/assets/orbit-dust.js?v=${fingerprint(orbitDust)}");`,
+    `const loadPlanetEffects=()=>import("/assets/planet-effects.js?v=${fingerprint(planetEffects)}");`,
     `const loadHelp=()=>import("/assets/help.js?v=${fingerprint(help)}");`,
     `const loadCustomization=()=>import("/assets/customization.js?v=${fingerprint(customization)}");`,
     `const loadEditor=()=>import("/assets/story-editor.js?v=${fingerprint(editor)}");`,
@@ -330,6 +338,8 @@ self.postMessage(textures,textures);`);
     'assets/loudness-processor.js': loudness,
     'assets/orbit-flight.js': flight,
     'assets/orbit-dust.js': orbitDust,
+    ...planetMedia,
+    'assets/planet-effects.js': planetEffects,
     'assets/help.js': help,
     'assets/customization.js': customization,
     'assets/story-editor.js': editor,

@@ -101,6 +101,7 @@ test('La página carga su CSS, JS y logo por separado', () => {
     const name=path.replaceAll('\\','/');
     const file = name==='features/player/loudness-processor.js' ? output['assets/loudness-processor.js']
       : name==='features/account/orbit-dust.js' ? output['assets/orbit-dust.js']
+      : ['features/motion/planet-effects.css','features/motion/planet-effects.js'].includes(name) ? output['assets/planet-effects.js']
       : name==='features/settings/guide.js' ? output['assets/help.js']
       : ['features/settings/customization.js','features/settings/appearance.css'].includes(name) ? output['assets/customization.js']
       : name==='features/share/story.css'||/^features\/share\/story-(?:poster|video|audio|share)\.js$/.test(name) ? output['assets/story-editor.js']
@@ -113,7 +114,7 @@ test('La página carga su CSS, JS y logo por separado', () => {
 test('Las herramientas opcionales se descargan por separado y conservan su versión',async()=>{
   for(const minify of [false,true]){
     const files=compile({minify});
-    for(const name of ['help','customization','story-editor','orbit-dust']){
+    for(const name of ['help','customization','story-editor','orbit-dust','planet-effects']){
       const path='assets/'+name+'.js';
       assert.ok(!files['index.html'].includes(path));
       const hash=createHash('sha256').update(files[path]).digest('hex').slice(0,12);
@@ -124,6 +125,12 @@ test('Las herramientas opcionales se descargan por separado y conservan su versi
     assert.doesNotMatch(files['assets/sonexo.css'],/\.storyFrame\b/);
     assert.doesNotMatch(files['assets/sonexo.css'],/\.lookRow\b/);
     assert.match(files['assets/customization.js'],/\.lookRow\b/);
+    for(const file of ['planet-dust.webp','asteroids.webp']){
+      const path='assets/'+file;
+      const hash=createHash('sha256').update(files[path]).digest('hex').slice(0,12);
+      assert.ok(files['assets/planet-effects.js'].includes('/'+path+'?v='+hash));
+      assert.ok(!files['assets/sonexo.css'].includes(path));
+    }
     assert.match(files['assets/story-editor.js'],/\.storyFrame\b/);
     assert.match(files['assets/sonexo.css'],/#galaxyStory/);
     assert.doesNotMatch(files['assets/sonexo.js'],/storyComposer|<h3>Explora el mapa/);

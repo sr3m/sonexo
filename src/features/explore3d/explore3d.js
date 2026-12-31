@@ -525,6 +525,7 @@ const explorer3d=(()=>{
     points.set(i,{x,y,depth});
     if(p.el)p.el.style.transform='translate(-50%,-50%) translate3d('+coverOffset(x-p.x)+'px,'+coverOffset(y-p.y)+'px,0)';
    }
+   if(!depth&&motion.particles)graph.flatRing=ids.map(i=>points.get(i));
    for(const {path,i,j,side} of bundle.items){
     const b=points.get(i),target=points.get(side?j:records[i].parent);
     if(!b)continue;
@@ -580,6 +581,7 @@ const explorer3d=(()=>{
   // Escalar todos los nodos juntos. Transformar cada anillo por separado
   // aislaría su orden de apilado y ocultaría los tránsitos durante el zoom.
   if(quick&&aligned&&!following){
+   if(motion.particles)graph.primaryRing=camera.rings(0)[0];
    pose.previewLevel=levelNow;
    const scale=layerScale(pose.level,levelNow);
    const dx=graph.w*.5*(1-scale),dy=camera.center.y-pose.cy*scale;
@@ -682,7 +684,11 @@ const explorer3d=(()=>{
     guide.setAttribute('class',batch?'movingRoutes':'orbitGuide');
    }
    let strokes='';
-   if(!quick&&!batch&&details)setPath(guide,camera.rings(depth,detail?.parts).map(outline).join(''));
+   if(!quick&&!batch&&details){
+    const rings=camera.rings(depth,detail?.parts);
+    if(!depth)graph.primaryRing=rings[0];
+    setPath(guide,rings.map(outline).join(''));
+   }else if(!depth&&quick&&motion.particles)graph.primaryRing=camera.rings(0)[0];
    for(const wire of items){
     const {path,i,j,side}=wire;
     const b=projected.get(i);

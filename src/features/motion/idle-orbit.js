@@ -297,7 +297,8 @@ const idleOrbit=(()=>{
     const amount=expansion(seconds,duration);
     orbitZoom(elapsed,amount,seconds>=duration/2,duration);
    }
-   if(!personal)motion.advanceLights?.(now);
+   if(personal)motion.sampleEffects?.(now);
+   else motion.advanceLights?.(now);
   }
   // Reservar el temporizador para el ahorro y la recuperación bajo carga.
   const wait=interval?nextFrame-performance.now()-14:0;

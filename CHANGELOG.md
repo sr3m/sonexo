@@ -8,6 +8,7 @@
 - **Minor** Keep YouTube intros audible and crossfade compatible previews in albums and playlists as well as Affinity Loop.
 - **Minor** Keep lyrics above the player and YouTube playing in place while browsing More options and its submenus.
 - **Minor** Show the exact Affinity Loop destination on the gold star, its detail panel and Up next, including after a map resize or a manual queue change.
+- **Minor** Add inner glow, orbiting particles and drifting asteroids one at a time above 50 FPS, with individual controls in Customization.
 
 ## 1.2.1 · 2026-12-30
 

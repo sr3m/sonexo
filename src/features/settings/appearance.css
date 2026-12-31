@@ -60,6 +60,19 @@
 }
 .lookRow [data-look="covers"] i { background: none; border: 1.6px solid currentColor }
 .lookRow [data-pick="original"] i { border-radius: 3px }
+.mapEffects {
+  display: grid;
+  gap: 9px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.mapEffects h3 { margin: 0; font-size: 16px }
+.mapEffects p { margin: 0 0 5px; font-size: 13px; color: var(--muted); line-height: 1.5 }
+.effectRow { grid-template-columns: 1fr minmax(154px, 48%) }
+.effectRow small { grid-column: 1 / -1 }
+@media (max-width: 359px) {
+  .effectRow { grid-template-columns: 1fr }
+}
 .skyCredits {
   display: grid;
   gap: 4px;
