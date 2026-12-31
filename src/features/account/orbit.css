@@ -121,21 +121,31 @@ main.orbitMode + #transportDock, body:has(main.orbitMode) .mapSwitcher {
   }
 }
 #orbitSun,#orbitPlanets button {
-  position: absolute; border-radius: 50%; aspect-ratio: 1; transform: translate(-50%,-50%);
+  position: absolute; border-radius: 50%; aspect-ratio: 1;
 }
-#orbitSun { background: radial-gradient(circle,#fffcbe 10%,#ffab16 60%,transparent 70%); z-index: 40 }
+#orbitPlanets button { transform: translate(-50%,-50%) }
+#orbitSun {
+  --sun-scale: 1;
+  left: 0; top: 0; width: calc(146px * var(--sun-scale)); margin: calc(-73px * var(--sun-scale));
+  background: radial-gradient(circle,#fffcbe 10%,#ffab16 60%,transparent 70%); z-index: 40;
+}
 #orbitSun::before {
   content: ""; inset: -135%; position: absolute; pointer-events: none;
   background: radial-gradient(circle, #ff9513 0%,#ffb41bbe 18%,#f6771677 24%,#fa72252e 38%,transparent 68%);
 }
-#orbitSun span { position: absolute; inset: -37.67%; pointer-events: none }
+/* Escalar juntas las seis capas desde un centro fijo. Redimensionar cada
+   lienzo por separado hace que el borde salte al redondear el zoom musical. */
+#orbitSun span {
+  position: absolute; left: 50%; top: 50%; width: 256px; height: 256px; margin: -128px;
+  transform: scale(var(--sun-scale)); pointer-events: none;
+}
 #orbitSun canvas { position: absolute; inset: 0; width: 100%; height: 100% }
 #orbitSun b { position: absolute; top: calc(100% + 12px); font-size: 14px; color: #fff5cd; text-shadow: 0 1px 5px #100600 }
 #orbitSun.innerLabel b { top: 50%; transform: translateY(-50%); font-size: 12px; color: #3a1900; text-shadow: 0 0 4px #fff5cd }
 @media (prefers-reduced-motion:no-preference) {
-  .flowing #orbitSun canvas:first-child { animation: flare 5.5s ease-in-out infinite alternate }
-  .flowing #orbitSun canvas:last-child { animation: photosphere 88s linear infinite }
-  @keyframes flare { from { opacity: .86; transform: scale(.99) rotate(-2deg) } to { opacity: 1; transform: scale(1.06) rotate(4deg) } }
+  .flowing #orbitSun canvas:first-child { animation: flare 11s ease-in-out infinite alternate }
+  .flowing #orbitSun canvas:last-child { animation: photosphere 240s linear infinite }
+  @keyframes flare { from { opacity: .92 } to { opacity: 1 } }
   @keyframes photosphere { to { transform: rotate(360deg) } }
 }
 #orbitPlanets button { left: 0; top: 0; box-shadow: 0 0 0 1px #ffe6be99,0 0 14px #ffa35448,0 2px 10px #0009; background: #121924 }
