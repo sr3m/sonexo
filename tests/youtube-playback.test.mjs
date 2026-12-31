@@ -1539,7 +1539,7 @@ function volumeControl(player,level=70){
 test('YouTube empieza atenuado, conserva la normalización y reutiliza el visor sin subir el volumen entre videos',async()=>{
  const {api,callbacks,players,$,timers}=setup();
  const readings=[],loads=[],changes=[];
- callbacks.fadeIn=()=>api.setLoopGain(0);
+ callbacks.fadeIn=()=>api.setLoopGain(.8);
  callbacks.level=()=>{readings.push(api.getVolume());api.setVolume(.5,true)};
  callbacks.volume=level=>changes.push(level);
  api.assign(other,watch(custom));
@@ -1549,22 +1549,22 @@ test('YouTube empieza atenuado, conserva la normalización y reutiliza el visor 
  p.loadVideoById=()=>loads.push(volume.level);
  assert.equal(new URL(p.frame.src).searchParams.get('autoplay'),'0');
  p.ready();p.state(1);
- assert.deepEqual(loads,[1]);
+ assert.deepEqual(loads,[40]);
  assert.deepEqual(readings,[.7]);
  assert.equal(api.getVolume(),.5);
  const [tick]=timers;
- api.setLoopGain(.5);tick();assert.equal(volume.level,25);
- api.setLoopGain(.501);api.setLoopGain(1);api.setLoopGain(.5);api.setLoopGain(0);tick();
- assert.deepEqual(volume.writes,[1,25,50,25,1]);
+ api.setLoopGain(.9);tick();assert.equal(volume.level,45);
+ api.setLoopGain(.901);api.setLoopGain(1);api.setLoopGain(.9);api.setLoopGain(.8);tick();
+ assert.deepEqual(volume.writes,[56,40,45,50,45,40]);
  assert.deepEqual(changes,[.5]);
  assert($('youtubeSound').hidden&&!volume.muted);
  p.state(0);api.stop(other);api.setLoopGain(1);
  await api.play(other,callbacks);p.state(1);
- assert.deepEqual(loads,[1,1]);
+ assert.deepEqual(loads,[40,40]);
  assert.deepEqual(readings,[.7,.5]);
  assert.equal(players.length,1);
- assert.deepEqual(volume.writes,[1,25,50,25,1]);
- api.setLoopGain(.5);assert.equal(volume.level,25);
+ assert.deepEqual(volume.writes,[56,40,45,50,45,40]);
+ api.setLoopGain(.9);assert.equal(volume.level,45);
  api.stop();assert.equal(volume.level,50);assert.equal(timers.size,0);
 });
 
@@ -1593,21 +1593,23 @@ test('El fundido respeta el deslizador, los cambios desde el iframe y el silenci
 
 test('Con volumen heredado a cero, el primer Play también empieza atenuado y admite reintento',async()=>{
  const {api,callbacks,players,$,events}=setup();
- callbacks.fadeIn=()=>api.setLoopGain(0);
+ callbacks.fadeIn=()=>api.setLoopGain(.8);
  await api.play(track,callbacks);
  const [p]=players,volume=volumeControl(p,0);
  p.getPlayerState=()=>5;
- p.ready();assert.equal(volume.level,1);
+ p.ready();assert.equal(volume.level,44);
  p.events.onAutoplayBlocked();assert(!$('youtubeSound').hidden);
  $('youtubeSound').onclick();p.state(1);
  assert($('youtubeSound').hidden);
- assert.equal(volume.level,1);
+ assert.equal(volume.level,44);
  assert.equal(events.at(-2)[0],'playing');
  api.setLoopGain(1);assert.equal(volume.level,55);
  api.stop();
 });
 
-test('Los porcentajes atrasados del SDK no cambian la base y el volumen físico no interrumpe el video',async()=>{
+test('Los porcentajes atrasados del SDK no cambian la base y el volumen físico no interrumpe el video',async t=>{
+ let now=1000;
+ t.mock.method(Date,'now',()=>now);
  const store=new Map(),{api,callbacks,players,events}=setup({store});
  assert(api.fadeTracks);
  await api.play(track,callbacks);
@@ -1615,6 +1617,7 @@ test('Los porcentajes atrasados del SDK no cambian la base y el volumen físico 
  p.setVolume=n=>volume.writes.push(n);
  p.ready();p.state(1);
  api.setLoopGain(.8);api.setLoopGain(.6);
+ now+=400;
  volume.level=56;
  api.setLoopGain(.5);assert.equal(api.getVolume(),.7);
  volume.level=42;
@@ -1626,6 +1629,27 @@ test('Los porcentajes atrasados del SDK no cambian la base y el volumen físico 
  api.setLoopGain(.1);api.setFades(false);p.state(0);api.stop();
  assert.equal(events.at(-1)[0],'ended');
  assert(!setup({store}).api.fadeTracks);
+});
+
+test('Los ecos de la salida que coinciden con la entrada no reducen el volumen de la nueva canción',async t=>{
+ let now=2000;
+ t.mock.method(Date,'now',()=>now);
+ const {api,callbacks,players}=setup();
+ await api.play(track,callbacks);
+ const [p]=players,volume=volumeControl(p);
+ p.setVolume=n=>volume.writes.push(n);
+ p.ready();p.state(1);
+ for(const gain of [.9,.82,.8,.82])api.setLoopGain(gain);
+ // El mismo 57 se ordena a ambos lados del cambio. Aún falta el 56.
+ volume.level=57;assert.equal(api.getVolume(),.7);
+ now+=40;
+ volume.level=56;api.setLoopGain(.9);assert.equal(api.getVolume(),.7);
+ api.setLoopGain(1);
+ assert.deepEqual(volume.writes,[63,57,56,57,63,70]);
+ volume.level=70;assert.equal(api.getVolume(),.7);
+ now+=900;
+ volume.level=57;assert.equal(api.getVolume(),.57);
+ api.stop();
 });
 
 test('Al mover el video a PiP y volver, solo cambia el volumen del visor activo',async()=>{

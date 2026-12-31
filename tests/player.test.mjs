@@ -1348,23 +1348,24 @@ test('YouTube usa el mismo reloj para las listas y Affinity Loop, incluso al cam
    cb.progress(time/180,180);
    assert(Math.abs(levels.at(-1)-expected)<1e-8);
   };
-  at(first,0,0);at(first,.375,.5);at(first,.75,1);
-  at(first,177,1);at(first,178.5,.5);
+  at(first,0,.8);at(first,.075,.9);at(first,.15,1);
+  at(first,177,1);at(first,179.5,1);at(first,179.75,.9);
   first.pause();first.playing();
-  assert(Math.abs(levels.at(-1)-.5)<.01);
+  assert(Math.abs(levels.at(-1)-.9)<.01);
   $('seek').value=40;$('seek').oninput();
   assert.equal(levels.at(-1),1);
-  at(first,178.5,.5);
+  at(first,179.75,.9);at(first,180,.8);
   first.ended();await flush();
   assert.equal(videos[1].v,tracks[1]);
   const second=videos[1].cb;
-  at(second,.375,.5);
+  at(second,0,.8);at(second,.075,.9);
   youtubePlayback.fadeTracks=false;syncPlayer();
-  at(second,179,1);
+  at(second,179.75,1);
   youtubePlayback.fadeTracks=true;syncPlayer();
-  at(second,178.5,.5);
+  at(second,179.75,.9);
   first.fadeIn();first.progress(.5,180);
-  assert(Math.abs(levels.at(-1)-.5)<1e-8);
+  assert(Math.abs(levels.at(-1)-.9)<1e-8);
+  assert(levels.every(value=>value>=.8&&value<=1));
   $('closeAudio').onclick();
  }
 });
@@ -1424,16 +1425,15 @@ test('Repeated playback events preserve the button icons until playback or the p
 
 test('The master survives preview handoff, fades and a switch back to native levels',async()=>{
  const {audio,decks,$,loopMotion,uniformVolume,activeDeck}=await crossfade('normal');
- const gain=10**(-3/20);
- closeTo(audio.volume,.6*gain);
+ closeTo(audio.volume,.6);
  uniformVolume.bind();
  tick(audio,27);tick(audio,28.5);
- closeTo(audio.volume**2+decks[1].volume**2,(.6*gain)**2);
+ closeTo(audio.volume**2+decks[1].volume**2,.6**2);
  $('volumeDown').onclick();
- closeTo(audio.volume,.6*Math.SQRT1_2*10**(-4/20));
- closeTo(decks[1].volume,.6*Math.SQRT1_2*gain);
+ closeTo(audio.volume,.6*Math.SQRT1_2*10**(-1/20));
+ closeTo(decks[1].volume,.6*Math.SQRT1_2);
  finish(audio);await flush();
- closeTo(activeDeck().volume,.6*gain);
+ closeTo(activeDeck().volume,.6);
  closeTo(loopMotion.getVolume(),.6);
  $('volumeMode').onchange({target:{value:'off'}});
  closeTo(activeDeck().volume,.6);
@@ -1446,7 +1446,7 @@ test('The current provider alone can register its real edition for the next volu
  provider.setVolume=n=>{raw=n;return true};
  startAlbum();await flush();
  calls[0].cb.level('songA');await flush();
- closeTo(raw,.9*10**(-3/20));
+ closeTo(raw,.9);
  calls[0].cb.ended();await flush();
  calls[1].cb.level('songB');await flush();
  calls[0].cb.level('songA');
@@ -1455,4 +1455,96 @@ test('The current provider alone can register its real edition for the next volu
  assert.equal(uniformVolume.settings('apple|disc:dos|songB').trim,-1);
  assert.equal(uniformVolume.settings('apple|disc:uno|songA').trim,0);
  uniformVolume.end();
+});
+
+test('Álbumes y listas cruzan tres segundos de fragmentos en orden sin activar Affinity Loop',async()=>{
+ for(const album of [true,false]){
+  const {startAlbum,playQueue,tracks,audio,decks,current,activeDeck,moves,$,loopMotion,syncPlayer}=setup({connected:false});
+  const order=album?tracks:[tracks[2],tracks[0],tracks[1]];
+  audio.volume=.8;
+  if(album)startAlbum();else playQueue(order,'playlist');
+  await flush();
+  tick(audio,23);assert.equal(decks.length,1);
+  tick(audio,25);
+  const next=decks[1];
+  assert.equal(next.src,'https://audio.example/'+order[1].t);assert(next.paused);
+  tick(audio,27);assert(!next.paused);closeTo(next.volume,0);
+  tick(audio,28.5);syncPlayer();
+  closeTo(audio.volume,.8*Math.SQRT1_2);closeTo(next.volume,audio.volume);
+  assert.deepEqual(current(),order[0]);
+  assert(loopMotion.setVolume(.6));closeTo(audio.volume**2+next.volume**2,.6**2);
+  $('toggleAudio').onclick();assert(audio.paused&&next.paused);
+  $('toggleAudio').onclick();assert(!audio.paused&&!next.paused);
+  tick(audio,30);next.currentTime=3;
+  finish(audio);await flush();
+  assert.deepEqual(current(),order[1]);assert.equal(activeDeck(),next);
+  assert.equal(next.currentTime,3);closeTo(next.volume,.6);
+  assert.match($('by').textContent,/2\/3/);assert.equal($('playerLoop').attrs['aria-pressed'],'false');
+  tick(next,27);tick(next,28.5);
+  assert.equal(audio.src,'https://audio.example/'+order[2].t);assert(!audio.paused);
+  finish(next);await flush();
+  assert.deepEqual(current(),order[2]);assert.equal(activeDeck(),audio);
+  tick(audio,29.99);closeTo(audio.volume,.6);
+  assert(next.paused);assert.equal(next.src,undefined);assert.equal(decks.length,2);
+  finish(audio);await flush();
+  assert.equal(current(),null);assert.deepEqual(moves,[]);
+ }
+});
+
+test('El cruce de una cola se cancela al rebobinar, ahorrar datos, perder la red o abrir YouTube',async()=>{
+ const {playQueue,tracks,audio,decks,navigator,$,tapYouTube,videos}=setup({connected:false});
+ audio.volume=.8;
+ playQueue(tracks,'playlist');await flush();
+ navigator.connection={saveData:true};tick(audio,26);
+ assert.equal(decks.length,1);
+ navigator.connection.saveData=false;
+ tick(audio,27);tick(audio,28.5);
+ const next=decks[1];
+ assert(!next.paused);closeTo(audio.volume,.8*Math.SQRT1_2);
+ navigator.connection.saveData=true;tick(audio,29);
+ assert(next.paused);assert.equal(next.src,undefined);closeTo(audio.volume,.8);
+ navigator.connection.saveData=false;
+ tick(audio,29);assert(!next.paused);
+ $('seek').value=10;$('seek').oninput();
+ assert(next.paused);closeTo(audio.volume,.8);
+ tick(audio,27);tick(audio,28);
+ navigator.onLine=false;tick(audio,29);
+ assert(next.paused);assert.equal(next.src,undefined);closeTo(audio.volume,.8);
+ navigator.onLine=true;tick(audio,29);
+ assert(!next.paused);
+ tapYouTube();await flush();
+ assert(audio.paused&&next.paused);assert.equal(videos.length,1);
+ $('closeAudio').onclick();
+});
+
+test('Las listas respetan el volumen físico y el bloqueo de audio simultáneo',async t=>{
+ for(const fixedVolume of [true,false]){
+  const {playQueue,tracks,audio,decks,activeDeck,current,$}=setup({connected:false,fixedVolume});
+  playQueue(tracks,'playlist');await flush();
+  tick(audio,25);
+  const play=t.mock.method(decks[1],'play',async()=>{throw new DOMException('Gesto','NotAllowedError')});
+  tick(audio,27);await flush();tick(audio,29.99);
+  assert.equal(play.mock.callCount(),fixedVolume?0:1);
+  assert.equal(audio.volume,1);assert(!audio.paused);assert(decks[1].paused);
+  finish(audio);await flush();
+  assert.equal(current(),tracks[1]);assert.equal(activeDeck(),audio);
+  assert.equal(audio.volume,1);assert(!audio.paused);
+  $('closeAudio').onclick();
+ }
+});
+
+test('Un fragmento de respaldo no adelanta la siguiente canción del servicio completo',async()=>{
+ for(const auto of [true,false]){
+  const {startAlbum,calls,videos,audio,decks,tracks,$}=setup({connected:!auto,fail:true,auto});
+  startAlbum();await flush();
+  if(auto){videos[0].cb.error('Sin video','missing');await flush()}
+  assert(!audio.paused);
+  tick(audio,25);tick(audio,29.99);
+  assert.equal(decks.length,1);assert.equal(audio.volume,1);
+  const requests=auto?videos:calls;
+  assert.equal(requests.length,1);
+  finish(audio);await flush();
+  assert.deepEqual(requests[1].v,tracks[1]);
+  $('closeAudio').onclick();
+ }
 });

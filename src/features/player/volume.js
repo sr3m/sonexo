@@ -30,9 +30,9 @@ const uniformVolume=(()=>{
    const mid=sample.length>>1;
    trim=sample.length<3?0:Math.round((sample[mid]+sample[(sample.length-1)>>1])/2);
   }
-  // External players expose a volume control, not a calibrated dB scale.
-  // Reserve three dB at Normal so a listener can also lift a quiet track.
-  return {target,trim,factor:target==null?1:10**((target+11+trim)/20)};
+  // Without samples the only reference is the listener's level. Normal
+  // leaves it unchanged unless the listener has calibrated the source.
+  return {target,trim,factor:target==null?1:10**(Math.min(6,target-modes.normal+trim)/20)};
  }
  function end(){
   if(!active)return;
@@ -73,11 +73,12 @@ const uniformVolume=(()=>{
   const factor=settings(run.key).factor;
   const to=run.base===0?0:Math.max(.01,Math.min(1,run.base*factor));
   const start=run.last;
-  const steps=instant?1:4;
+  const steps=instant?1:8;
   run.pending=true;
   async function write(i){
    if(!valid())return false;
-   const raw=i===steps?to:start+(to-start)*(i/steps);
+   const t=i/steps;
+   const raw=i===steps?to:start+(to-start)*t*t*(3-2*t);
    try{
     if(Math.abs(raw-run.last)>.0001||manual){
      const result=output.setVolume(raw,!manual&&raw>0);
@@ -86,7 +87,7 @@ const uniformVolume=(()=>{
      if(ok===false){unavailable(run);return false}
      remember(run,raw);
     }
-    if(i<steps){run.timer=setTimeout(()=>write(i+1),55);return true}
+    if(i<steps){run.timer=setTimeout(()=>write(i+1),40);return true}
     run.timer=setTimeout(async()=>{
      if(!valid())return;
      try{
@@ -193,18 +194,20 @@ const uniformVolume=(()=>{
   const on=mode!=='off',info=active?.preview&&previewMeter.info(active.preview);
   const locked=active?.locked||info?.locked;
   const enabled=on&&active&&!locked;
-  const trim=enabled?settings(active.key).trim:0;
+  const {trim=0,factor}=enabled?settings(active.key):{};
   const source=active?.key.split('|')[0];
   const name=source==='preview'?tr('Fragmento','Preview'):names[source];
   state.textContent=!on?tr('Se conserva el volumen original.','Original volume is preserved.'):
    !active?tr('Equilibra las canciones y recuerda tus ajustes en este dispositivo.','Balance songs and remember adjustments on this device.'):
    locked?tr('El dispositivo o el servicio controla el volumen.','Volume is controlled by your device or service.'):
-   info?.measuring?tr('Medición en directo · Objetivo ','Live measurement · Target ')+(modes[mode]+trim)+' LUFS':
-   name+' · '+tr('Ajuste aproximado. Aprende de los cambios que hagas aquí.','Estimated level. Learns from changes you make here.');
+   info?.measuring?(Number.isFinite(info.lufs)?tr('Media ','Average ')+info.lufs.toFixed(1).replace('.',tr(',','.'))+' LUFS':tr('Midiendo…','Measuring…'))+
+    tr(' · Objetivo ',' · Target ')+(modes[mode]+trim)+' LUFS':
+   name+' · '+tr('Sin medición de audio. Se aplican tus ajustes de volumen.','Audio measurement unavailable. Your volume settings apply.');
   $('volumeTrim').hidden=!enabled;
   $('trackDb').textContent=(trim>0?'+':'')+trim+' dB';
   $('volumeDown').disabled=trim<=-6;
-  $('volumeUp').disabled=trim>=6||!!(enabled&&!active.preview&&active.base*settings(active.key).factor>=1);
+  const capped=enabled&&!info?.measuring&&modes[mode]-modes.normal+trim>=6;
+  $('volumeUp').disabled=trim>=6||!!capped||!!(enabled&&!active.preview&&active.base*factor>=1);
   $('clearVolume').hidden=!trims.size;
  }
  function bind(){

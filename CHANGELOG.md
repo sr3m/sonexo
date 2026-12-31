@@ -4,6 +4,9 @@
 
 ## Pending changes
 
+- **Minor** Preserve the listening level on unmetered players and gently match compatible previews to their measured average loudness.
+- **Minor** Keep YouTube intros audible and crossfade compatible previews in albums and playlists as well as Affinity Loop.
+
 ## 1.2.1 · 2026-12-30
 
 - **Minor** Keep the first song match visible until background comparisons finish, then update the star, details and Affinity Loop together.

@@ -85,8 +85,7 @@ const previewMix=(()=>{
   spare=previewMeter.release(el);
  }
  function prepare(v,sample){
-  if(!sample||!loopOn||streaming||currentService()||
-     navigator.onLine===false||navigator.connection?.saveData||loopCandidate()?.id!==v.id)return;
+  if(!sample||!canMixPreviews()||nextPreview()?.id!==v.id)return;
   if(staged?.id===v.id)return;
   discard();
   const el=spare||new Audio();

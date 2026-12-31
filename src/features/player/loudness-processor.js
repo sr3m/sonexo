@@ -6,13 +6,16 @@ const phases=[
 ];
 phases.push(...phases.map(p=>p.slice().reverse()).reverse());
 const ceiling=10**(-1/20);
+const delaySamples=128;
+const stableBlocks=27;
+const cutRate=1-Math.exp(-1/(48000*.25)),riseRate=1-Math.exp(-1/(48000*.55));
 const powerToLufs=power=>-.691+10*Math.log10(power);
 
 class LevelChannel{
  constructor(){
   this.x1=this.x2=this.y1=this.y2=this.z1=this.z2=0;
   this.history=new Float32Array(24);
-  this.delay=new Float32Array(128);
+  this.delay=new Float32Array(delaySamples);
   this.cursor=0;
  }
  sample(x,meter){
@@ -31,6 +34,7 @@ class LevelChannel{
    peak=Math.max(peak,Math.abs(v)/8192);
   }
   if(peak>meter.peak)meter.peak=peak;
+  if(peak>meter.windowPeak)meter.windowPeak=peak;
   return z*z;
  }
 }
@@ -43,6 +47,7 @@ class PreviewLoudness extends AudioWorkletProcessor{
   // Bounded even if an element is left open indefinitely.
   this.blocks=new Float64Array(1200);
   this.samples=this.time=this.index=this.count=this.power=this.peak=this.delay=0;
+  this.previousPeak=this.windowPeak=0;
   this.gain=this.desired=1;
   this.port.onmessage=({data})=>this.configure(data);
   this.configure(options.processorOptions);
@@ -55,10 +60,13 @@ class PreviewLoudness extends AudioWorkletProcessor{
   this.update();
  }
  update(){
-  const level=this.lufs;
-  // A quiet intro or silence is not evidence that a whole recording needs a boost.
-  const db=Number.isFinite(level)?Math.min(this.time<30?0:6,this.target-level):this.target+11;
-  this.desired=this.target==null?1:10**(Math.min(6,db+this.trim)/20);
+  if(this.target==null){this.desired=1;return}
+  // Start Normal at unity. Wait for 27 non-silent 400 ms windows (3 s
+  // with 100 ms hops) before automatically boosting a quiet recording.
+  const measured=Number.isFinite(this.lufs);
+  const db=this.target-(measured?this.lufs:-14);
+  const correction=measured&&this.count<stableBlocks?Math.min(0,db):db;
+  this.desired=10**(Math.min(6,correction+this.trim)/20);
  }
  mean(floor){
   let sum=0,n=0;
@@ -78,9 +86,9 @@ class PreviewLoudness extends AudioWorkletProcessor{
   if(this.time%5||!this.count)return;
   const loudness=powerToLufs(this.mean(Math.max(floor,this.mean(floor)/10)));
   if(!Number.isFinite(loudness))return;
-  if(this.time>=30||!Number.isFinite(this.lufs))this.lufs=loudness;
+  this.lufs=loudness;
   this.update();
-  this.port.postMessage({lufs:loudness,peak:20*Math.log10(this.peak)});
+  this.port.postMessage({lufs:loudness,peak:20*Math.log10(this.peak),stable:this.count>=stableBlocks});
  }
  process([input],[out]){
   const n=input.length;
@@ -93,16 +101,19 @@ class PreviewLoudness extends AudioWorkletProcessor{
     if(n>1)this.power+=right.sample(b,this);
     if(++this.samples===4800){this.samples=0;this.block()}
    }
-   // Smooth musical gain, but respond to an impending peak within the delay.
-   const cap=this.target==null||!this.peak?Infinity:ceiling/this.peak;
+   // Keep the reported peak for the entire preview. Only the two windows
+   // covering the delay can limit playback, so gain recovers after a transient.
+   const peak=Math.max(this.previousPeak,this.windowPeak);
+   const cap=this.target==null||!peak?Infinity:ceiling/peak;
    const next=Math.min(this.desired,cap);
-   const rate=this.gain>cap ? .08 : next<this.gain ? .00022 : .000035;
-   this.gain+=(next-this.gain)*rate;
+   this.gain+=(next-this.gain)*(next<this.gain?cutRate:riseRate);
+   if(this.gain>cap)this.gain+=(cap-this.gain)*.13;
    const j=this.delay;
    out[0][i]=left.delay[j]*this.gain;
    out[1][i]=right.delay[j]*this.gain;
    left.delay[j]=a;right.delay[j]=b;
-   this.delay=(j+1)%128;
+   this.delay=(j+1)%delaySamples;
+   if(!this.delay){this.previousPeak=this.windowPeak;this.windowPeak=0}
   }
   return true;
  }

@@ -65,6 +65,11 @@ const previewMeter=(()=>{
    Object.assign(deck,{node,gain,source,locked:false});
    node.port.onmessage=({data})=>{
     if(!Number.isFinite(data?.lufs)||decks.get(el)!==deck)return;
+    if(deck.lufs?.toFixed(1)!==data.lufs.toFixed(1)){
+     deck.lufs=data.lufs;
+     uniformVolume.refresh();
+    }
+    if(!data.stable)return;
     estimates.set(deck.key,data.lufs);
     if(estimates.size>80)estimates.delete(estimates.keys().next().value);
    };
@@ -130,7 +135,7 @@ const previewMeter=(()=>{
  }
  function info(el){
   const deck=decks.get(el);
-  return deck&&{key:deck.key,cors:deck.cors,locked:deck.locked,measuring:!!deck.node};
+  return deck&&{key:deck.key,cors:deck.cors,locked:deck.locked,measuring:!!deck.node,lufs:deck.lufs};
  }
  function resume(){
   if(!context&&navigator.userActivation?.isActive&&[...decks.values()].some(d=>d.cors)){
