@@ -51,7 +51,6 @@ main[data-effects~="planetGlow"] {
   max-width: none;
   animation: planetFade 1.4s ease-out;
 }
-#plane.loopFading .planetDust { opacity: var(--loop-out,1) }
 @keyframes planetFade { from { opacity: 0 } }
 
 .asteroidField {

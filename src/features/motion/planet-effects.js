@@ -96,6 +96,64 @@ function mapBodies(graph,space,scale){
  return bodies;
 }
 
+// Contraer el recorrido alrededor de la canción, no del visor. Separar
+// ligeramente los tiempos de las hebras sin cambiar los dos extremos.
+export function contractDust(p,cx,cy,fraction,lane){
+ const r=fraction*(1+.38*lane*(1-fraction));
+ p.x=cx+(p.x-cx)*r;
+ p.y=cy+(p.y-cy)*r;
+}
+
+// Las curvas de la cámara ya incluyen el viaje de la próxima portada.
+// Solo el plano 2D necesita convertirlas al espacio local del polvo.
+export function dustCurve(d,center,scale,space){
+ const p=Array.isArray(d)?d:d?.match(/-?[\d.]+(?:e[+-]?\d+)?/gi)?.map(Number);
+ if(p?.length!==8)return;
+ return space?p:p.map((v,i)=>(v-(i%2?center.y:center.x))*scale);
+}
+function dustRoutes(state,graph,path,scale,space,surface){
+ const {lines}=graph.mounted.get(0);
+ if(state.lines!==lines||state.space!==space){
+  state.lines=lines;state.space=space;
+  state.routes=Array.from(lines.querySelectorAll('.route'),el=>({el}));
+  state.flights=[];
+ }
+ for(const route of state.routes){
+  const d=surface?surface.geometry(route.el):route.el.getAttribute('d');
+  const curve=route.curve=dustCurve(d,graph.center,scale,space);
+  if(!curve)return;
+  if(route.phase!=null)continue;
+  // Localizar la salida en la spline una vez. En 3D un planeta puede
+  // pasar por delante del disco, por lo que su ángulo no basta.
+  let closest=Infinity;
+  for(let j=0;j<path.length;j++){
+   const r=(path[j].x-curve[6])**2+(path[j].y-curve[7])**2;
+   if(r<closest){route.phase=j/path.length;closest=r}
+  }
+ }
+ if(state.routes.length)return state.routes;
+}
+// Asignar cada grano a la rama anterior en sentido antihorario. Mantener
+// esa elección durante el vuelo, aun al cruzar el comienzo de la spline.
+export function dustFlight(routes,phase){
+ let arc=1,route;
+ for(const r of routes){
+  const ahead=(r.phase-phase+1)%1;
+  if(ahead<arc){arc=ahead;route=r}
+ }
+ return {route,arc};
+}
+// Una corriente estrecha en la cúbica se abre gradualmente en la órbita.
+// Al terminar, conserva exactamente la fase, normal y deriva habituales.
+export function travelDust(p,c,t,lane,blend){
+ const u=1-t;
+ const at=i=>u*u*u*c[i]+3*u*u*t*c[i+2]+3*u*t*t*c[i+4]+t*t*t*c[i+6];
+ const dx=c[6]-c[0],dy=c[7]-c[1];
+ const width=lane*t*15/Math.max(1,Math.sqrt(dx*dx+dy*dy));
+ p.x+=(at(0)-dy*width-p.x)*(1-blend);
+ p.y+=(at(1)+dx*width-p.y)*(1-blend);
+}
+
 function particleLayer(random){
  const sheet=document.createElement('canvas'),ctx=sheet.getContext('2d');
  if(!ctx)return;
@@ -110,7 +168,7 @@ function particleLayer(random){
   last=null;
   sheet.width=sheet.height=0;
  }
- function paint(now,plane,graph,zoom,space){
+ function paint(now,plane,graph,zoom,space,surface){
   if(!stars.naturalWidth)return !stars.complete;
   const sky=document.getElementById('orbitSky');
   const system=sky?.querySelector('#orbitSystem')?.dustView;
@@ -121,8 +179,21 @@ function particleLayer(random){
    if(sheet.parentNode)remove();
    return false;
   }
+  const reveal=!sky&&graph.loopReveal;
+  const contraction=!sky&&plane.classList.contains('loopFading')?
+   Number(graph.centerEl.style.getPropertyValue('--loop-out')):1;
+  // Mientras solo queda la portada central basta limpiar una vez,
+  // aunque el proveedor tarde en confirmar el comienzo de la canción.
+  if(!contraction||reveal?.flow===0){
+   if(last!==null)ctx.clearRect(0,0,sheet.width,sheet.height);
+   last=null;
+   return true;
+  }
   const elapsed=last==null?0:now-last;
-  if(sheet.parentNode===host&&elapsed<(sheet.width*sheet.height>3400000?45:30))return true;
+  // Aprovechar el mismo reloj para las trayectorias rápidas sin duplicar
+  // la frecuencia habitual en superficies Retina de gran tamaño.
+  const interval=sheet.width*sheet.height>3400000?45:reveal||contraction<1?15:30;
+  if(last!==null&&sheet.parentNode===host&&elapsed<interval)return true;
   last=now;
   time+=Math.min(80,Math.max(0,elapsed))/1000;
   const w=sky?(system||scene.view).w:graph.w;
@@ -167,30 +238,49 @@ function particleLayer(random){
   }
   const spread=Math.min(48,Math.max(19,Math.min(w,h)*.058))*scale;
   const count=grainCount(w,h,!!sky,scale),opacity=sky ? .8 : detail*scale**.48;
+  const routes=reveal&&dustRoutes(reveal,graph,path,scale,space,surface);
+  const cx=space?w/2:0,cy=space&&!sky?h/2+(graph.center.y-h/2)*scale:0;
   while(grains.length<count)grains.push(grain(random));
   const p={x:0,y:0};
   for(let i=0;i<count;i++){
    const star=grains[i],wave=star.rate*time+star.phase;
-   const phase=grainPhase(star,sky?time*.54:time);
+   let phase=grainPhase(star,sky?time*.54:time);
    const drift=Math.sin(wave)*.13+Math.sin(wave*.63+star.start*tau)*.09;
-   let nx,ny;
+   let nx,ny,stream=0;
    if(sky){
     const radius=star.radius+drift*.08;
     nx=Math.cos(phase*tau);ny=Math.sin(phase*tau);
     p.x=w*.5*radius*nx;p.y=h*.5*radius*ny;
    }else{
+    let flight,travel,blend;
+    if(routes){
+     const f=(reveal.flow-.26*star.phase/tau)/.74;
+     if(f<=0)continue;
+     flight=reveal.flights[i]??=dustFlight(routes,phase);
+     const step=Math.min(1,f/.64);
+     travel=step+step*step*(1-step);
+     const t=Math.min(1,Math.max(0,(f-.46)/.54));
+     blend=t*t*(3-2*t);
+     phase=(phase+flight.arc*(1-blend))%1;
+     stream=1-blend;
+    }else if(contraction<1){
+     phase=(phase+1-(1-contraction)*(.06+.05*star.light))%1;
+    }
     const at=phase*path.length,j=Math.floor(at),u=at-j;
     const a=path[j],b=path[(j+1)%path.length];
     nx=a.nx+(b.nx-a.nx)*u;ny=a.ny+(b.ny-a.ny)*u;
     const offset=(star.lane+drift)*spread;
     p.x=a.x+(b.x-a.x)*u+nx*offset;
     p.y=a.y+(b.y-a.y)*u+ny*offset;
+    if(flight)travelDust(p,flight.route.curve,travel,star.lane,blend);
    }
    const side=star.lane<0?-1:1;
    const near=bendGrain(p,bodies,nx*side,ny*side);
-   const size=4.6+star.light*5.8+near*1.5;
+   if(contraction<1)contractDust(p,cx,cy,contraction,star.lane);
+   // Dar contraste sobre el trazo de color solo mientras lo recorren.
+   const size=4.6+star.light*5.8+near*1.5+stream*2.6;
    const fade=Math.min(1,(count-i)/12);
-   ctx.globalAlpha=fade*opacity*Math.min(1,(.49+.54*star.light+.33*near)*(.84+.16*Math.sin(2.3*wave)));
+   ctx.globalAlpha=fade*opacity*Math.min(1,(.49+.54*star.light+.33*near+.41*stream)*(.84+.16*Math.sin(2.3*wave)));
    ctx.drawImage(stars,star.tile*32,0,32,32,p.x-size/2,p.y-size/2,size,size);
   }
   ctx.restore();

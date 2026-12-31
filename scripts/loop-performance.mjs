@@ -66,6 +66,8 @@ function fixture(){
    delay=true;
    if(manual)$('nextAudio').click();
    else provider.ended();
+   if(plane.classList.contains('loopFading')&&getComputedStyle(graph.centerEl.querySelector('.focus-actions')).visibility!=='hidden')
+    throw Error('The previous song controls flashed while waiting for the new track');
    active=rows(orbit,gold);draw(false);
    if(!highlighted(gold.id)||plays[1]!==gold.id||currentSample.id!==gold.id)
     throw Error('The gold line changed before the requested song started');
@@ -96,6 +98,7 @@ function fixture(){
    }
    const start=performance.now();
    let previous,reported=-Infinity,visible=0,handoff;
+   let contracting=false,centered=false,expanding=false;
    paints=0;
    return new Promise(resolve=>{
     function tick(now){
@@ -107,16 +110,28 @@ function fixture(){
       }
       if(previous&&elapsed>=150)intervals.push(now-previous);
       if(liquidPair&&!liquidPair.layer.hidden)visible++;
+      if(!contracting&&elapsed>1100&&elapsed<2450){
+       const peers=graph.bands[0].filter(i=>i!==graph.loopIndex).map(i=>graph.records[i].el);
+       const radii=peers.map(el=>Number(el.querySelector('.unit').style.scale));
+       contracting=radii.every(r=>r>0&&r<1)&&Math.max(...radii)-Math.min(...radii)>.08&&
+        peers.every(el=>el.style.translate);
+      }
      }else if(handoff==null){
       const before=performance.now();
       provider.progress(1,180);
       provider.ended();
       handoff=Math.round(performance.now()-before);
      }
+     if(graph.loopReveal){
+      const {scale,flow}=graph.loopReveal;
+      const band=graph.mounted.get(0).group.style;
+      centered||=scale===0&&flow===0&&band.scale==='0';
+      expanding||=centered&&scale>0&&scale<1&&flow===0&&band.scale===$('wires').style.scale;
+     }
      previous=now;
      if(elapsed<3750)return requestAnimationFrame(tick);
      intervals.sort((a,b)=>a-b);
-     resolve({visible,paints,callbacks:intervals.length,
+     resolve({visible,paints,contracting,centered,expanding,callbacks:intervals.length,
       p95Interval:Math.round(intervals[Math.floor(.95*intervals.length)]),
       over25ms:intervals.filter(d=>d>25).length,handoff,
       landed:plays.length===2&&plays[1]===next&&cur.id===next&&currentSample.id===next,
@@ -167,6 +182,9 @@ try{
     result[key]=Math.round((after[key]-before[key])*1000);
   }
   console.log(engine.name(),viewport.width,space?'3D':'2D',result);
+  assert.ok(result.contracting&&result.centered&&result.expanding);
+  await page.waitForFunction(()=>!document.querySelector('#plane.loopReveal'),null,{timeout:5000});
+  assert.ok(await page.evaluate(()=>[...document.querySelectorAll('#wires,#nodes .band')].every(el=>!el.style.scale&&!el.style.translate)));
   await page.evaluate(([explore,manual])=>window.fixture.fromOrbit(explore,manual),[space,mobile]);
   assert.deepEqual(errors,[]);
   assert.ok(result.visible>0&&result.paints>0&&result.landed&&result.cleared);

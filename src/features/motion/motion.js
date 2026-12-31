@@ -330,7 +330,7 @@ const motion=(()=>{
  }
  function sampleEffects(now){
   if(!paced||asleep())return;
-  drawingParticles=renderer?.paint?.(now,plane,graph,zoom,explorer3d.enabled);
+  drawingParticles=renderer?.paint?.(now,plane,graph,zoom,explorer3d.enabled,surface);
   return effects.sample(now,!loading);
  }
  // En móvil, mover todos los destellos juntos. Mientras la cámara gira

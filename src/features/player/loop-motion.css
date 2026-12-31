@@ -49,7 +49,17 @@
 /* La portada y el rótulo ceden el centro a la vez que el audio. La malla
    se atenúa sin ocultar los controles, el foco ni el siguiente destino. */
 #plane.loopFading .node.loopOutgoing :is(.label, .chartBadge) { opacity: var(--loop-rim, var(--loop-out)) }
+#plane.loopFading .band .node:not(.loopIncoming) :is(.label,.originTag,.chartBadge,.coverPlay):not(:focus-visible) {
+  opacity: 0;
+  transition: opacity .42s ease-out;
+}
 #plane.loopFading .band .node:is(.on,:focus-within) > .unit { opacity: 1 !important }
+/* Durante la espera el reproductor ya muestra el destino, pero la fila
+   del mapa todavía pertenece a la canción anterior. */
+body:has(#toggleAudio[aria-busy=true]) #plane.loopFading .center .focus-actions:not(:focus-within) {
+  visibility: hidden;
+  transition: none;
+}
 
 /* La órbita sigue avanzando mientras cambian sus integrantes. Animar la
    opacidad de las portadas sin reemplazar la matriz de rotación en 2D. */
@@ -60,11 +70,17 @@
 }
 .flowing #plane.enter.songTransition #wires { animation: loop-caption .8s ease-in-out backwards }
 .flowing #plane.enter.songTransition .route { animation: none }
+/* Los haces habituales vuelven una vez que el polvo alcanza la órbita.
+   Las etiquetas solo se leen al separarse las portadas del centro. */
+#plane.loopReveal .signalLight { scale: var(--loop-beams, 0) }
+#plane.loopReveal .node :is(.label,.originTag,.chartBadge),
+#plane.loopReveal .center .focus-actions:not(:focus-within) { animation: loop-caption .36s .64s backwards }
 @media (pointer: coarse) {
   #plane .node.loopIncoming .coverPlay { opacity: var(--arrival-label, 1) }
 }
 #plane.loopFading .node.loopIncoming .coverPlay:not(:focus-visible) { visibility: hidden }
-#plane .wire.loopPull .joint { display: none }
+#plane .wire.loopPull .joint, #plane.loopFading .wire .joint { display: none }
+#plane.loopFading .band .node > .unit { transform-origin: 50% calc(var(--s) / 2) }
 #plane .wire.loopPull .route { stroke-linecap: round }
 #plane .band .loopIncoming .label { pointer-events: none }
 #plane .node.center.loopLanded .unit { animation: none !important }
@@ -89,28 +105,4 @@
 #plane.loopFading .node.loopIncoming .winner { opacity: var(--loop-rim); pointer-events: none }
 [data-covers="original"] #plane.loopFading .node:is(.loopIncoming,.loopOutgoing) .coverlink > .art {
   border-radius: max(clamp(6px, var(--s) * .08, 12px), var(--loop-round));
-}
-.liquidPair {
-  position: absolute; pointer-events: none; z-index: 1;
-  width: 400%; aspect-ratio: 1; top: calc(-1.5 * var(--s)); left: -150%;
-  contain: layout paint;
-}
-.liquidCover {
-  position: absolute; top: 50%; left: 50%; translate: -50% -50%;
-  width: 25%; aspect-ratio: 1; overflow: hidden; container-type: inline-size;
-  background: linear-gradient(135deg,var(--c1),var(--c2));
-}
-.liquidCover img, .liquidCover .substitute {
-  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
-}
-.liquidCover img:not(.ready) { opacity: 0 }
-
-.liquidBridge {
-  position: absolute; top: 50%; left: 50%; width: 32%; aspect-ratio: 1;
-  translate: -50% -50%; filter: blur(7px);
-}
-.liquidBridge .liquidCover { width: 100% }
-.liquidPair > .liquidCover:last-child {
-  -webkit-mask-composite: source-in;
-  mask-composite: intersect;
 }

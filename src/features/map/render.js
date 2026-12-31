@@ -545,6 +545,11 @@ function draw(animate=true,depth=-1,stored=null,arrival=null){
  // Reutilizar el elemento ya decodificado evita un destello del sustituto.
  const landed=transition&&plane.classList.contains('loopFading')&&
   graph.records[graph.loopIndex]?.v.id===cur.id&&nodes.querySelector('.loopIncoming .art');
+ // Conservar el instante de la fusión al redimensionar o completar la
+ // misma galaxia. No guardarlo en el historial ni repetirlo al navegar.
+ const reveal=landed&&loopOn&&cur.id===currentSample?.id?{start:performance.now()}:
+  !stored&&!disc&&!atlas&&graph?.root===cur&&graph.loopReveal;
+ if(graph?.loopReveal)clearLoopReveal();
  const previous=transition&&!landed&&nodes.querySelector('.center .art img.ready:not(.previousCover)');
  const carryOrbit=transition&&idleOrbit.moving;
  loopMotion.release();
@@ -593,7 +598,9 @@ function draw(animate=true,depth=-1,stored=null,arrival=null){
  $('bestMatch').hidden=graph.leaders[0]<0;
  graph.measure??=priorGraph?.measure||document.createElement('canvas').getContext('2d');
  plane.classList.toggle('songTransition',transition);
- if(animate)plane.classList.add('enter');
+ plane.classList.toggle('loopReveal',!!reveal);
+ if(reveal)graph.loopReveal={start:reveal.start};
+ else if(animate)plane.classList.add('enter');
  $('wires').replaceChildren();
  nodes.innerHTML=box(cur,-1,g.cx,g.cy,g.size,g.label);
  graph.centerEl=nodes.querySelector('.center');

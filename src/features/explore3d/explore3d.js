@@ -554,7 +554,7 @@ const explorer3d=(()=>{
   if(!enabled){
    if(graph.planetTime&&!graph.atlas&&!graph.disc){
     flatPlanets(automatic);
-    if(graph.loopIndex>=0)loopMotion.project('camera');
+    if(graph.loopIndex>=0||graph.loopReveal)loopMotion.project('camera');
     if(automatic)motion.surface?.paint(paths,0,0,graph.flatMatrix,detail);
    }else if(automatic)motion.surface?.clear();
    return;

@@ -239,6 +239,10 @@ self.postMessage(textures,textures);`);
     panelStyles('features/motion/planet-effects.css', planetMedia),
     versionUrls(bundle(['features/motion/planet-effects.js']),planetMedia)
   ].join('\n'));
+  const loopFusion = compact([
+    panelStyles('features/player/loop-fusion.css'),
+    bundle(['features/player/loop-fusion.js'])
+  ].join('\n'));
   const customization = compact([
     panelStyles('features/settings/appearance.css'),
     bundle(['features/settings/customization.js'])
@@ -282,6 +286,7 @@ self.postMessage(textures,textures);`);
     `const loadFlight=()=>import("/assets/orbit-flight.js?v=${fingerprint(flight)}");`,
     `const loadOrbitDust=()=>import("/assets/orbit-dust.js?v=${fingerprint(orbitDust)}");`,
     `const loadPlanetEffects=()=>import("/assets/planet-effects.js?v=${fingerprint(planetEffects)}");`,
+    `const loadLoopFusion=()=>import("/assets/loop-fusion.js?v=${fingerprint(loopFusion)}");`,
     `const loadHelp=()=>import("/assets/help.js?v=${fingerprint(help)}");`,
     `const loadCustomization=()=>import("/assets/customization.js?v=${fingerprint(customization)}");`,
     `const loadEditor=()=>import("/assets/story-editor.js?v=${fingerprint(editor)}");`,
@@ -350,6 +355,7 @@ self.postMessage(textures,textures);`);
     'assets/orbit-dust.js': orbitDust,
     ...planetMedia,
     'assets/planet-effects.js': planetEffects,
+    'assets/loop-fusion.js': loopFusion,
     'assets/help.js': help,
     'assets/customization.js': customization,
     'assets/story-editor.js': editor,

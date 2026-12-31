@@ -4,18 +4,44 @@ function loopEase(t){
  const p=Math.max(0,Math.min(1,t));
  return p*p*(3-2*p);
 }
+// El nuevo audio puede llevar varios segundos de solapamiento. Contar
+// desde la llegada visual, sin retrasar el inicio del reproductor.
+function loopOpening(ms){
+ const scale=loopEase((ms-140)/960);
+ const flow=Math.max(0,Math.min(1,(ms-1100)/1850));
+ return {scale,flow};
+}
+// El grupo 2D escala desde el centro del visor. Compensar la distancia
+// hasta la canción sin sobrescribir el zoom ni la inclinación en curso.
+function scaleLoopMap(scale){
+ const open=scale===1,offset=(graph.center.y-graph.h/2)*Math.min(zoom,1);
+ const wires=$('wires').style;
+ wires.transformOrigin=open?'':'50% '+(graph.h/2+offset)+'px';
+ wires.scale=open?'':scale;
+ for(const {group} of graph.mounted.values()){
+  group.style.scale=open?'':scale;
+  group.style.translate=open?'':'0 '+offset*(1-scale)+'px';
+  group.style.opacity=open?'':loopEase(scale/.48);
+ }
+}
+function clearLoopReveal(){
+ if(graph.loopReveal.scale!==1)scaleLoopMap(1);
+ delete graph.loopReveal;
+ plane.classList.remove('loopReveal');
+ plane.style.removeProperty('--loop-beams');
+}
 function loopEnvelope(fraction,duration,arriving=false){
  // Un disco largo y un fragmento comparten los últimos tres segundos.
  // Acortar ambos fundidos si la pista dura muy poco.
  const seconds=Number.isFinite(duration)&&duration>0?duration:30;
  const remaining=(1-fraction)*seconds;
- const outgoing=loopEase(remaining/Math.min(3,seconds*.2));
+ const left=remaining/Math.min(3,seconds*.2),outgoing=loopEase(left);
  const incoming=arriving?loopEase(fraction*seconds/Math.min(.75,seconds*.15)):1;
- return {outgoing,incoming,gain:outgoing*incoming};
+ return {outgoing,incoming,closing:Math.max(0,1-left),gain:outgoing*incoming};
 }
 function loopPose(fraction,from,to,duration) {
  const f=Math.max(0,Math.min(1,fraction||0));
- const {outgoing}=loopEnvelope(f,duration);
+ const {outgoing,closing}=loopEnvelope(f,duration);
  // Reservar la última parte del trayecto para el fundido. Al llegar, la
  // velocidad es cero y la portada entrante mide exactamente lo que la central.
  // Antes del fundido, dejar sitio para ambas portadas incluso en órbitas cortas.
@@ -24,96 +50,20 @@ function loopPose(fraction,from,to,duration) {
  const approach=Math.min(.67,.8*Math.max(0,1-gap/Math.max(1,distance))+.05);
  const travel=1-(1-approach*f)*outgoing;
  return {x:(to.x-from.x)*travel,y:(to.y-from.y)*travel,travel,
-  scale:1+(to.s/from.s-1)*(1-(1-.2*f)*outgoing),outgoing,
+  scale:1+(to.s/from.s-1)*(1-(1-.2*f)*outgoing),outgoing,closing,
   caption:Math.max(0,Math.min(1,(.68-f)/.2))};
 }
 
-// Dos perfiles circulares en el eje de unión. El máximo suavizado de
-// sus secciones crea un cuello continuo y se reduce a un disco al llegar.
-const loopSamples=Array.from({length:73},(_,i)=>.5-.5*Math.cos(Math.PI*i/72));
-function loopMorph(from,to,pose){
- const mix=1-pose.outgoing,dx=(from.x-to.x)*(1-pose.travel)/to.s;
- const dy=(from.y-to.y)*(1-pose.travel)/to.s,d=Math.hypot(dx,dy);
- const x=d?dx/d:1,y=d?dy/d:0;
- const a=.5*(1-.32*mix),b=from.s*pose.scale/(2*to.s);
- const gap=d-a-b,join=loopEase((.19-gap)/.19);
- const round=loopEase(mix/.22)*loopEase((1-mix)/.23);
- const liquid=gap<.19&&mix>.015&&mix<.98;
- const result={dx,dy,a,b,join,round,alpha:loopEase((mix-.015)/.1)*loopEase((.98-mix)/.12)*loopEase((.19-gap)/.1),
-  angle:Math.atan2(x,-y)*180/Math.PI,blend:loopEase((mix-.18)/.64),outline:[]};
- if(!liquid)return result;
- const low=Math.min(-a,d-b),high=Math.max(a,d+b);
- const soft=Math.min(.24,Math.min(a,b)*.84)*loopEase(d/.5);
- const outline=result.outline=new Array(2*loopSamples.length);
- // Muestreo más denso en los extremos verticales de la curva.
- for(let i=0;i<loopSamples.length;i++){
-  const u=low+(high-low)*loopSamples[i];
-  const l=a*a-u*u,r=b*b-(u-d)*(u-d);
-  const h=soft?Math.max(0,1-Math.abs(l-r)/soft):0;
-  const v=Math.sqrt(Math.max(0,Math.max(l,r)+soft*h*h*.25));
-  outline[i]=[x*u-y*v,y*u+x*v];
-  outline[outline.length-1-i]=[x*u+y*v,y*u-x*v];
+// Preparar la máscara al enlazar la primera portada de Loop. Si tarda
+// en llegar, ambas portadas mantienen su propio fundido sin parar el reloj.
+let liquidPair,fusion,loadingLiquid;
+function prepareLiquid(){
+ if(!loadingLiquid&&typeof loadLoopFusion==='function'){
+  loadingLiquid=loadLoopFusion().then(module=>{fusion=module.default(loopEase)}).catch(()=>{});
  }
- return result;
 }
-
-// Una sola máscara recorta las dos imágenes sin rotar el arte ni los textos.
-// La cámara 3D vuelve a enlazar las ramas en cada proyección. Reutilizar
-// la capa mientras sean las mismas dos portadas.
-let liquidPair;
 function paintLiquid(center,el,shape){
- if(liquidPair?.center!==center||liquidPair.el!==el){
-  const old=center.querySelector?.('.coverlink > .art'),next=el.querySelector?.('.coverlink > .art');
-  if(!old||!next||!shape.outline.length)return;
-  liquidPair?.layer.remove();
-  const layer=document.createElement('span');
-  layer.className='liquidPair';
-  layer.setAttribute('aria-hidden','true');
-  const images=[old,next].map(art=>{
-   // Evitar componer cuatro veces los textos bajo una portada ya cargada.
-   const ready=art.querySelector('img.ready:not(.previousCover)');
-   const copy=art.cloneNode(!ready);
-   if(ready)copy.append(ready.cloneNode());
-   copy.removeAttribute('data-art');
-   copy.className='liquidCover';
-   layer.append(copy);
-   return copy;
-  });
-  // Las dos texturas desenfocadas rellenan únicamente la unión entre
-  // las portadas. No se aplica un filtro a todo el mapa.
-  const bridge=document.createElement('span');
-  bridge.className='liquidBridge';
-  for(const image of images)bridge.append(image.cloneNode(true));
-  layer.prepend(bridge);
-  center.querySelector('.unit').append(layer);
-  const colors=','+(old.style.getPropertyValue('--c1')||'#292536')+','+(next.style.getPropertyValue('--c2')||'#50394a');
-  liquidPair={center,el,layer,images,bridge,colors};
- }
- const {layer,bridge,images:[first,second],colors}=liquidPair;
- const pct=n=>(50+25*n).toFixed(3)+'%';
- layer.style.clipPath='polygon('+shape.outline.map(([x,y])=>pct(x)+' '+pct(y)).join(',')+')';
- const angle=shape.angle.toFixed(2)+'deg';
- layer.style.backgroundImage='linear-gradient('+angle+colors+')';
- // Las dos texturas miden un diámetro central. Mover y ampliar sin
- // recalcular el tamaño del contenedor ni el texto de los sustitutos.
- const bleed=1+.16*shape.join*(1-shape.blend);
- const move=ratio=>'translate('+(shape.dx*ratio).toFixed(3)+'%,'+(shape.dy*ratio).toFixed(3)+'%)';
- first.style.transform='scale('+2*shape.a*bleed+')';
- second.style.transform=move(100)+' scale('+2*shape.b*bleed+')';
- // El puente mide 1,28 diámetros y sigue el punto medio.
- bridge.style.transform=move(50/1.28);
- bridge.lastElementChild.style.opacity=shape.blend;
- // Recortar la textura en coordenadas radiales antes de llegar a la
- // esquina de la foto. Así no queda una arista recta dentro del cuello.
- const fade=loopEase((1-shape.blend)/.34);
- const radial='radial-gradient(circle closest-side,black '+(100-27*fade)+'%,transparent '+(120-20*fade)+'%)';
- const maskKey='maskImage' in first.style?'maskImage':'webkitMaskImage';
- if(liquidPair.radial!==radial)first.style[maskKey]=liquidPair.radial=radial;
- const edge=6-65*shape.blend;
- const mask='linear-gradient('+angle+',transparent '+edge+'%,black '+(edge+45)+'%)';
- second.style[maskKey]=radial+','+mask;
- if(layer.hidden)layer.hidden=false;
- layer.style.opacity=shape.alpha;
+ liquidPair=fusion.renderLiquid(liquidPair,center,el,shape);
 }
 
 // Formatos de routes() y mapCamera(): M…C… y M…Q…. Se corrigen también
@@ -148,6 +98,18 @@ const loopMotion=(()=>{
  // La cámara personal cubre el mapa. Seguir preparando la pista y el
  // fundido, sin repintar la portada que está detrás de Mi Órbita.
  const covered=()=>motion.suspended||(typeof stage!=='undefined'&&stage.inert);
+ // Aplicar la expansión al anillo entero. El zoom y la inclinación de
+ // cada portada, los cruces laterales y los haces conservan su geometría.
+ function reveal(state,now){
+  const {scale,flow}=loopOpening(now-state.start);
+  if(flow===1||!loopOn||!motion.enabled||held||!running||covered()||
+     currentSample?.id!==graph.root.id||streaming?.service==='spotify')return clearLoopReveal();
+  if(scale!==1||state.scale!==1)scaleLoopMap(scale);
+  state.scale=scale;
+  state.flow=flow;
+  const beams=loopEase((flow-.65)/.35);
+  if(beams!==state.beams)plane.style.setProperty('--loop-beams',state.beams=beams);
+ }
  function visibility(hidden){
   if(hidden){
    if(frame)cancelAnimationFrame(frame);
@@ -243,29 +205,35 @@ const loopMotion=(()=>{
   return loopOn && graph?.loopIndex>=0 && cur.id===loopSeed?.id &&
    graph.records[graph.loopIndex]?.el && graph.records[graph.loopIndex].parent===-1 && motion.enabled;
  }
- function bind(){
-  const i=graph.loopIndex,point=graph.records[i],el=point.el;
-  const first=graph.mounted.get(0);
-  const wire=first?.lines.querySelector('[data-line="'+i+'"]');
-  if(!wire||!el)return null;
+ function links(all=false){
+  const i=graph.loopIndex;
   const readPath=path=>motion.surface?motion.surface.readPath(path):path.getAttribute('d');
   const edges=[];
   for(const [depth,band] of graph.mounted){
-   if(depth>1)break;
+   if(!all&&depth>1)break;
    for(const path of band.lines.querySelectorAll('.route,.branch')){
     const side=path.hasAttribute('data-between');
     const [a,b]=side?path.dataset.between.split(' ').map(Number):[+path.parentNode.dataset.line];
     // Las ramas punteadas invierten el sentido en la cámara 3D.
     const start=side?(explorer3d.enabled?b:a):graph.records[a].parent;
     const end=side?(explorer3d.enabled?a:b):a;
-    if(start!==i&&end!==i)continue;
+    if(!all&&start!==i&&end!==i)continue;
     const d=readPath(path);
     const ratio=explorer3d.enabled?1:layerScale(0,depth);
-    edges.push({path,d,index:side?null:a,start:start===i,end:end===i,ratio,
-     move:loopEdge(d,start===i,end===i,ratio)});
+    edges.push({path,d,index:side?null:a,start,end,ratio});
    }
   }
-  const coords=readPath(wire.querySelector('.route')).match(/-?[\d.]+(?:e[+-]?\d+)?/gi).map(Number);
+  return edges;
+ }
+ function bind(){
+  const i=graph.loopIndex,point=graph.records[i],el=point.el;
+  const first=graph.mounted.get(0);
+  const wire=first?.lines.querySelector('[data-line="'+i+'"]');
+  if(!wire||!el)return null;
+  prepareLiquid();
+  const edges=links();
+  for(const e of edges)e.move=loopEdge(e.d,e.start===i,e.end===i,e.ratio);
+  const coords=edges.find(e=>e.index===i).d.match(/-?[\d.]+(?:e[+-]?\d+)?/gi).map(Number);
   const projected=explorer3d.enabled;
   const bandScale=projected?1:Math.min(1,zoom);
   const nodeScale=projected?1/(Number(el.style.getPropertyValue('--bandInverse'))||1):1;
@@ -289,9 +257,13 @@ const loopMotion=(()=>{
   state.byPath??=new Map(state.edges.map(edge=>[edge.path,edge]));
   return (path,d,a,u,v,b)=>{
    const edge=state.byPath.get(path);
-   if(!edge)return false;
+   const other=state.pull?.routes.get(path);
+   if(!edge&&!other)return false;
+   const points=Array.isArray(d)?d:[a.x,a.y,u.x,u.y,v.x,v.y,b.x,b.y];
+   if(other)other.points=points;
+   if(!edge)return true;
    edge.d=d;
-   edge.move=loopEdge([a.x,a.y,u.x,u.y,v.x,v.y,b.x,b.y],edge.start,edge.end,edge.ratio);
+   edge.move=loopEdge(points,edge.start===graph.loopIndex,edge.end===graph.loopIndex,edge.ratio);
    if(edge.index===graph.loopIndex){
     state.from={x:b.x,y:b.y,s:graph.records[edge.index].s*(state.projected?b.size:1)};
     state.to={x:a.x,y:a.y,s:graph.center.s*limit(zoom,.32,1)/(state.projected?1:Math.min(1,zoom))};
@@ -300,9 +272,12 @@ const loopMotion=(()=>{
   };
  }
  function clearMorph(){
+  binding.pull?.clear();
+  binding.pull=null;
+  $('wires').style.removeProperty('opacity');
   binding.rim=binding.round=undefined;
   binding.center.style.removeProperty('--loop-out');
-  for(const unit of binding.units)unit.style.removeProperty('opacity');
+  for(const unit of binding.units||[])unit.style.removeProperty('opacity');
   for(const light of motion.lights||[])light.style.removeProperty('scale');
   binding.units=null;
   if(liquidPair)liquidPair.layer.hidden=true;
@@ -317,6 +292,8 @@ const loopMotion=(()=>{
   if(!binding||binding.f===f)return;
   const {el,from,to,edges}=binding;
   const pose=loopPose(f,from,to,duration);
+  const wasFading=binding.outgoing<1,fading=pose.outgoing<1;
+  if(fading&&graph.loopReveal)clearLoopReveal();
   binding.f=f;
   // En pistas largas la portada puede avanzar menos de 0,01 px por refresco.
   const translate=pose.x.toFixed(3)+'px '+pose.y.toFixed(3)+'px';
@@ -324,36 +301,41 @@ const loopMotion=(()=>{
   if(binding.translate!==translate){el.style.translate=translate;binding.translate=translate}
   if(binding.scale!==scale){el.style.setProperty('--arrival-scale',scale);binding.scale=scale}
   if(binding.label!==label){el.style.setProperty('--arrival-label',label);binding.label=label}
-  const wasFading=binding.outgoing<1,fading=pose.outgoing<1;
   if(wasFading!==fading)plane.classList.toggle('loopFading',fading);
   if(fading){
-   // En pausa la cámara puede seguir girando. El contorno cambia,
-   // pero el resto del mapa conserva la opacidad de la canción.
-   const shape=loopMorph(from,to,pose);
+   const shape=fusion?.loopMorph(from,to,pose);
    const value=pose.outgoing.toFixed(4);
+   if(!binding.pull&&fusion?.planetPull){
+    binding.pull=fusion.planetPull(graph,binding,links(true),updateEdge);
+   }
    if(binding.outgoing!==pose.outgoing){
     binding.center.style.setProperty('--loop-out',value);
-    binding.units??=plane.querySelectorAll('#wires, .band .node:not(.loopIncoming) > .unit');
-    for(const unit of binding.units)unit.style.opacity=value;
+    $('wires').style.opacity=value;
+    if(!binding.pull){
+     binding.units??=plane.querySelectorAll('.band .node:not(.loopIncoming) > .unit');
+     for(const unit of binding.units)unit.style.opacity=value;
+    }
    }
    for(const light of motion.lights||[])light.style.scale=value;
    const mix=1-pose.outgoing;
-   const rim=(1-loopEase(mix/.2)).toFixed(4),round=(50*shape.round).toFixed(2)+'%';
+   const rim=(1-loopEase(mix/.2)).toFixed(4),round=(50*(shape?.round||0)).toFixed(2)+'%';
    for(const node of [el,binding.center]){
     if(binding.rim!==rim)node.style.setProperty('--loop-rim',rim);
     if(binding.round!==round)node.style.setProperty('--loop-round',round);
    }
    binding.rim=rim;binding.round=round;
-   el.style.setProperty('--loop-base',(1-shape.alpha).toFixed(4));
-   binding.center.style.setProperty('--loop-base',((1-shape.alpha)*(1-shape.blend)).toFixed(4));
-   if(shape.outline.length)paintLiquid(binding.center,el,shape);
+   if(shape?.outline.length)paintLiquid(binding.center,el,shape);
    else if(liquidPair&&!liquidPair.layer.hidden)liquidPair.layer.hidden=true;
+   const base=liquidPair?1-shape.alpha:1;
+   el.style.setProperty('--loop-base',base.toFixed(4));
+   binding.center.style.setProperty('--loop-base',(base*(1-(shape?.blend??mix))).toFixed(4));
   }else if(wasFading){
    clearMorph();
    if(liquidPair){liquidPair.layer.remove();liquidPair=null}
   }
   binding.outgoing=pose.outgoing;
-  for(const e of edges)updateEdge(e,e.move(pose));
+  if(binding.pull)binding.pull.paint(pose);
+  else for(const e of edges)updateEdge(e,e.move(pose));
  }
  function readPosition(now){
   if(!streaming&&Number.isFinite(audio.duration)&&audio.duration>0){
@@ -377,6 +359,8 @@ const loopMotion=(()=>{
   project('clock',now);
  }
  function project(source,now=performance.now()){
+  const opening=typeof graph!=='undefined'&&graph?.loopReveal;
+  if(opening&&(source!=='clock'||!motion.surface?.active))reveal(opening,now);
   if(!clockActive()||streaming?.service==='spotify'){release();return}
   if(held){paint(1);return}
   const f=readPosition(now);
@@ -412,7 +396,7 @@ const loopMotion=(()=>{
   // hay un cuadro pendiente, la cámara recogerá el nuevo tiempo allí.
   const pending=source==='seek'&&frame&&running&&f>0&&f<1;
   if(!orbiting||!binding||source!=='clock'&&!pending)paint(f);
-  const interpolate=binding&&!orbiting&&!covered();
+  const interpolate=(binding||opening)&&!orbiting&&!covered();
   const fading=factor<1||(duration>0&&duration*(1-f)<=3.75);
   if(!running||!interpolate&&!fading){
    if(frame)cancelAnimationFrame(frame);
