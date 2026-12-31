@@ -58,7 +58,7 @@ test('Ocultar, congelar y restaurar la página suspenden el mapa una sola vez ha
  window.emit('pageshow');
  assert(!motion.suspended&&!app.classList.contains('backgrounded'));
  assert.deepEqual(changes,[true,false].flatMap(value=>['map','orbit','loop','lyrics'].map(k=>[k,value])));
- motion.cover(true);
+ motion.holdMap(true);
  document.emit('freeze');document.emit('resume');
  assert(motion.suspended&&!motion.backgrounded);
 });
@@ -310,7 +310,7 @@ test('El paralaje escribe solo al cambiar de píxel y en móvil los halos aprove
  assert.equal(f.canvases(),0);
 });
 
-test('Los haces móviles conservan fase y rutas distintas con un solo reloj a 120 Hz y se duermen al cubrir el mapa',()=>{
+test('Los haces móviles conservan fase y rutas distintas con un solo reloj a 120 Hz y se detienen al sujetar el mapa',()=>{
  let frame,now=100;
  const clock={
   requestAnimationFrame(fn){assert(!frame);frame=fn;return 1},
@@ -341,14 +341,14 @@ test('Los haces móviles conservan fase y rutas distintas con un solo reloj a 12
  f.motion.setOrbit(false);
  const frozen=positions();
  assert(frame);
- f.motion.cover(true);assert(!frame);
+ f.motion.holdMap(true);assert(!frame);
  f.motion.advanceLights(now+=12000);assert.deepEqual(positions(),frozen);
- f.motion.cover(false);fire();assert.deepEqual(positions(),frozen);
+ f.motion.holdMap(false);fire();assert.deepEqual(positions(),frozen);
  f.motion.setFlight(true);
  assert(!frame&&f.motion.suspended);
- f.motion.cover(true);f.motion.setFlight(false);
+ f.motion.holdMap(true);f.motion.setFlight(false);
  assert(!frame&&f.motion.suspended);
- f.motion.cover(false);fire();assert.deepEqual(positions(),frozen);
+ f.motion.holdMap(false);fire();assert.deepEqual(positions(),frozen);
  f.document.hidden=true;f.document.emit('visibilitychange');assert(!frame);
  f.document.hidden=false;f.document.emit('visibilitychange');fire();
  f.reduced.matches=true;f.reduced.emit();
@@ -443,8 +443,8 @@ test('A slow module, pauses, saving and reduced motion cannot turn effects back 
   for(let i=0;i<count;i++)f.motion.advanceLights(now+=1000/60);
  }
  frames(90);
- f.motion.cover(true);frames(300);
- f.motion.cover(false);frames(90);
+ f.motion.holdMap(true);frames(300);
+ f.motion.holdMap(false);frames(90);
  assert.equal(loads,0);
  frames(20);
  assert.equal(loads,1);

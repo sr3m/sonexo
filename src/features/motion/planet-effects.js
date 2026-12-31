@@ -275,6 +275,62 @@ function albumRims(app){
  };
 }
 
+// El encuentro se calcula en un eje local que después giramos en el cielo.
+// La masa depende del volumen. El rebote pierde parte de la velocidad
+// normal, pero conserva la deriva tangencial y el momento del par.
+export function collisionPath(random){
+ const sizes=[26+random()*11,23+random()*10];
+ const mass=sizes.map(size=>size**3),total=mass[0]+mass[1];
+ const speed=18+random()*14,slide=3+random()*5;
+ return sizes.map((size,i)=>{
+  const side=i?1:-1;
+  const normal=side*speed*mass[1-i]/total;
+  return {size,x:side*size*.385,vx:-normal,vy:side*slide,out:.78*normal};
+ });
+}
+function asteroidTile(style,random){
+ const tile=Math.floor(6*random());
+ style.backgroundPosition=tile%3*50+'% '+Math.floor(tile/3)*100+'%';
+}
+// Dos de las rocas ya visibles. El compositor sincroniza el contacto,
+// la luz y las esquirlas, sin comprobar distancias en cada fotograma.
+function encounter(random,first=false){
+ const pair=document.createElement('div'),style=pair.style;
+ pair.className='asteroidPair';
+ const half=10+random()*9,impact=first?4.5+random()*3:half;
+ const side=random()<.5?-1:1;
+ style.left=50+side*(19+random()*21)+'%';
+ style.top=17+random()*58+'%';
+ style.rotate=random()*tau+'rad';
+ style.setProperty('--pass',2*half+'s');
+ style.setProperty('--start',impact-half+'s');
+ style.setProperty('--impact',impact+'s');
+ for(const {size,x,vx,vy,out} of collisionPath(random)){
+  const rock=document.createElement('i'),s=rock.style;
+  asteroidTile(s,random);
+  s.width=size+'px';
+  s.left=x+'px';
+  s.setProperty('--from',-vx*half+'px');
+  s.setProperty('--to',out*half+'px');
+  s.setProperty('--slide',vy*half+'px');
+  s.setProperty('--spin',(random()<.5?-1:1)*(90+random()*150)+'deg');
+  pair.append(rock);
+ }
+ for(let i=0;i<7;i++){
+  const chip=document.createElement('span'),s=chip.style;
+  const angle=tau*(i+random()*.75)/7,distance=19+random()*36;
+  s.setProperty('--dx',distance*Math.cos(angle)+'px');
+  s.setProperty('--dy',distance*Math.sin(angle)+'px');
+  s.width=1.5+random()*2.2+'px';
+  s.animationDuration=.7+random()*.75+'s';
+  pair.append(chip);
+ }
+ pair.firstChild.addEventListener('animationend',()=>{
+  if(pair.isConnected)pair.replaceWith(encounter(random));
+ },{once:true});
+ return pair;
+}
+
 // Cada roca recorre una zona distinta del cielo. Solo se cambia de rumbo
 // en la fase invisible del ciclo. La animación la lleva el compositor.
 export default function planetEffects(app,background,random){
@@ -285,16 +341,15 @@ export default function planetEffects(app,background,random){
   style.animationDuration=period+'s';
   style.animationDelay=-period*(.12+random()*.76)+'s';
   function drift(){
-   const tile=Math.floor(6*random());
+   asteroidTile(style,random);
    const side=index%2?1:-1;
    const dx=(random()<.5?-1:1)*(8+random()*9),dy=(random()-.5)*27;
-   const x=50+side*(index<4?24+random()*16:8+random()*19);
+   const x=50+side*(24+random()*16);
    const y=(index%4<2?16:60)+random()*15;
-   const size=(index<2?26:index<4?16:9)+random()*12;
+   const size=(index<2?22:12)+random()*12;
    style.left=x-dx/2+'%';
    style.top=y-dy/2+'%';
    style.width=size+'px';
-   style.backgroundPosition=tile%3*50+'% '+Math.floor(tile/3)*100+'%';
    style.setProperty('--dx',dx+'vw');
    style.setProperty('--dy',dy+'dvh');
    style.setProperty('--spin',side*(55+random()*130)+'deg');
@@ -317,7 +372,8 @@ export default function planetEffects(app,background,random){
   }else if(!field){
    field=document.createElement('div');
    field.className='asteroidField';
-   for(let i=0;i<6;i++)field.append(rock(i));
+   field.append(encounter(random,true));
+   for(let i=0;i<4;i++)field.append(rock(i));
    background.append(field);
   }
  }

@@ -111,7 +111,7 @@ function orbitBudget(compact,saving){
 const idleOrbit=(()=>{
  const delay=5000,speed=.36,trace=$('trace');
  let personal=null,layersRunning=false;
- const held=new Set(),pipGuide=$('pipGuide');
+ const held=new Set();
  let timer=0,wake=0,frame=0,idleDue=0,playDue=0,last=0,started=0,phase=0,root,space;
  let budget,lite=false,nextFrame=0,blur=false;
  function setBlur(on){
@@ -183,8 +183,9 @@ const idleOrbit=(()=>{
   return streaming?streamPlaying:typeof audio!=='undefined'&&!audio.paused&&!audio.ended;
  }
  function eligible(){
-  return (personal?!held.size&&personal.canMove:graph?.root&&graph.records.length)&&motion.enabled&&!document.body?.classList?.contains?.('inFlight')&&!document.hidden&&!motion.backgrounded&&
-   overlay.hidden&&results.hidden&&!pipGuide?.open&&!quickMap&&
+  // Los paneles bloquean los clics del mapa, pero dejan visible la escena.
+  return !held.size&&(personal?personal.canMove:graph?.root&&graph.records.length)&&motion.enabled&&
+   !document.body?.classList?.contains?.('inFlight')&&!document.hidden&&!motion.backgrounded&&!quickMap&&
    !stage.classList.contains('drag')&&!stage.classList.contains('gesturing');
  }
  function stop(){
@@ -253,7 +254,7 @@ const idleOrbit=(()=>{
   if(!eligible()){stop();return}
   // En modo normal, una proyección por refresco con tiempo real positivo.
   const playing=playingHere();
-  setIdlePlayback(playing&&!personal&&!graph.disc&&!graph.atlas&&!held.size&&now>=idleDue);
+  setIdlePlayback(playing&&!personal&&!graph.disc&&!graph.atlas&&now>=idleDue);
   let interval=budget.interval;
   if(pendingSeek||(now>last&&(!interval||now>=nextFrame-3))){
    const elapsed=Math.max(0,now-last);
@@ -312,7 +313,7 @@ const idleOrbit=(()=>{
   if(!eligible())return;
   // Un solo temporizador para los dos motivos de inicio. Al pausar
   // sigue contando el último toque, aunque haya ocurrido antes de la pausa.
-  const due=Math.min(held.size?Infinity:idleDue,playDue&&playingHere()?playDue:Infinity);
+  const due=Math.min(idleDue,playDue&&playingHere()?playDue:Infinity);
   if(!Number.isFinite(due))return;
   const now=performance.now();
   if(now<due){timer=setTimeout(start,due-now);return}
@@ -332,7 +333,7 @@ const idleOrbit=(()=>{
  }
  function setPersonal(view){
   stop();
-  held.clear();
+  clearHeld();
   personal=view;
   sync();
  }
@@ -370,7 +371,7 @@ const idleOrbit=(()=>{
   }
   if(!playing)playDue=0;
   else if(!playDue)playDue=performance.now()+delay;
-  if(!timer&&(!held.size||playing)){
+  if(!timer){
    idleDue=performance.now()+delay;
    timer=setTimeout(start,delay);
   }
@@ -382,34 +383,38 @@ const idleOrbit=(()=>{
   idleDue=performance.now()+delay;
   if(playDue)playDue=idleDue;
  }
- // El audio puede iniciar la órbita antes de que el puntero se detenga.
- // Recuperar las acciones al instante sin interrumpir el giro.
- // Consultar la cola no es un gesto de cámara.
- const isPeek=e=>e?.target?.closest?.('#peekNext, #nextSongInfo');
+ // El escenario contiene también botones del reproductor. Usarlos no
+ // equivale a sujetar la galaxia, aunque estén debajo de la portada.
+ const onMap=e=>e.target?.closest?.('#stage')&&!e.target.closest('.focus-actions, [data-sample], .fav, .chartBadge, .bestPin');
  // En Mi Órbita solo inmovilizar el objeto pulsado y su sistema. Los
  // controles, incluso los que están junto a una luna, no toman la cámara.
  const isBody=e=>e.target?.closest?.('#orbitSun, #orbitPlanets [data-point], #orbitSystem .systemCover, #orbitWires .planetDots, #orbitWires .orbitDots');
  function input(e){
-  if(personal||isPeek(e))return;
-  if(timer||frame||wake)idleDue=performance.now()+delay;
+  if(personal||e.target?.closest?.('#peekNext, #nextSongInfo'))return;
+  // Recuperar las acciones sin interrumpir el giro. Antes del arranque
+  // solo la interacción con el mapa puede aplazar la primera proyección.
+  if(frame||wake||timer&&onMap(e))idleDue=performance.now()+delay;
   setIdlePlayback(false);
  }
  const capture={capture:true,passive:true};
  window.addEventListener('pointerdown',e=>{
-  if(personal?!isBody(e):isPeek(e))return;
+  if(personal?!isBody(e):!onMap(e))return;
   held.add(e.pointerId);
-  if(personal)stop();
-  else input();
+  if(held.size>1)return;
+  stop();
+  if(!personal)motion.holdMap?.(true);
  },capture);
+ function clearHeld(){
+  held.clear();
+  motion.holdMap?.(false);
+ }
  function releaseHeld(e){
   // Un iframe que toma el foco no es un gesto en el mapa. No aplazar
   // el inicio con cada cambio de foco, ni procesar dos veces una suelta.
   if(!held.size)return;
-  if(!e||e.type==='blur')held.clear();
-  else if(!held.delete(e.pointerId))return;
-  if(held.size)return;
-  if(timer||frame||wake)input();
-  else sync();
+  if(e&&e.type!=='blur'&&(!held.delete(e.pointerId)||held.size))return;
+  clearHeld();
+  sync();
  }
  for(const type of ['pointerup','pointercancel'])window.addEventListener(type,releaseHeld,capture);
  window.addEventListener('blur',releaseHeld);
@@ -429,7 +434,7 @@ const idleOrbit=(()=>{
  let resumeRoot,resumeDue;
  function visibility(hidden){
   if(hidden){
-   held.clear();
+   clearHeld();
    resumeRoot=frame||wake||timer?personal||root:null;
    // Conservar también la espera inicial: cambiar de pestaña justo antes
    // del primer cuadro no debe reiniciar los cinco segundos de reposo.
@@ -445,12 +450,8 @@ const idleOrbit=(()=>{
    start();
   }else sync();
  }
- const changes=new MutationObserver(()=>{
-  motion.cover?.(!overlay.hidden||!results.hidden||!!pipGuide?.open);
-  sync();
- });
- if(pipGuide)changes.observe(pipGuide,{attributeFilter:['open']});
- for(const el of [results,overlay,trace])changes.observe(el,{attributeFilter:['hidden']});
+ const changes=new MutationObserver(sync);
+ changes.observe(trace,{attributeFilter:['hidden']});
  for(const el of [app,plane,stage])changes.observe(el,{attributeFilter:['class']});
  return {sync,reset,activity,isBody,visibility,releaseHeld,seek,cancelSeek,setPersonal,get moving(){return !personal&&!!(frame||wake)}};
 })();

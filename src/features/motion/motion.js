@@ -294,13 +294,13 @@ const motion=(()=>{
  }
  const pulses=[],byRoute=new Map();
  const active=()=>allowed&&!reduceMotion;
- let deferred=false,covered=false,paced=false,orbiting=false;
+ let deferred=false,mapHeld=false,paced=false,orbiting=false;
  let frame=0,last=0,slowTicks=0,flying=false,calmSky=false,skyArea=0;
  // Safari puede enviar pagehide antes de visibilitychange. Volver de la
  // caché o descongelar el documento tampoco implica que la pestaña se vea.
  let away=false,frozen=false,backgrounded=!!document.hidden;
  const offscreen=()=>backgrounded||document.hidden;
- const asleep=()=>offscreen()||covered||flying;
+ const asleep=()=>offscreen()||mapHeld||flying;
  let renderer,loading=false,drawingParticles=false;
  const effects=effectBudget(async names=>{
   if(renderer)return renderer(names);
@@ -577,9 +577,9 @@ const motion=(()=>{
    flying=on;
    visibility();
   },
-  cover(on){
-   if(on===covered)return;
-   covered=on;
+  holdMap(on){
+   if(on===mapHeld)return;
+   mapHeld=on;
    visibility();
    loopMotion.project();
   },

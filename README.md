@@ -101,7 +101,7 @@ Open **More options → Customization** just below your profile. Under **Theme**
 
 In **More options → Customization → Adaptive effects**, choose **Auto** or **Off** for **Inner glow**, **Particles** and **Asteroids** separately. Each session starts with all three effects inactive. Auto adds one effect at a time while the map stays above 50 FPS. If it slows down, Sonexo removes the last effect added first. Reduced motion and data or power saving keep these effects off.
 
-The inner glow follows each album’s dominant color. The center song uses the theme accent and the best match glows gold. Fine points of light drift counterclockwise along the main orbit at slightly different speeds, parting around nearby planets. Zoom out and fewer points remain on the first orbit. In My Orbit, a much sparser field moves across the whole sky.
+The inner glow follows each album’s dominant color. The center song uses the theme accent and the best match glows gold. Fine points of light drift counterclockwise along the main orbit at slightly different speeds, parting around nearby planets. Zoom out and fewer points remain on the first orbit. In My Orbit, a much sparser field moves across the whole sky. Occasionally two asteroids collide, scatter a few fragments and drift apart. Turn off **Asteroids** to hide both the rocks and the collisions.
 
 Choose English, Spanish or **Device language** in the header or More options. Automatic mode tries device preferences in order, falling back to Spanish. Switching languages keeps playback and scores intact. Titles and artist credits retain their original spelling. The [song language filter](src/core/song-language.js) operates independently.
 
@@ -279,7 +279,7 @@ First visits start in 3D with rotation active. The app stores dimension and drag
 | Zoom | Scroll or pinch around the pointer or gesture midpoint, up to 400% in 3D. |
 | Recenter | Use the center control, scale or level on desktop, or More options on mobile. |
 
-After five idle seconds, or five seconds of center playback without camera input, orbits turn gradually. Outer rings take longer. The camera reaches maximum expansion halfway through a song and returns to the center by the end. Seeking smooths the change. Pausing holds expansion while background rotation continues. Lyrics, video positioning and volume leave motion running. Manual camera gestures reset the idle timer. Search, dialogs, hidden tabs and reduced motion suspend animation. Ordered track, genre and artist trees move the camera to preserve order.
+After five idle seconds, or five seconds of center playback without camera input, orbits turn gradually. Outer rings take longer. The camera reaches maximum expansion halfway through a song and returns to the center by the end. Seeking smooths the change. Pausing holds expansion while background rotation continues. The galaxy keeps turning while you use **More options**, **Adjust affinity**, search, lyrics and player controls. Press a planet or drag the map to pause rotation. It resumes after five seconds without a map gesture. Hidden tabs and reduced motion suspend animation. Ordered track, genre and artist trees move the camera to preserve order.
 
 ### Affinity Loop transitions
 

@@ -1,8 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bendGrain,dominantTint,flatRing,grain,grainCount,grainPhase,ringPoint} from '../src/features/motion/planet-effects.js';
+import {bendGrain,collisionPath,dominantTint,flatRing,grain,grainCount,grainPhase,ringPoint} from '../src/features/motion/planet-effects.js';
 
 const near=(a,b)=>assert.ok(Math.hypot(a.x-b.x,a.y-b.y)<1e-6,JSON.stringify({a,b}));
+
+test('Asteroids meet at their visible rims, separate and conserve normal momentum',()=>{
+ let seed=75;
+ const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ for(let i=0;i<100;i++){
+  const [a,b]=collisionPath(random);
+  assert.ok(Math.abs(b.x-a.x-.385*(a.size+b.size))<1e-6);
+  assert.ok(a.vx>0&&b.vx<0&&a.out<0&&b.out>0);
+  assert.ok(a.vy*b.vy<0);
+  const momentum=k=>a.size**3*a[k]+b.size**3*b[k];
+  assert.ok(Math.abs(momentum('out')-momentum('vx'))<1e-6);
+  assert.ok(b.out-a.out<a.vx-b.vx);
+  assert.equal(Math.abs(a.out)>Math.abs(b.out),a.size<b.size);
+ }
+});
 
 test('3D particle centers travel through every projected guide knot and wrap continuously',()=>{
  const points=[{x:32,y:24},{x:3,y:5},{x:13,y:80},{x:98,y:44},{x:75,y:2}];

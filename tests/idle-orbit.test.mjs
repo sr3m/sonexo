@@ -186,7 +186,7 @@ test('Las lunas enfocadas giran enseguida sin despertar la cámara y respetan la
  env.motion.backgrounded=false;orbit.visibility(false);check('running');
  view.canMove=false;orbit.activity();check('paused');
  view.canMove=true;orbit.activity();check('running');
- env.overlay.hidden=false;events.changed();check('paused');
+ env.overlay.hidden=false;events.changed();check('running');
  env.overlay.hidden=true;events.changed();check('running');
  orbit.visibility(true);step(9000);check('paused');
  orbit.visibility(false);check('running');
@@ -323,26 +323,26 @@ test('Los equipos de baja capacidad simplifican efectos a 60 Hz y no acumulan tr
 for(const space of [false,true])test('Sin audio, el mapa '+(space?'3D':'2D')+' arranca cinco segundos después del último contacto',()=>{
  const {orbit,step,events,env,pending}=setup(space,null);
  orbit.play(null,false);
- step(4400);events.pointerdown({pointerId:1});
+ step(4400);events.pointerdown(pointerOn('#stage'));
  step(5300);assert(!orbit.moving);
  events.pointerup({pointerId:1});
- step(4000);events.wheel({deltaY:35});
- step(4000);events.keydown({key:'Tab'});
- step(4000);events.pointermove({movementX:10});
+ step(4000);events.wheel({...pointerOn('#stage'),deltaY:35});
+ step(4000);events.keydown({...pointerOn('#stage'),key:'Tab'});
+ step(4000);events.pointermove({...pointerOn('#stage'),movementX:10});
  step(4999);assert(!orbit.moving);assert.equal(pending(),1);
  step(1);assert(orbit.moving);
  step(100);const t=env.graph.planetTime;assert(t>0);
- events.pointerdown({pointerId:1});events.wheel({deltaY:10});events.pointerup({pointerId:1});
- step(100);assert(env.graph.planetTime>t);
+ events.pointerdown(pointerOn('#stage'));step(6000);assert.equal(env.graph.planetTime,t);
+ events.pointerup({pointerId:1});step(5000);step(100);assert(env.graph.planetTime>t);
  events.drag(true);step(5500);assert(!orbit.moving);
  events.drag(false);step(4999);assert(!orbit.moving);
  step(1);assert(orbit.moving);
 });
 
-test('Al tocar pausa antes de arrancar se esperan cinco segundos desde ese toque',()=>{
+test('Al tocar la galaxia y pausar el audio se esperan cinco segundos desde el gesto',()=>{
  const {orbit,step,events,pending}=setup(true);
  orbit.sync();step(4100);
- events.pointerdown({pointerId:1});events.pointerup({pointerId:1});
+ events.pointerdown(pointerOn('#stage'));events.pointerup({pointerId:1});
  orbit.play({},false);
  step(900);assert(!orbit.moving);assert.equal(pending(),1);
  step(4099);assert(!orbit.moving);
@@ -405,12 +405,38 @@ test('La vista de pistas y los árboles mueven la cámara sin abrir niveles',()=
  }
 });
 
-test('La búsqueda, los diálogos, el mapa vacío y el movimiento reducido suspenden el inicio automático',()=>{
+for(const space of [false,true])test('Los paneles no retrasan el inicio ni detienen el giro en '+(space?'3D':'2D'),()=>{
+ for(const playing of [false,true]){
+  const {orbit,env,step,events,pending}=setup(space);
+  orbit.play({},playing);step(4400);
+  env.overlay.hidden=false;events.changed();
+  for(const id of ['#mobileMore','#tune','#panel','#query','#volumeLevel']){
+   const event=pointerOn(id);
+   events.pointerdown(event);events.wheel(event);events.input(event);events.keydown(event);
+   events.pointermove({...event,movementY:3});
+   step(120);
+   events.pointerup(event);
+  }
+  assert(orbit.moving);step(100);
+  const time=env.graph.planetTime;
+  env.overlay.hidden=true;env.results.hidden=false;events.changed();step(100);
+  assert(env.graph.planetTime>time);assert.equal(pending(),1);
+  env.results.hidden=true;events.changed();
+  const held=[];
+  env.motion.holdMap=on=>held.push(on);
+  events.pointerdown(pointerOn('#stage'));events.pointerdown(pointerOn('#stage',2));
+  assert(!orbit.moving);step(7000);
+  events.pointerup({pointerId:1});step(5500);assert(!orbit.moving);
+  events.pointercancel({pointerId:2});step(4999);assert(!orbit.moving);
+  step(1);assert(orbit.moving);assert.equal(pending(),1);
+  assert.deepEqual(held,[true,false]);
+ }
+});
+
+test('El mapa vacío y el movimiento reducido suspenden el inicio automático',()=>{
  const {orbit,step,env}=setup(false,null);
  const still=()=>{orbit.sync();step(10100);assert.equal(step(100),0)};
- env.overlay.hidden=false;still();
- env.overlay.hidden=true;env.results.hidden=false;still();
- env.results.hidden=true;env.graph.records=[];still();
+ env.graph.records=[];still();
  env.graph.records=[{}];env.motion.enabled=false;still();
  env.motion.enabled=true;orbit.sync();step(5000);assert(step(100)>0);
 });
@@ -418,9 +444,9 @@ test('La búsqueda, los diálogos, el mapa vacío y el movimiento reducido suspe
 for(const lightweight of [false,true])test('La órbita '+(lightweight?'móvil':'de escritorio')+' comparte el reloj de los haces y dibuja en cada refresco de 60 a 165 Hz',()=>{
  for(const space of [false,true])for(const hz of [60,75,90,120,144,165]){
   const {env,step,events,orbit,camera,classes,pending,requests}=setup(space);
-  let lights=0,orbiting=false,covered=false;
+  let lights=0,orbiting=false;
   Object.assign(env.motion,{
-   lightweight,advanceLights:()=>lights++,setOrbit:on=>orbiting=on,cover:on=>covered=on
+   lightweight,advanceLights:()=>lights++,setOrbit:on=>orbiting=on
   });
   orbit.sync();step(5000);
   assert(orbiting&&classes.has('orbitLite')===lightweight);
@@ -438,19 +464,17 @@ for(const lightweight of [false,true])test('La órbita '+(lightweight?'móvil':'
   assert.equal(pending(),0);assert(!orbiting);
   events.drag(false);step(5000);
   env.overlay.hidden=false;events.changed();
-  assert(covered&&!orbiting);
-  assert.equal(pending(),0);
-  step(30000);assert.equal(camera.ms,frozen);
-  env.overlay.hidden=true;events.changed();
-  assert(!covered);assert.equal(pending(),1);
-  step(5000);step(67);assert.equal(camera.ms-frozen,67);
+  assert(orbiting);assert.equal(pending(),1);
+  step(17);assert.equal(camera.ms-frozen,17);
+  env.overlay.hidden=true;events.changed();step(50);
+  assert.equal(pending(),1);assert.equal(camera.ms-frozen,67);
  }
 });
 
 for(const space of [false,true])test('Las acciones del centro en '+(space?'3D':'2D')+' esperan al último gesto sin detener la reproducción',()=>{
  const {orbit,step,events,classes,pending}=setup(space);
  const hidden=()=>classes.has('idlePlayback');
- orbit.sync();step(4700);events.pointermove({movementX:1});step(300);
+ orbit.sync();step(4700);events.pointermove({...pointerOn('#stage'),movementX:1});step(300);
  assert(orbit.moving);assert(!hidden());
  step(4600);assert(!hidden());
  step(100);assert(hidden());assert.equal(pending(),1);
@@ -459,7 +483,7 @@ for(const space of [false,true])test('Las acciones del centro en '+(space?'3D':'
   events[type]({movementY:1});assert(!hidden());assert(orbit.moving);
   step(5000);assert(hidden());assert.equal(pending(),1);
  }
- events.pointerdown({pointerId:1});step(6000);assert(!hidden());
+ events.pointerdown(pointerOn('#stage'));step(6000);assert(!hidden());
  events.pointerup({pointerId:1});step(4900);assert(!hidden());
  step(100);assert(hidden());
  orbit.play({},false);assert(!hidden());step(6000);assert(!hidden());assert(orbit.moving);
@@ -767,7 +791,7 @@ test('La órbita recupera una suelta perdida al pasar por el visor de video',()=
  for(const type of ['pointermove','lostpointercapture']){
   const {orbit,step,events,pending}=setup(false,null);
   orbit.sync();
-  events.pointerdown({pointerId:4});step(6000);
+  events.pointerdown(pointerOn('#stage',4));step(6000);
   assert(!orbit.moving);
   events[type]({type,pointerId:4,buttons:1});step(5100);
   assert(!orbit.moving);
