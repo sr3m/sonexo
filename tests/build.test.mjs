@@ -107,6 +107,7 @@ test('La página carga su CSS, JS y logo por separado', () => {
       : ['features/motion/planet-effects.css','features/motion/planet-effects.js'].includes(name) ? output['assets/planet-effects.js']
       : ['features/player/loop-fusion.css','features/player/loop-fusion.js'].includes(name) ? output['assets/loop-fusion.js']
       : name==='features/settings/guide.js' ? output['assets/help.js']
+      : ['features/compare/vocabulary.js','features/compare/composition.js','features/compare/compare.js'].includes(name) ? output['assets/compare.js']
       : ['features/settings/customization.js','features/settings/appearance.css'].includes(name) ? output['assets/customization.js']
       : name==='features/share/story.css'||/^features\/share\/story-(?:poster|video|audio|share)\.js$/.test(name) ? output['assets/story-editor.js']
       : ['features/share/solar-lens.js','features/share/flight-sky.js','features/share/orbit-flight.js','features/share/orbit-flight.css'].includes(name)
@@ -118,7 +119,7 @@ test('La página carga su CSS, JS y logo por separado', () => {
 test('Las herramientas opcionales se descargan por separado y conservan su versión',async()=>{
   for(const minify of [false,true]){
     const files=compile({minify});
-    for(const name of ['help','customization','story-editor','orbit-dust','planet-effects','loop-fusion']){
+    for(const name of ['help','customization','story-editor','orbit-dust','planet-effects','loop-fusion','compare']){
       const path='assets/'+name+'.js';
       assert.ok(!files['index.html'].includes(path));
       const hash=createHash('sha256').update(files[path]).digest('hex').slice(0,12);
@@ -127,6 +128,8 @@ test('Las herramientas opcionales se descargan por separado y conservan su versi
       assert.equal(typeof module.default,'function');
     }
     assert.doesNotMatch(files['assets/sonexo.css'],/\.storyFrame\b/);
+    assert.doesNotMatch(files['assets/sonexo.js'],/id="pairReport"/);
+    assert.match(files['assets/compare.js'],/id="pairReport"/);
     assert.doesNotMatch(files['assets/sonexo.css'],/\.lookRow\b/);
     assert.match(files['assets/customization.js'],/\.lookRow\b/);
     assert.doesNotMatch(files['assets/sonexo.css'],/\.liquidPair\b/);

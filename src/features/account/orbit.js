@@ -840,7 +840,9 @@ const myOrbit=(()=>{
  function planetCover(el,marker){
   const row=el.orbitItem;
   el.classList.toggle('orbitMarker',marker);
+  el.paint=null;
   if(marker){
+   el.markerX=el.markerY=null;
    if(el.marker===false)el.replaceChildren();
   }else{
    const artist=!row.entity&&(!row.from||kind==='songs')?'<small>'+esc(row.v.artist)+'</small>':'';
@@ -1030,7 +1032,7 @@ const myOrbit=(()=>{
    labelGap=Math.max(7,Math.round(extent+(diameter-size)/2+8));
   }
   if(labelGap!==ring.gap){ring.gap=labelGap;el.style.setProperty('--label-gap',labelGap+'px')}
-  const inspecting=unfold>0&&parent===highlight;
+  const inspecting=(unfold>0||scene.crowded)&&parent===highlight;
   const fade=highlight>=0&&!inspecting?1-.46*unfold:1;
   // Al volver de Descubrir, retirar las lunas exteriores una sola vez.
   if(ring.count>count)for(const [i,slot] of ring.slots){
@@ -1066,7 +1068,7 @@ const myOrbit=(()=>{
     if(slot){slot.remove();ring.slots.delete(i)}
     continue;
    }
-   if(spot!==scene.target&&orbitAsDot(spot,zoom,scene.lean,inspecting,loopFrom,loopTo,scene.moonDetail===1)&&
+   if(spot!==scene.target&&orbitAsDot(spot,zoom,scene.lean,inspecting,loopFrom,loopTo,scene.moonDetail===1||scene.crowded&&local)&&
       (!slot||!slot.contains(scene.activeElement))){
     if(slot){slot.remove();ring.slots.delete(i)}
     scene.dots.push({x,y,row});
@@ -1210,13 +1212,19 @@ const myOrbit=(()=>{
  // Dos trazos por capa bastan para toda la red. Al volver a la vista
  // cercana vaciarlos una sola vez, sin repintarlos en cada giro del sol.
  function drawBranches(wires,scene){
+  // En colecciones grandes también hay lunas agrupadas en la vista inicial.
+  // Vaciar tanto el trazo como el índice de selección al acercarse.
+  if(scene.dots.length||wires.dots.pointsList?.length){
+   wires.dots.pointsList=scene.dots;
+   setOrbitPath(wires.dots,scene.dotPath);
+  }
+  if(scene.markers.length||wires.markers.pointsList?.length){
+   wires.markers.pointsList=scene.markers;
+   setOrbitPath(wires.markers.firstElementChild,scene.markerPath);
+   setOrbitPath(wires.markers.lastElementChild,scene.likedPath);
+  }
   if(!scene.unfold&&!wires.expanded)return;
   wires.expanded=!!scene.unfold;
-  wires.dots.pointsList=scene.dots;
-  setOrbitPath(wires.dots,scene.dotPath);
-  wires.markers.pointsList=scene.markers;
-  setOrbitPath(wires.markers.firstElementChild,scene.markerPath);
-  setOrbitPath(wires.markers.lastElementChild,scene.likedPath);
   wires.bands.forEach((g,i)=>{
    const {alpha,strong,faint}=scene.bands[i]||{alpha:0,strong:'',faint:''};
    setOrbitPath(g.firstElementChild,faint);
@@ -1261,6 +1269,7 @@ const myOrbit=(()=>{
   }
   const rect=sky.getBoundingClientRect(),{width:w,height:h}=rect,small=w<600;
   const screenWidth=innerWidth,screenHeight=innerHeight;
+  const sidePanel=automatic&&app.inert&&groups.length>2*orbitWindowSize?panel.getBoundingClientRect():null;
   if(!w||!h)return;
   if(width&&height&&(w!==width||h!==height)){
    panX*=w/width;panY*=h/height;
@@ -1321,7 +1330,8 @@ const myOrbit=(()=>{
   const lights=motion.limited?1:lean||opening||songs&&far?3:5;
   const songCount=songs?groups.length:0,moonDetail=orbitMoonDetail(zoom,songCount);
   // Repartir los haces entre las portadas que conservan el lazo con el sol.
-  const coverLimit=songs&&moonDetail<2?Math.min(songCount,orbitWindowSize*(small?1:2)*(moonDetail+1)):groups.length;
+  const coverLimit=songs?orbitCoverLimit(zoom,songCount,small):groups.length;
+  const crowded=!far&&songCount>coverLimit;
   const lightCount=Math.min(coverLimit,lights);
   let sunLinks='',outerLinks='';
   const expansion=orbitReveal(zoom,.76,.39);
@@ -1333,11 +1343,12 @@ const myOrbit=(()=>{
    strong:'',faint:''
   })):[];
   const labels=songs&&unfold===1&&w>=720&&h>=390,genres=kind==='genres';
-  // Durante el giro o el pellizco, dos trazos sustituyen cientos de
-  // transformaciones. Al soltar, cada canción recupera su botón.
-  const batch=groups.length>coverLimit&&app.classList.contains('orbitGesture');
+  // Los puntos lejanos comparten dos trazos durante un gesto o mientras
+  // un panel bloquea los controles. Las portadas siguen girando.
+  const batch=groups.length>coverLimit&&(app.classList.contains('orbitGesture')||crowded&&automatic&&app.inert);
   planets.classList.toggle('batching',batch);
-  const scene={lean,opening,moonDetail,target:target?.spot,activeElement:document.activeElement,dots:[],dotPath:'',remaining:flying?16:motion.lightweight?36:60,projection,rx:rx*zoom/fit,ry:Math.max(ry/fit,54)*zoom,phase,unfold,unit,small,compact,inner,step,bands,
+  planets.classList.toggle('crowded',crowded);
+  const scene={lean,opening,moonDetail,crowded,target:target?.spot,activeElement:document.activeElement,dots:[],dotPath:'',remaining:flying?16:motion.lightweight?36:60,projection,rx:rx*zoom/fit,ry:Math.max(ry/fit,54)*zoom,phase,unfold,unit,small,compact,inner,step,bands,
    markers:[],markerPath:'',likedPath:'',
    // En Géneros, reservar también los 28 px que ocupa el nombre bajo el sol.
    labels,labelHalf:Math.min(108,screenWidth*.3),favorites:[],candidates:[],
@@ -1381,6 +1392,8 @@ const myOrbit=(()=>{
    if(blend<1)schedule();
   }
   const view=scene.view=orbitViewport(rect,panX,panY,screenWidth,screenHeight);
+  const panelEdge=crowded&&!unfold?orbitPanelEdge(sidePanel,view.right,screenWidth,screenHeight):Infinity;
+  const covered=panelEdge+Math.max(100,unit*zoom+24);
   // No interrumpir una transición a la pista activa ni el viaje de zoom
   // musical iniciado en la vista cercana.
   const overview=songs&&far&&(!tracking||following.centered)&&(!lens||lens.base<=.8);
@@ -1395,9 +1408,9 @@ const myOrbit=(()=>{
    const remote=i>=groups.length,onTrack=i<radii.length,point=slots[i];
    const px=point.x,py=point.y;
    const arm=songs&&links?.arms.get(i);
-   const margin=arm?.length?Math.max(220,Math.max(scene.rx,scene.ry)*5*unfold):140;
-   const outsideMargin=i!==target?.index&&(px<view.left-margin||px>view.right+margin||py<view.top-margin||py>view.bottom+margin);
    const priority=i===highlight||i===target?.index||row.key===loopFrom||row.key===loopTo||row===scene.activeElement?.orbitItem;
+   const margin=arm?.length?Math.max(220,Math.max(scene.rx,scene.ry)*5*unfold):crowded&&!priority?Math.max(40,unit*zoom*.42+20):140;
+   const outsideMargin=i!==target?.index&&(px<view.left-margin||px>view.right+margin||py<view.top-margin||py>view.bottom+margin);
    let el=mounted.get(i);
    let marker=songs&&i>=coverLimit&&!arm&&!priority;
    // Al volver a acercar, repartir también la recuperación de portadas
@@ -1422,6 +1435,7 @@ const myOrbit=(()=>{
    if(outsideMargin)return;
    if(marker&&batch){
     if(el?.marker)el.visible=true;
+    if(px>panelEdge+8)return;
     const dot='M'+Math.round(px)+' '+Math.round(py)+'h.01';
     if(row.liked)scene.likedPath+=dot;
     else scene.markerPath+=dot;
@@ -1437,7 +1451,11 @@ const myOrbit=(()=>{
    if(el.moons&&el.moons.arm!==arm){el.moons.remove();el.moons=null;el.style.removeProperty('--label-gap')}
    if(marker){
     if(el.light){el.light.remove();el.light=null}
-    el.style.transform='translate('+Math.round(px)+'px,'+Math.round(py)+'px) translate(-50%,-50%)';
+    const x=Math.round(px),y=Math.round(py);
+    if(el.markerX!==x||el.markerY!==y){
+     el.markerX=x;el.markerY=y;
+     el.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-50%)';
+    }
     return;
    }
    const beam=Math.floor(i*lightCount/coverLimit);
@@ -1457,24 +1475,33 @@ const myOrbit=(()=>{
    const size=sizeOf(i,point);
    if(sky.scene.dustBodies?.length<25)sky.scene.dustBodies.push({x:px,y:py,r:size/2});
    if(labels||genres)scene.covers.push({x:px,y:py,r:size/2});
-   const position='translate('+px.toFixed(2)+'px,'+py.toFixed(2)+'px)';
+   // Conservar la proyección y los enlaces. Solo omitir la escritura si
+   // el sistema anterior y el actual quedan enteros detrás del panel.
+   if(px>covered&&el.paint?.x>covered&&!priority) return;
    const paint=el.paint??={},diameter=size.toFixed(1);
    if(paint.diameter!==diameter&&(!automatic||!paint.diameter||Math.abs(size-paint.diameter)>.24)){
     paint.diameter=diameter;el.style.setProperty('--orbit-size',diameter+'px');
    }
    const blur=opening?0:space?coverDefocus(point.depth,px,py,(unit*zoom+size)/2):(zoom<.5 ? .4:0);
    focusCover(el,paint,blur);
-   el.style.transform=position+' translate(-50%,-50%)';
+   // Comparar con el último dibujo, no con la proyección anterior. Así
+   // incluso las portadas lentas avanzan sin acumular desfase.
+   const subtle=automatic&&crowded&&!priority;
+   if(!subtle||paint.x==null||Math.abs(px-paint.x)+Math.abs(py-paint.y)>(i<orbitWindowSize?.16:.45)){
+    paint.x=px;paint.y=py;
+    el.style.transform='translate('+px.toFixed(2)+'px,'+py.toFixed(2)+'px) translate(-50%,-50%)';
+   }
    const order=Math.round(40+30*point.depth),alpha=Math.round(100+38*Math.min(0,point.depth));
    if(paint.order!==order){paint.order=order;el.style.zIndex=order}
    if(paint.alpha!==alpha){paint.alpha=alpha;el.style.opacity=alpha/100}
    const labelGap=arm?.length?drawSystem(el,arm,point,size,scene):7;
+   const hideTitle=far?songs||!remote:!row.entity&&(size<(songs?28:34)||i>=8&&zoom<1.1);
+   if(subtle&&hideTitle&&!el.nowPlaying&&el.classList.contains('quietLabel'))return;
    // Acercar el título al área libre cuando la portada pasa por debajo
    // de la barra o el reproductor, sin mover la portada de su trayectoria.
    const pad=el.nowPlaying?scene.labelHalf:Math.min(78,w/8)+6,y=py+panY;
    const shift=Math.round(limit(limit(0,view.left+pad-px,view.right-pad-px),-pad,pad));
    if(paint.shift!==shift){paint.shift=shift;el.style.setProperty('--label-shift',shift+'px')}
-   const hideTitle=far?songs||!remote:!row.entity&&(size<(songs?28:34)||i>=8&&zoom<1.1);
    const outside=px<view.left||px>view.right||py<view.top||py>view.bottom;
    const room=h/2-size/2-labelGap-(el.nowPlaying?50:withArtists?43:21);
    const above=Math.abs(y)>room?y>0:py<0&&(arm||compact||Math.abs(px)<rx*zoom*.75);
@@ -1623,6 +1650,9 @@ const myOrbit=(()=>{
   if(active())idleOrbit.sync();
  }));
  function gestures(sky){
+  // Se puede desactivar el movimiento mientras está abierto el panel.
+  // Recuperar los botones incluso si el reloj ya no pide otro cuadro.
+  sky.restoreMarkers=()=>{if(sky.scene?.batch)schedule()};
   let moved=false,twist=0,gesture,lastScroll=-Infinity,rect;
   if(pointers.size)finishGesture();
   pointers.clear();

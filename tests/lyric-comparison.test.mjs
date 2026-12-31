@@ -31,8 +31,8 @@ function setup(language='es'){
   $,panel,getLyrics,showPanel:()=>1,sampleButton:blank,picture:blank,ic:blank,row:blank,
   chart:rows=>rows,anchor:blank,syncPlayer:noop,loadArt:noop};
  const api=localizedModule({language},...Object.keys(env),scripts+
-  '\nlet panelVersion=1,cur=item(SEED[5],SEED[5].tracks[0]);return {registerLyrics,weights,dismiss:()=>panelVersion++}')(...Object.values(env));
- $('compare').onclick();
+  '\nlet panelVersion=1,cur=item(SEED[5],SEED[5].tracks[0]);const isCurrent=v=>v===panelVersion;return {registerLyrics,weights,comparePanel,dismiss:()=>panelVersion++}')(...Object.values(env));
+ api.comparePanel();
  return {...api,$,jobs,pick:()=>input.onkeydown({key:'Enter'}),report:()=>$('pairReport').innerHTML,renders:()=>renders};
 }
 

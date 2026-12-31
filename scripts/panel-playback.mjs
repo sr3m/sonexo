@@ -135,9 +135,57 @@ async function checkUnavailable(browser,width,height){
  await page.close();
  console.log(browser.browserType().name(),width,height,'unavailable sources passed');
 }
+// Delay the first import until the user has gone back. The downloaded
+// module must stay cached without replacing the panel they returned to.
+async function checkComparison(browser){
+ const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,
+  serviceWorkers:'block',reducedMotion:'reduce'});
+ const errors=[];
+ page.on('pageerror',error=>errors.push(error.message));
+ page.setDefaultTimeout(6000);
+ const gate=Promise.withResolvers();
+ let requests=0;
+ await page.route('**/*',async route=>{
+  if(new URL(route.request().url()).pathname==='/assets/compare.js'){
+   requests++;
+   await gate.promise;
+  }
+  return routeLocal(route);
+ });
+ await page.goto(origin+'/#ejemplo=blinding-lights');
+ await page.locator('#mobileMore').click();
+ const open=page.locator('#panel [data-action="compare"]');
+ await open.waitFor();
+ assert.equal(requests,0);
+ await open.click();
+ await page.locator('#details [role="status"]').waitFor();
+ await page.locator('#panelBack').click();
+ const loaded=page.waitForResponse(r=>new URL(r.url()).pathname==='/assets/compare.js');
+ gate.resolve();
+ await loaded;
+ await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+ await open.click();
+ const choose=()=>page.locator('.choices [data-num]').first().click();
+ const report=page.locator('#pairReport .scoreCard');
+ await choose();
+ await report.waitFor();
+ await page.locator('#composition summary').click();
+ await page.locator('#saveParts').click();
+ assert.match(await page.locator('#partsStatus').textContent(),/Affinity updated|Afinidad actualizada/);
+ await page.locator('#pairAlbums').click();
+ await choose();
+ await report.waitFor();
+ await page.locator('#panelBack').click();
+ await open.waitFor();
+ assert.equal(requests,1);
+ assert.deepEqual(errors,[]);
+ await page.close();
+ console.log(browser.browserType().name(),'on-demand comparison passed');
+}
 for(const engine of [chromium,webkit]){
  const browser=await engine.launch();
  try{
+  await checkComparison(browser);
   await check(browser,2035,1128,false);
   await check(browser,844,390,false);
   await check(browser,820,1180,true);

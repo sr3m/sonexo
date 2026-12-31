@@ -39,8 +39,8 @@ function comparisonReport(a,b,words=null,loading=false){
  (a.t?tr('Los acordes representan una sección de cada tema. ','Chords represent one section of each song. '):tr('Los factores de composición usan las pistas con ficha de cada álbum. ','Composition scores use tracks with profiles on each album. '))+
  lyricNote+'</p>';
 }
-function comparePanel(){
- let songs=Boolean(cur.t||graph.disc);
+function comparePanel(disc=false){
+ let songs=Boolean(cur.t||disc);
  const selectedSong=cur.t?cur:cur.a.tracks.length?item(cur.a,cur.a.tracks[0]):null;
  const pairs=[[item(cur.a),null],[selectedSong,null]];
  const view=showPanel(tr('Comparar','Compare'),'compare','<div class="compareBox"><div class="segmented"><button id="pairSongs">'+tr('Canciones','Songs')+'</button><button id="pairAlbums">'+tr('Álbumes','Albums')+'</button></div><div id="pairBody"></div></div>');
@@ -62,7 +62,7 @@ function comparePanel(){
    const i=+input.dataset.side,term=input.value.trim(),id=++seq;
    const dest=input.closest('.pairSlot').querySelector('.choices');
    for(const x of panel.querySelectorAll('.choices'))x.replaceChildren();
-   const dead=()=>view!==panelVersion||seq!==id;
+   const dead=()=>!isCurrent(view)||seq!==id;
    const other=pair[1-i];
    // Si ya hay una referencia, mostrar solo afinidades reales. Una lista
    // corta no se completa con el historial ni con las primeras pistas.
@@ -93,7 +93,7 @@ function comparePanel(){
   syncPlayer();
   for(const input of panel.querySelectorAll('.findPair'))input.oninput=input.onfocus=()=>resultsFor(input);
   if(!pair.every(Boolean)){const input=panel.querySelector('.findPair');resultsFor(input);return}
-  const id=seq,stale=()=>view!==panelVersion||seq!==id;
+  const id=seq,stale=()=>!isCurrent(view)||seq!==id;
   let words=null,loading=songs&&weights.lyrics&&compareLyrics(...pair)==null;
   const compare=()=>{
    if(!stale())$('pairReport').innerHTML=comparisonReport(...pair,words,loading);
@@ -127,4 +127,3 @@ function comparePanel(){
  $('pairAlbums').onclick=()=>{if(songs){songs=false;render()}};
  render();
 }
-$('compare').onclick=comparePanel;

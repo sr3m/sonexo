@@ -6,9 +6,10 @@ import {chromium,webkit} from 'playwright';
 import {compile} from '../build.mjs';
 
 const files=compile({minify:true}),origin='http://localhost';
-const personal=process.argv.includes('--personal');
-const saved=personal?JSON.parse(readFileSync(new URL('../src/data/catalog.json',import.meta.url)))
- .slice(0,8).map(a=>({a:a.url.split('/').pop(),t:a.tracks[0]})):null;
+const large=process.argv.includes('--large'),personal=large||process.argv.includes('--personal');
+const albums=JSON.parse(readFileSync(new URL('../src/data/catalog.json',import.meta.url)));
+const saved=personal?Array.from({length:large?Math.max(...albums.map(a=>a.tracks.length)):1},(_,i)=>
+ albums.filter(a=>a.tracks[i]).map(a=>({a:a.url.split('/').pop(),t:a.tracks[i]}))).flat().slice(0,large?160:8):null;
 files['index.html']=files['index.html'].replace(/<link rel="preconnect"[^>]*>/g,'');
 const types={html:'text/html',js:'text/javascript',css:'text/css',webp:'image/webp',png:'image/png',svg:'image/svg+xml',json:'application/json'};
 const devices=[
@@ -54,6 +55,7 @@ async function measure(browser,[name,width,height,deviceScaleFactor,rate]){
   await page.waitForFunction(()=>!!document.querySelector('#saved').onclick);
   await page.locator('#saved').evaluate(el=>el.click());
   await page.waitForFunction(()=>document.querySelector('#orbitSky')?.scene&&!document.querySelector('#orbitFlight'));
+  assert.equal(await page.locator('#orbitSky').evaluate(sky=>sky.scene.songCount),large?160:8);
   // My Orbit uses the DOM. Only count a newly projected scene with a
   // different orbit time, excluding relayouts when a panel opens.
   await page.locator('#orbitSky').evaluate(sky=>{
@@ -82,11 +84,17 @@ async function measure(browser,[name,width,height,deviceScaleFactor,rate]){
     stalls:intervals.filter(n=>n>50).length,mp:sheet?+(sheet.width*sheet.height/1e6).toFixed(2):undefined,
     effects:document.querySelector('main').dataset.effects||'off',panel:!!document.querySelector('#panel [data-action=customization]')};
   },start);
-  console.log(browser.browserType().name(),name,personal?'My Orbit':'Galaxy',panel?'menu':'map',JSON.stringify(sample));
+  console.log(browser.browserType().name(),name,large?'My Orbit 160':personal?'My Orbit':'Galaxy',panel?'menu':'map',JSON.stringify(sample));
   assert.equal(sample.panel,panel);
   assert.notDeepEqual(await position(),before,'The planet stopped moving');
   assert.ok(sample.fps>0&&Number.isFinite(sample.p95));
   if(sample.fps<=55)process.exitCode=1;
+ }
+ if(large){
+  await page.waitForFunction(()=>document.querySelector('#orbitSky').scene.batch&&document.querySelector('.planetDots').pointsList?.length);
+  await page.locator('#cross').evaluate(el=>el.click());
+  await page.waitForFunction(()=>!document.querySelector('#orbitSky').scene.batch&&
+   !document.querySelector('.planetDots').pointsList.length&&document.querySelector('.orbitMarker')?.getClientRects().length);
  }
  await page.close();
  assert.deepEqual(errors,[]);

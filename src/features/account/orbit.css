@@ -104,14 +104,15 @@ main.orbitMode + #transportDock, body:has(main.orbitMode) .mapSwitcher {
 #orbitWorld > .orbitDust { z-index: -1 }
 #orbitWires { position: absolute; overflow: visible; width: 1px; height: 1px; fill: none; pointer-events: none }
 #orbitWires .orbitTrack { stroke: #ffda9a66; stroke-width: 1; stroke-dasharray: 1 4; stroke-linecap: round }
-#orbitWires .sunLink,#orbitWires .outerLink { stroke: #ffba4e70; stroke-width: 1.4; opacity: var(--line-alpha) }
+/* Atenuar el trazo evita componer el grupo SVG completo en cada cuadro. */
+#orbitWires .sunLink,#orbitWires .outerLink { stroke: #ffba4e70; stroke-width: 1.4; stroke-opacity: var(--line-alpha) }
 #orbitWires .outerLink { stroke: #94bdff85 }
 #orbitWires .branchLinks { stroke: #9dcaff9e; stroke-width: 1.05 }
 #orbitWires .branchLinks .strong { stroke: #f4a4d5b0; stroke-width: 1.35 }
 #orbitWires .branchFocus { stroke: #b0edff; stroke-width: 2.2 }
-#orbitWires .orbitBonds { stroke: #91c2ff; stroke-width: 1.4; opacity: var(--line-alpha) }
-#orbitWires.inspecting .orbitBonds { stroke: #a6deff; stroke-width: 2.2; opacity: 1 }
-#orbitWires.inspecting .sunLink { opacity: calc(.45 * var(--line-alpha)) }
+#orbitWires .orbitBonds { stroke: #91c2ff; stroke-width: 1.4; stroke-opacity: var(--line-alpha) }
+#orbitWires.inspecting .orbitBonds { stroke: #a6deff; stroke-width: 2.2; stroke-opacity: 1 }
+#orbitWires.inspecting .sunLink { stroke-opacity: calc(.45 * var(--line-alpha)) }
 #orbitWorld .signalLight { display: none }
 @media (prefers-reduced-motion:no-preference) {
   main.flowing #orbitWorld .signalLight {
@@ -207,6 +208,9 @@ main.orbitMode + #transportDock, body:has(main.orbitMode) .mapSwitcher {
     color-mix(in srgb,var(--rim) 54%,#c6bafa99) 28%,#99caff33 47%,transparent 70%);
 }
 main:is(.orbitMoving,.orbitGesture) #orbitPlanets .art { transition: none }
+/* Reservar capas solo para el giro de una colección densa y acotar su número. */
+main.orbitMoving #orbitPlanets.crowded > button:nth-of-type(-n+160) { contain: layout style; will-change: transform }
+main.orbitMoving #orbitPlanets.crowded .moonSlot:not([data-layer]) { will-change: transform }
 main:is(.sleeping,.backgrounded,.orbitGesture) #orbitWorld .signalLight { animation-play-state: paused }
 #orbitPlanets .orbitMoon.best > .art { box-shadow: 0 0 0 1.6px var(--gold),0 0 10px #ffc96890 }
 #orbitPlanets .orbitMoon:is(:hover,:active,:focus-visible,.sounding) > .art { box-shadow: 0 0 0 2px #e3fbff,0 0 11px #82eaff }

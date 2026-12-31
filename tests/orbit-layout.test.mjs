@@ -445,6 +445,32 @@ test('La vista lejana mantiene centros, inspección, foco, reproducción y sigui
  }
 });
 
+test('La vista inicial limita las portadas solo en colecciones grandes y el zoom recupera el detalle',()=>{
+ const {orbitCoverLimit:limit,orbitAsDot:dot}=Function(source+';return {orbitCoverLimit,orbitAsDot}')();
+ for(const small of [false,true]){
+  for(const n of [0,8,24,48])assert.equal(limit(1,n,small),n);
+  assert.equal(limit(1,160,small),48);
+  assert.equal(limit(1.1,160,small),160);
+  assert.equal(limit(.36,160,small),small?24:48);
+ }
+ const moon={local:true,width:21,row:{key:'song'}};
+ assert.ok(dot(moon,1,true,false,'a','b',true));
+ assert.ok(!dot(moon,1,true,false,'song','b',true));
+ assert.ok(!dot(moon,1,true,false,'a','song',true));
+ assert.ok(!dot(moon,1,true,true,'a','b',true));
+ assert.ok(!dot({...moon,row:{key:'song',best:true}},1,true,false,'a','b',true));
+});
+
+test('Solo recorta la franja cubierta por un panel lateral, en coordenadas del mapa',()=>{
+ const edge=Function(source+';return orbitPanelEdge')();
+ const panel={left:380,right:820,top:0,bottom:1180};
+ assert.equal(edge(panel,410,820,1180),-30);
+ assert.equal(edge({...panel,left:400,right:840},610,820,1180),190);
+ for(const rect of [null,{...panel,left:0},{...panel,right:818},{...panel,top:40},{...panel,bottom:1150}]){
+  assert.equal(edge(rect,410,820,1180),Infinity);
+ }
+});
+
 test('Descubrir conserva controles destacados y recupera el detalle al acercar',()=>{
  const dot=Function(source+';return orbitAsDot')();
  const moon={local:true,width:10,row:{key:'song'}};

@@ -167,6 +167,21 @@ function orbitMoonDetail(zoom,total){
  return zoom<=cutoff?0:zoom<=cutoff+.18?1:2;
 }
 
+// Reservar dos ventanas de portadas al nivel inicial. Los sistemas
+// próximos al centro y las canciones activas tienen prioridad adicional.
+function orbitCoverLimit(zoom,total,small){
+ if(zoom>1.05)return total;
+ const windows=small&&orbitMoonDetail(zoom,total)===0?1:2;
+ return Math.min(total,orbitWindowSize*windows);
+}
+
+// Solo un panel lateral que cubra toda la altura oculta una franja
+// completa. Las hojas móviles dejan cielo visible arriba o abajo.
+function orbitPanelEdge(panel,right,w,h){
+ if(!panel||panel.left<=0||panel.right<w||panel.top>0||panel.bottom<h)return Infinity;
+ return right-(w-panel.left);
+}
+
 function orbitMoonVisible(spot,scene,inspecting,current,next){
  const {row}=spot;
  return scene.moonDetail>0||inspecting||(!spot.local&&!row.satellite)||
