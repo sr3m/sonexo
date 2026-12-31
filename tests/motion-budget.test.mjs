@@ -32,7 +32,7 @@ function fixture({mobile=false,depth=0,saveData=false,memory=8,clock={}}={}){
  const graph={w:mobile?390:1366,leader:4,records,bands:{[depth]:records.map((_,i)=>i)},
   mounted:new Map([[depth,{group,lines}]])};
  const changes=[],record=name=>hidden=>changes.push([name,hidden]),interrupted=[];
- const env={app,stage,plane,audio,graph,reduced,document,window,visibleDepth:depth,...clock,
+ const env={app,stage,plane,audio,graph,reduced,document,window,visibleDepth:depth,appearance:{effects:[]},...clock,
   cancelMapGestures:()=>interrupted.push('map'),myOrbit:{releaseAll:()=>interrupted.push('personal')},
   releaseSeekBar:()=>interrupted.push('seek'),
   idleOrbit:{visibility:record('orbit'),releaseHeld:()=>interrupted.push('clock')},
@@ -371,4 +371,100 @@ test('The sky keeps its texture on large or persistently slow displays and adapt
  Object.assign(f.window,{innerWidth:1920,innerHeight:1080});
  f.motion.refresh();assert(calm());
  assert(f.lights.size>0);
+});
+
+const effectBudget=Function(source.split('const motion=')[0]+';return effectBudget')();
+const allEffects=['planetGlow','particles','asteroids'];
+function performanceRun(){
+ const changes=[];
+ const budget=effectBudget(names=>changes.push(names));
+ let now=0;
+ function step(fps,count){
+  budget.sample(now);
+  for(let i=0;i<count;i++)budget.sample(now+=1000/fps);
+ }
+ budget.allow(allEffects);
+ return {budget,changes,step};
+}
+
+test('Only sustained rates above 50 FPS earn one effect at a time, even at 120 Hz',()=>{
+ const {budget,changes,step}=performanceRun();
+ step(50,270);
+ step(60,54);
+ step(40,36);
+ step(51,46);
+ budget.pause();
+ step(120,215);
+ assert.deepEqual(changes,[]);
+ step(120,1);
+ assert.deepEqual(changes,[['planetGlow']]);
+ step(51,92);
+ assert.deepEqual(changes.at(-1),['planetGlow','particles']);
+ step(60,108);
+ assert.deepEqual(changes.at(-1),allEffects);
+ step(60,216);
+ assert.equal(changes.length,3);
+ step(50,45);
+ assert.deepEqual(changes.at(-1),['planetGlow','particles']);
+ step(60,432);
+ assert.equal(changes.length,4);
+ step(60,54);
+ assert.deepEqual(changes.at(-1),allEffects);
+ step(20,18);
+ assert.deepEqual(changes.at(-1),[]);
+});
+test('Opting out removes only that effect. Returning to Auto and stutters both require a fresh trial',()=>{
+ const {budget,changes,step}=performanceRun();
+ budget.allow(['particles','asteroids']);
+ step(60,216);
+ assert.deepEqual(changes,[['particles'],['particles','asteroids']]);
+ budget.allow(['asteroids']);
+ assert.deepEqual(changes.at(-1),['asteroids']);
+ budget.allow(allEffects);
+ step(60,54);
+ step(10,1);
+ step(60,102);
+ assert.equal(changes.length,3);
+ step(60,54);
+ assert.deepEqual(changes.at(-1),['asteroids','planetGlow']);
+ budget.allow([]);
+ step(60,600);
+ assert.deepEqual(changes.at(-1),[]);
+});
+test('A slow module, pauses, saving and reduced motion cannot turn effects back on',async()=>{
+ let finish,loads=0;
+ const imported=new Promise(resolve=>{finish=resolve});
+ const appearance={effects:allEffects};
+ const clock={requestAnimationFrame:()=>1,cancelAnimationFrame(){},appearance,
+  loadPlanetEffects(){loads++;return imported}};
+ const f=fixture({clock});
+ let now=0;
+ function frames(count){
+  for(let i=0;i<count;i++)f.motion.advanceLights(now+=1000/60);
+ }
+ frames(90);
+ f.motion.cover(true);frames(300);
+ f.motion.cover(false);frames(90);
+ assert.equal(loads,0);
+ frames(20);
+ assert.equal(loads,1);
+ appearance.effects=[];
+ f.motion.updateEffects();
+ finish({default:app=>names=>app.dataset.effects=names.join(' ')});
+ await imported;
+ assert.equal(f.app.dataset.effects,'');
+ appearance.effects=allEffects;
+ f.motion.updateEffects();
+ frames(110);
+ assert.equal(f.app.dataset.effects,'planetGlow');
+ f.reduced.matches=true;f.reduced.emit();frames(300);
+ assert.equal(f.app.dataset.effects,'');
+ f.reduced.matches=false;f.reduced.emit();frames(110);
+ assert.equal(f.app.dataset.effects,'planetGlow');
+ f.connection.saveData=true;f.connection.emit();frames(300);
+ assert.equal(f.app.dataset.effects,'');
+ f.connection.saveData=false;f.connection.emit();frames(110);
+ f.document.emit('sonexo:ios:display',{detail:{covered:false,saving:true}});
+ frames(300);
+ assert.equal(f.app.dataset.effects,'');
 });

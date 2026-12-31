@@ -109,6 +109,57 @@ function dustStreams(host){
  }
 }
 
+// Solo cuentan cuadros dibujados. Cada paso necesita dos ventanas fluidas
+// propias, también al volver de una pausa o al reactivar una preferencia.
+function effectBudget(render){
+ let eligible=[],live=[],last=null,elapsed=0,frames=0,longest=0,stable=0,wait=0;
+ function pause(){
+  last=null;
+  elapsed=frames=longest=stable=0;
+ }
+ function apply(next){
+  if(next.length===live.length)return;
+  live=next;
+  render(live);
+ }
+ function allow(names){
+  if(names.join()===eligible.join())return;
+  eligible=names;
+  pause();
+  apply(live.filter(name=>eligible.includes(name)));
+ }
+ function sample(now,ready=true){
+  if(!eligible.length)return;
+  if(last===null){last=now;return}
+  const ms=now-last;
+  if(ms<=0)return;
+  last=now;
+  wait=Math.max(0,wait-ms);
+  longest=Math.max(longest,ms);
+  elapsed+=ms;
+  frames++;
+  if(elapsed<900-1e-6)return;
+  const fps=1000*frames/elapsed;
+  const slow=fps<=50+1e-6;
+  const settled=slow?!live.length:live.length===eligible.length;
+  if(slow){
+   if(live.length){
+    apply(fps<30?[]:live.slice(0,-1));
+    wait=7000;
+   }
+   stable=0;
+  }else if(ready&&!wait&&longest<=45&&!settled){
+   if(++stable===2){
+    apply([...live,eligible.find(name=>!live.includes(name))]);
+    stable=0;
+   }
+  }else stable=0;
+  elapsed=frames=longest=0;
+  return settled;
+ }
+ return {allow,sample,pause,get enabled(){return !!eligible.length},get current(){return live}};
+}
+
 const motion=(()=>{
  const device=window.navigator||{};
  const compactView=window.matchMedia?.('(max-width: 680px), (pointer: coarse), (update: slow)');
@@ -250,10 +301,32 @@ const motion=(()=>{
  let away=false,frozen=false,backgrounded=!!document.hidden;
  const offscreen=()=>backgrounded||document.hidden;
  const asleep=()=>offscreen()||covered||flying;
+ let renderer,loading=false;
+ const effects=effectBudget(async names=>{
+  if(renderer)return renderer(names);
+  if(loading||!names.length)return;
+  loading=true;
+  try{
+   const {default:create}=await loadPlanetEffects();
+   renderer=create(app,background,skyRandom(Date.now()));
+   renderer(effects.current);
+   effects.pause();
+  }catch{effects.allow([])}
+  finally{loading=false}
+ });
+ function updateEffects(){
+  effects.allow(paced?appearance.effects:[]);
+ }
+ function sampleEffects(now){
+  if(!paced||asleep())return;
+  renderer?.paint?.(now,plane,graph,zoom,explorer3d.enabled,orbitProject);
+  return effects.sample(now,!loading);
+ }
  // En móvil, mover todos los destellos juntos. Mientras la cámara gira
  // aprovechamos su propio fotograma en vez de despertar otra vez la pantalla.
  function advanceLights(now){
   if(!paced||asleep())return;
+  sampleEffects(now);
   const delta=last?limit(now-last,0,150):0;
   last=now;
   for(const light of pulses){
@@ -267,8 +340,26 @@ const motion=(()=>{
    light.style.opacity=(alpha*(.25+.73*Math.min(1,f*10,(1-f)*10))).toFixed(2);
   }
  }
+ // Cuando solo giran las capas CSS (p. ej. al abrir un planeta guardado)
+ // tomar una muestra breve y dormir hasta la próxima comprobación.
+ let checkTimer=0,checkStart=null;
+ function refreshParticles(){
+  if(!checkTimer||!renderer?.paint)return;
+  clearTimeout(checkTimer);
+  checkTimer=0;
+  scheduleLights();
+ }
  function drawLights(now){
   frame=0;
+  if(stage.inert||!pulses.length){
+   checkStart??=now;
+   if(sampleEffects(now)||now-checkStart>7500){
+    effects.pause();
+    checkStart=null;
+    checkTimer=setTimeout(()=>{checkTimer=0;scheduleLights()},12000);
+   }else scheduleLights();
+   return;
+  }
   if(!calmSky&&!compact()){
    slowTicks=last&&now-last>40?slowTicks+1:0;
    if(slowTicks===3){calmSky=true;app.classList.toggle('calmSky',true)}
@@ -277,13 +368,19 @@ const motion=(()=>{
   scheduleLights();
  }
  function scheduleLights(){
-  if(!paced||!pulses.length||asleep()||orbiting||stage.inert){
+  const probe=stage.inert||!pulses.length;
+  const run=paced&&!asleep()&&!orbiting&&(!probe||effects.enabled);
+  if(!run||!probe){
+   if(checkTimer)clearTimeout(checkTimer);
+   checkTimer=0;checkStart=null;
+  }
+  if(!run){
    if(frame)cancelAnimationFrame(frame);
    frame=slowTicks=0;
    if(!paced||asleep()||stage.inert)last=0;
    return;
   }
-  if(!frame)frame=requestAnimationFrame(drawLights);
+  if(!frame&&!checkTimer)frame=requestAnimationFrame(drawLights);
  }
  function paint(){
   if(offscreen()){deferred=true;return}
@@ -303,6 +400,7 @@ const motion=(()=>{
    app.classList.toggle('calmSky',calmSky);
   }
   paced=animate&&typeof requestAnimationFrame==='function';
+  updateEffects();
   app.classList.toggle('pacedLights',paced);
   if(!active())sky.style.transform=stars.style.transform='';
   if(!animate||!graph||!window.CSS?.supports('offset-path','path("M0 0L1 1")')){
@@ -401,6 +499,7 @@ const motion=(()=>{
   while(pulses.length>slot)pulses.pop().remove();
  }
  function visibility(){
+  if(asleep())effects.pause();
   app.classList.toggle('sleeping',asleep());
   if(!asleep()&&deferred)paint();
   else scheduleLights();
@@ -471,7 +570,8 @@ const motion=(()=>{
  audio.addEventListener('ended',playing);
  let lastX=0,lastY=0;
  return {
-  orient,advanceLights,surface,
+  orient,advanceLights,surface,updateEffects,sampleEffects,refreshParticles,
+  get particles(){return !!renderer?.paint},
   setFlight(on){
    flying=on;
    visibility();

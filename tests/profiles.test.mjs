@@ -36,7 +36,8 @@ test('La sesión es privada. Cambiar de cuenta no mezcla mapas, ajustes ni playl
  assert.deepEqual(first.body,{name,preferences:{},revision:0});
  const raw=JSON.stringify([...users.values()]);
  assert(!raw.includes(password)&&!raw.includes(first.cookie.split('.').at(-1)));
- const changes={theme:'neon',galaxies:[{title:'A',data:[]}],playlists:[{title:'B',tracks:[]}]};
+ const changes={theme:'neon',planetGlow:'off',particles:'auto',asteroids:'off',
+  galaxies:[{title:'A',data:[]}],playlists:[{title:'B',tracks:[]}]};
  const update={action:'update',revision:0,name,changes};
  assert.equal((await post(update,first.cookie)).status,200);
  assert.equal((await post(update,first.cookie)).status,409);

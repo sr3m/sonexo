@@ -568,6 +568,7 @@ function draw(animate=true,depth=-1,stored=null,arrival=null){
  }
  graph.inheritedLevel=!atlas&&cur.t?Math.max(0,level):0;
  plane.classList.toggle('artistTree',!!graph.artistTree);
+ plane.classList.toggle('songMap',!!cur.t&&!disc&&!atlas);
  plane.classList.toggle('discMap',disc);
  plane.classList.toggle('slimDisc',!!graph.slim);
  plane.classList.toggle('tightDisc',!!graph.tight);

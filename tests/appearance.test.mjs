@@ -5,24 +5,47 @@ import {localizedModule} from './localized-module.mjs';
 import customization from '../src/features/settings/customization.js';
 const file=f=>readFileSync(new URL('../src/'+f,import.meta.url),'utf8');
 function settings(language='es',storage={}){
- const dataset={},buttons=[],status={theme:{},covers:{}},panel={querySelectorAll:q=>q==='[data-look]'?buttons:[]};
- const factory=localizedModule({language},'document','panel','read','save','showPanel','openLazyPanel','loadCustomization','anchor',
+ const dataset={},buttons=[],status={},panel={querySelectorAll:q=>q==='[data-look]'?buttons:[]};
+ const updates=[];
+ const factory=localizedModule({language},'document','panel','read','save','showPanel','openLazyPanel','loadCustomization','anchor','motion',
   file('features/settings/appearance.js')+'\nreturn appearance');
  const brand={src:'red',dataset:{spotify:'green'}},icon={href:brand.src,dataset:{neon:'cyan',carina:'orange',trifid:'pink'}};
  function showPanel(title,glyph,html){
   panel.title=title;
   panel.html=html;
-  for(const [,look,pick,value] of html.matchAll(/data-look="(\w+)" data-pick="(\w+)" aria-pressed="(\w+)"/g))
+  for(const [,look,pick,value] of html.matchAll(/data-look="(\w+)" data-pick="(\w+)" aria-pressed="(\w+)"/g)){
+   status[look]={};
    buttons.push({dataset:{look,pick},pressed:value,closest:()=>({querySelector:()=>status[look]}),
     setAttribute(name,x){assert.equal(name,'aria-pressed');this.pressed=x}});
+  }
  }
  const look=factory({documentElement:{dataset},querySelector:q=>q==='.logo img'?brand:icon},panel,(k,def)=>storage[k]||def,
-  (k,v)=>Reflect.set(storage,k,v),showPanel,(_title,_icon,load,show)=>show(load()),()=>customization,(_url,label)=>label);
+  (k,v)=>Reflect.set(storage,k,v),showPanel,(_title,_icon,load,show)=>show(load()),()=>customization,(_url,label)=>label,
+  {updateEffects:()=>updates.push(look.effects)});
  look.open();
- return {dataset,storage,panel,brand,icon,status,select:id=>buttons.find(el=>el.dataset.pick===id).onclick(),
+ return {dataset,storage,panel,brand,icon,status,updates,look,
+  select:(id,key)=>buttons.find(el=>el.dataset.pick===id&&(!key||key===el.dataset.look)).onclick(),
   service:name=>{dataset.music=name;look.syncBrand()},
-  active:()=>buttons.filter(el=>el.pressed==='true').map(el=>el.dataset.pick)};
+  active:(keys=['theme','covers'])=>buttons.filter(el=>keys.includes(el.dataset.look)&&el.pressed==='true').map(el=>el.dataset.pick)};
 }
+test('Auto recalls individual opt-outs, never the performance of another session',()=>{
+ const keys=['planetGlow','particles','asteroids'];
+ const s=settings();
+ assert.deepEqual(s.look.effects,keys);
+ assert.deepEqual(s.active(keys),['auto','auto','auto']);
+ assert.match(s.panel.html,/Efectos adaptativos.*50 FPS.*Brillo interior.*Partículas.*Asteroides/);
+ s.select('off','particles');
+ s.select('off','planetGlow');
+ assert.deepEqual(s.updates,[['planetGlow','asteroids'],['asteroids']]);
+ assert.deepEqual(s.storage,{particles:'off',planetGlow:'off'});
+ const t=settings('en',s.storage);
+ assert.match(t.panel.html,/Adaptive effects.*50 FPS.*Inner glow.*Particles.*Asteroids/);
+ assert.deepEqual(t.active(keys),['off','off','auto']);
+ assert.deepEqual(t.look.effects,['asteroids']);
+ t.select('auto','particles');
+ assert.deepEqual(t.look.effects,['particles','asteroids']);
+ assert.deepEqual(t.dataset,{theme:'classic',covers:'round'});
+});
 test('Tema y portadas se ajustan por separado, se recuerdan y se revierten sin cambiar la afinidad',()=>{
  const s=settings();
  assert.deepEqual(s.active(),['classic','round']);

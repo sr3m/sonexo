@@ -1,0 +1,63 @@
+/* El centro de la portada conserva su contraste. El reflejo llega desde
+   arriba y el planeta central toma el acento de las conexiones. */
+main[data-effects~="planetGlow"] {
+  & :is(#plane.songMap .node .coverlink,#orbitPlanets .orbitSong,#orbitSystem .systemCover) > .art::after {
+    --rim: color-mix(in srgb, #cbe6ff 84%, var(--c1,#ffe6cc));
+    background:
+      radial-gradient(ellipse 54% 30% at 30% 3%, #ffffff80, transparent 92%),
+      radial-gradient(closest-side, transparent 62%,
+        color-mix(in srgb, var(--rim) 12%, transparent) 80%,
+        color-mix(in srgb, var(--rim) 40%, transparent) 94%,
+        color-mix(in srgb, var(--rim) 78%, white));
+    background-origin: border-box;
+  }
+  & :is(#plane.songMap .node.center .coverlink,#orbitPlanets .orbitSong[aria-current],#orbitSystem .systemCover) > .art::after {
+    --rim: color-mix(in srgb, var(--red) 68%, white);
+  }
+  & #plane.songMap :is(.band.tiny .node,.node.behind3d) .coverlink > .art::after { background: none }
+}
+[data-covers="original"] main[data-effects~="planetGlow"] #plane.songMap .node .coverlink > .art::after {
+  background: none;
+  box-shadow: inset 0 0 14cqi color-mix(in srgb, var(--rim) 52%, transparent);
+}
+
+/* Una sola capa bajo los planetas. El lienzo comparte el centro y el
+   desplazamiento de la órbita, sin recibir los gestos del mapa. */
+.planetDust {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  translate: -50% -50%;
+  top: 50%;
+  left: 50%;
+  max-width: none;
+  animation: planetFade 1.4s ease-out;
+}
+#plane.loopFading .planetDust { opacity: var(--loop-out,1) }
+@keyframes planetFade { from { opacity: 0 } }
+
+.asteroidField {
+  position: absolute;
+  inset: 36px;
+  pointer-events: none;
+  animation: planetFade 1.6s ease-out;
+}
+.asteroidField i {
+  position: absolute;
+  aspect-ratio: 1;
+  background: url("/assets/asteroids.webp") no-repeat;
+  background-size: 300% 200%;
+  animation: asteroidDrift linear infinite;
+}
+main:not(.drifting) .asteroidField i { scale: .74 }
+main:not(.drifting) .asteroidField i:nth-child(n+4) { display: none }
+@keyframes asteroidDrift {
+  0% { opacity: 0; transform: translate(0,0) rotate(0deg) }
+  14%, 82% { opacity: var(--light) }
+  100% { opacity: 0; transform: translate(var(--dx),var(--dy)) rotate(var(--spin)) }
+}
+main:is(.sleeping,.orbitGesture,:has(> #stage:is(.drag,.gesturing,.quickMap))) {
+  & .asteroidField, & .asteroidField i, & .planetDust {
+    animation-play-state: paused;
+  }
+}

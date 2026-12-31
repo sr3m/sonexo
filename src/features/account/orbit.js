@@ -695,6 +695,8 @@ const myOrbit=(()=>{
   view.style.setProperty('--planet',size+'px');
   view.style.setProperty('--rx',rx+'px');
   view.style.setProperty('--ry',ry+'px');
+  view.primaryRing={rx:rx*scale,ry:ry*scale};
+  motion.refreshParticles?.();
   view.querySelector('path').setAttribute('d',path);
   function position(slot,i,radius,angle){
    const frames=orbitMoonFrames(rx*radius,ry*radius,angle);
@@ -1338,12 +1340,14 @@ const myOrbit=(()=>{
    const minSize=songs?baseSize*(1-(small?.54:.40)*unfold):compact&&far?22:small?29:32;
    return limit(unit*factor*zoom*point.gain,minSize,136);
   }
+  let mainRadius=0;
   const slots=rows.map((row,i)=>{
    const remote=i>=groups.length;
    const angle=phase+(remote?(i-groups.length+.38)*2*Math.PI/extra.length:
     songs?orbitBearing(i,groups.length):i<count?i*2*Math.PI/count:i*2.399963);
    const ring=radii[i]??(i<count ? .85+.35*i/Math.max(1,count-1):outerPoint(i));
    const radius=remote?outer:orbitLane(ring,spread)*(1+unfold*.13);
+   if(!remote&&i<8)mainRadius+=radius;
    const depth=remote?1:Math.floor(Math.sqrt(i/8));
    const onTrack=i<radii.length;
    const movement=planetMotion(time,i,onTrack?0:depth,remote?extra.length:count,cameraTime);
@@ -1369,6 +1373,11 @@ const myOrbit=(()=>{
   // musical iniciado en la vista cercana.
   const overview=songs&&far&&(!tracking||following.centered)&&(!lens||lens.base<=.8);
   sky.scene={x:panX,y:panY,zoom,overview,opening,songCount,moonDetail,batch,time,yaw,pitch,shear,inner,step,depth:links?.depth,edge,phase,rx:scene.rx,ry:scene.ry,projection,view};
+  if(groups.length){
+   const radius=mainRadius*zoom/Math.min(8,groups.length);
+   sky.scene.primaryRing={rx:rx*radius,ry:ry*radius,projection};
+  }
+  if(!automatic)motion.refreshParticles?.();
   moveWorld(sky,world);
   if(motion.enabled&&(!automatic||camera.playing))motion.orient(yaw,pitch,zoom);
   rows.forEach((row,i)=>{
