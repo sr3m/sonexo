@@ -13,28 +13,37 @@ function drawSolarLayers(layer){
   const sphere=layer(512,512),plasma=layer(512,512),surface=sphere.getContext('2d'),flame=plasma.getContext('2d');
   const image=surface.createImageData(512,512),pixels=image.data;
   for(let y=0;y<512;y++)for(let x=0;x<512;x++){
-   const dx=x-256,dy=y-256,r=Math.sqrt(dx*dx+dy*dy)/146;
+   // El centro de cada píxel queda a medio paso del borde del lienzo.
+   const dx=x+.5-256,dy=y+.5-256,r=Math.sqrt(dx*dx+dy*dy)/146;
    if(r>1)continue;
    const u=x+12*noise(x/35,y/35),v=y+13*noise(y/29,x/27);
-   const texture=.42*noise(u/22,v/20)+.27*noise(u/8,v/7)+.20*noise(u/3,v/3)+.11*random();
-   const heat=texture+Math.sqrt(1-r*r)*.30+.1*Math.sin(u/41)*Math.sin(v/34);
+   // Concentrar el detalle en celdas de plasma para que el grano no centellee al girar.
+   const texture=.42*noise(u/22,v/20)+.30*noise(u/8,v/7)+.24*noise(u/2.5,v/2.5)+.04*random();
+   const heat=texture+Math.sqrt(1-r*r)*.35-.065+.1*Math.sin(u/41)*Math.sin(v/34);
    const i=(y*512+x)*4;
    pixels[i]=255;pixels[i+1]=60+heat*205;pixels[i+2]=Math.max(0,heat-.62)*365;
-   pixels[i+3]=Math.min(1,(1-r)*146)*255;
+   pixels[i+3]=Math.min(1,(1-r)*73)*255;
   }
   surface.putImageData(image,0,0);
   flame.translate(256,256);
   flame.globalCompositeOperation='lighter';
-  // El tope de 253 px deja margen para el trazo dentro de la textura.
+  // Rayos suaves y algo más anchos que un píxel incluso en su base.
   for(let i=0;i<4800;i++){
    const angle=random()*Math.PI*2;
-   const height=145+random()**3*(18+90*noise(Math.cos(angle)*18,Math.sin(angle)*18));
+   const height=145+random()**3*(16+77*noise(Math.cos(angle)*18,Math.sin(angle)*18));
    flame.save();flame.rotate(angle);
-   flame.strokeStyle='rgba(255,116,15,'+(.05+random()*.15)+')';
-   flame.lineWidth=.6+random()*2;
+   flame.strokeStyle='rgba(255,116,15,'+(.035+random()*.12)+')';
+   flame.lineWidth=1.2+random()*1.6;
    flame.beginPath();flame.moveTo(139,0);
    flame.quadraticCurveTo(149,random()*7-3,height,random()*12-6);flame.stroke();flame.restore();
   }
+  // Atenuar las puntas una sola vez, antes de dibujar los arcos.
+  const falloff=flame.createRadialGradient(0,0,146,0,0,238);
+  falloff.addColorStop(0,'#fff');falloff.addColorStop(1,'#fff0');
+  flame.globalCompositeOperation='destination-in';
+  flame.fillStyle=falloff;
+  flame.fillRect(-256,-256,512,512);
+  flame.globalCompositeOperation='lighter';
   for(const [angle,h,w] of [[-.7,75,25],[.16,30,23],[1.62,28,18],[2.8,53,16],[4.2,41,29],[3.7,22,15]]){
    flame.save();flame.rotate(angle);
    for(let i=0;i<94;i++){
