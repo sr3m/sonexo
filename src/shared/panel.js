@@ -40,6 +40,7 @@ function dismiss(){
  releasePanel();
  panel.replaceChildren();
  app.inert=false;document.querySelector('header').inert=false;
+ $('orbitSky')?.restoreMarkers?.();
  if(oldFocus?.isConnected&&oldFocus.id!=='query')oldFocus.focus({preventScroll:true});oldFocus=null;
  resumeLanguage();
 }

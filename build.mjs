@@ -88,9 +88,7 @@ const scripts = [
   'features/playlist/mix.js',
   'features/playlist/transfer.js',
   'features/playlist/playlist.js',
-  'features/compare/vocabulary.js',
-  'features/compare/composition.js',
-  'features/compare/compare.js',
+  'features/compare/loader.js',
   'features/motion/orbit-surface.js',
   'features/motion/motion.js',
   'features/explore3d/explore3d.js',
@@ -226,6 +224,13 @@ self.postMessage(textures,textures);`);
     bundle(['features/settings/guide.js']),
     'return help();}'
   ].join('\n'));
+  const comparison = compact([
+    'export default function show({$,tr,esc,cap,ic,anchor,cur,disc,item,SEED,showPanel,panel,isCurrent,' +
+    'sampleButton,picture,loadArt,notify,searchLocal,related,chart,keyOf,row,searchApple,orderByQuery,' +
+    'syncPlayer,weights,compareLyrics,getLyrics,match,musicTerm,unique,criterionLabels,releaseYear,harmony,refreshMap}){',
+    bundle(['features/compare/vocabulary.js','features/compare/composition.js','features/compare/compare.js']),
+    'return comparePanel(disc);}'
+  ].join('\n'));
   // El navegador evalúa cada módulo una sola vez, aunque se reabra el panel.
   function panelStyles(path, assets) {
     const styles = bundle([path]);
@@ -288,6 +293,7 @@ self.postMessage(textures,textures);`);
     `const loadPlanetEffects=()=>import("/assets/planet-effects.js?v=${fingerprint(planetEffects)}");`,
     `const loadLoopFusion=()=>import("/assets/loop-fusion.js?v=${fingerprint(loopFusion)}");`,
     `const loadHelp=()=>import("/assets/help.js?v=${fingerprint(help)}");`,
+    `const loadComparison=()=>import("/assets/compare.js?v=${fingerprint(comparison)}");`,
     `const loadCustomization=()=>import("/assets/customization.js?v=${fingerprint(customization)}");`,
     `const loadEditor=()=>import("/assets/story-editor.js?v=${fingerprint(editor)}");`,
     `const loadStoryMedia=()=>import("/assets/mediabunny.js?v=${fingerprint(media)}");`,
@@ -357,6 +363,7 @@ self.postMessage(textures,textures);`);
     'assets/planet-effects.js': planetEffects,
     'assets/loop-fusion.js': loopFusion,
     'assets/help.js': help,
+    'assets/compare.js': comparison,
     'assets/customization.js': customization,
     'assets/story-editor.js': editor,
     'assets/mediabunny.js': media,

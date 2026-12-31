@@ -123,6 +123,22 @@ async function check(browser,width,height,touch,count=8){
  await page.locator('#orbitSun canvas:nth-child(6)').waitFor({state:'attached'});
  await page.waitForFunction(()=>!document.querySelector('#orbitFlight'));
  await advancing();
+ if(count===160){
+  const dots=page.locator('#orbitWires .orbitDots');
+  const parent=await dots.evaluate(el=>{
+   const points=el.pointsList;
+   if(!points?.length||!el.getAttribute('d')||points.some(p=>p.row.best))return null;
+   return points[0].row.parent;
+  });
+  assert.ok(Number.isInteger(parent),'Secondary moons must be selectable at normal zoom');
+  const host=page.locator('#orbitPlanets > [data-point="'+parent+'"]');
+  const finger={pointerType:'touch',pointerId:78};
+  await host.dispatchEvent('pointerdown',{...finger,buttons:1});
+  await page.waitForFunction(i=>document.querySelector('#orbitPlanets > [data-point="'+i+'"]')?.moons?.slots.size>1,parent);
+  assert.ok(await dots.evaluate((el,i)=>!el.pointsList.some(p=>p.row.parent===i),parent));
+  await host.dispatchEvent('pointerup',finger);
+  await page.waitForFunction(i=>document.querySelector('.orbitDots').pointsList.some(p=>p.row.parent===i),parent);
+ }
  // Zoom the whole Sun without resizing the six textures or shifting the rays.
  const sunGeometry=()=>page.locator('#orbitSun').evaluate(sun=>{
   const layers=[...sun.querySelectorAll('canvas')];
@@ -134,6 +150,10 @@ async function check(browser,width,height,touch,count=8){
  const initial=await sunGeometry();
  await press('#in');
  await page.waitForFunction(()=>document.querySelector('#orbitSky').scene.zoom>1);
+ if(count===160){
+  await page.waitForFunction(()=>!document.querySelector('.orbitMarker')&&document.querySelector('.orbitMoons .moonSlot:not([data-layer])'));
+  assert.ok(await page.locator('#orbitWires .orbitDots').evaluate(el=>!el.getAttribute('d')&&!el.pointsList.length));
+ }
  const closer=await sunGeometry();
  assert.ok(closer.diameter>initial.diameter);
  assert.deepEqual(closer.sizes,initial.sizes);
@@ -214,7 +234,22 @@ async function check(browser,width,height,touch,count=8){
   await page.waitForFunction(el=>el===document.activeElement&&el.querySelector('.art'),marker);
   await page.focus('#orbitSun');
   await press('#orbitDiscover');
-  await page.waitForFunction(()=>!document.querySelector('.orbitMarker')&&document.querySelector('.orbitMoons .moonSlot:not([data-layer])'));
+  await page.waitForFunction(()=>document.querySelector('#orbitSky').scene.zoom===1&&document.querySelector('.orbitMoons .moonSlot:not([data-layer])'));
+  assert.ok(await page.locator('#orbitPlanets > .orbitMarker').count());
+  // Use a projected point that actually receives clicks, outside the
+  // covers and toolbar. The selected song must agree with the visible dot.
+  const selected=await page.locator('#orbitWires .orbitDots').evaluate(el=>{
+   const matrix=el.getScreenCTM();
+   for(const {x,y,row} of el.pointsList){
+    const p=new DOMPoint(x,y).matrixTransform(matrix);
+    const target=document.elementFromPoint(p.x,p.y);
+    if(target!==el)continue;
+    target.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:p.x,clientY:p.y}));
+    return row.key;
+   }
+  });
+  assert.ok(selected);
+  assert.equal(await page.locator('#orbitSingle').evaluate(el=>el.orbitItem.key),selected);
   assert.deepEqual(errors,[]);
   await page.close();
   console.log(browser.browserType().name(),count,'song overview OK');

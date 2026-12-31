@@ -17,7 +17,7 @@ function setup(history=[]){
   panel:{querySelector:()=>input,querySelectorAll:s=>s==='.findPair'?[input]:[]},
   esc:s=>s,cap:s=>s,sampleButton:()=>'',picture:()=>'',ic:()=>'',row:v=>'<b>'+v.title+'</b>'};
  const app=spanishModule(...Object.keys(env),source+`
-  let cur,graph={};
+  let cur;const isCurrent=v=>v===panelVersion;
   return {item,match,linkedScore,related,shuffleAffinity,musicNetwork,makeMix,recent,pack,weights,
    compare(v){cur=v;comparePanel()},
    song(collectionId,artistName,trackName,primaryGenreName){

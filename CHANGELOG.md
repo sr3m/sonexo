@@ -7,6 +7,8 @@
 - **Minor** Draw planets inward one after another during an Affinity Loop merge. Expand the new songs with their links and guide particles along the curves back to orbit.
 - **Minor** Target more than 55 FPS by adapting map detail and effects, reusing the sky and avoiding repeated layout work.
 - **Minor** Load the catalog in parallel, defer TV receiver styles and keep the player steady when both audio sources fail.
+- **Minor** Reduce drawing work in large My Orbit collections while keeping songs selectable and restoring moon controls on inspection.
+- **Minor** Load Compare when opened and keep the menu in place if the listener goes back during the download.
 
 ## 1.2.2 · 2026-12-31
 

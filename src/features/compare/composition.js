@@ -37,11 +37,7 @@ function compositionEditor(pair,refresh){
    const persisted=harmony.update(pair.map((v,i)=>({v,chords:$('chords'+i).value,form:$('form'+i).value})));
    $('parts').innerHTML=fields();
    refresh();
-   if(mode==='style'||mode==='tracks'){
-    ++renderId;
-    active=mode==='tracks'?albumTracks(cur.a):keepOrigin(cur,mapMatches(cur),trail[at]?.origin);
-    suggestionCache=null;draw(false);
-   }
+   refreshMap();
    $('partsStatus').textContent=persisted?tr('Afinidad actualizada.','Affinity updated.'):
     tr('Afinidad actualizada para esta sesión. El almacenamiento local está bloqueado.','Affinity updated for this session. Local storage is blocked.');
    $('pairReport').scrollIntoView({block:'start'});
