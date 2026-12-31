@@ -39,7 +39,7 @@ function loopDirect(seed){
 function loopSkipReason(seed,row,heard){
  const v=row.v;
  if(row.origin)return tr('El bucle evita volver al origen.','The loop skips the previous song.');
- if(loopUnavailable.has(keyOf(v)))return tr('La canción destacada no estuvo disponible.','The top match was unavailable.');
+ if(loopUnavailable.has(keyOf(v)))return tr('El bucle omite las canciones que no estuvieron disponibles.','The loop skips unavailable songs.');
  if(heard.has(keyOf(v)))return tr('El bucle evita repetir canciones ya escuchadas.','The loop skips songs already played.');
  if(affinityOtherArtist&&!mapArtistFilter(seed)(v))return tr('El filtro «Otro artista» excluye a este artista.','Different artist excludes this artist.');
  return tr('Esta canción queda fuera de la selección automática.','This song is excluded from automatic playback.');
@@ -104,6 +104,12 @@ function syncLoopChoice(){
  syncPlayer();
  if(streaming)planNextVideo(playbackFraction,loopMotion.duration);
 }
+// El tamaño del visor también puede cambiar las conexiones disponibles.
+// Al publicar un mapa, descartar cualquier precarga que ya no corresponda.
+function syncMapPlayer(){
+ if(loopOn&&!personalLoop&&loopSeed?.id===cur.id&&currentSample?.id===cur.id)syncLoopChoice();
+ else syncPlayer();
+}
 function playerLoopActive(){
  return loopOn&&(typeof myOrbit==='undefined'||!myOrbit.active||!!personalLoop);
 }
@@ -146,13 +152,13 @@ function toggleLoop(v){
  startLoop(v,true,route);
  if(!keep)playAt(0);
  else{
-  credit(v);syncPlayer();
+  credit(v);syncLoopChoice();
   if(!isRunning())toggleAudio();
  }
- const star=!route&&graph?.guided&&graph.records[graph.leader];
- const next=star&&loopCandidate();
- if(next&&next.id!==star.v.id){
-  notify(loopSkipReason(v,star,loopVisited)+tr(' Siguiente · ',' Up next · ')+next.title,4500);
+ const best=!route&&graph?.guided&&graph.records[graph.leaders[0]];
+ const next=best&&loopCandidate();
+ if(next&&next.id!==best.v.id){
+  notify(loopSkipReason(v,best,loopVisited)+tr(' Siguiente · ',' Up next · ')+next.title,4500);
   return;
  }
  notify(route?tr('Affinity Loop · Siguiendo los lazos de Mi Órbita.','Affinity Loop · Following the connections in My Orbit.'):

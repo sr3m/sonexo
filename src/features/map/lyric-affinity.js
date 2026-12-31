@@ -26,7 +26,7 @@ const scheduleLyricAffinity=(()=>{
    // El plan de Loop, el historial y un redibujo por rotación solo pueden
    // observar la revisión inicial o la completa, nunca una por respuesta.
    const changed=job.profiles.size&&commitLyricProfiles(job.profiles);
-   const selection=mapSelection(),origin=trail[at]?.origin,old=graph;
+   const selection=mapSelection(),origin=trail[at]?.origin;
    if(!changed&&!job.changed&&!job.expanded)return;
    if(selection){
     const rows=active.filter(m=>allowsSong(cur,m.v)).map(m=>match(cur,m.v)).filter(m=>m.linked);
@@ -41,8 +41,6 @@ const scheduleLyricAffinity=(()=>{
    job.expanded=null;job.changed=false;
    job.view=active;job.started=true;
    draw(false,visibleDepth);
-   if(typeof loopOn!=='undefined'&&loopOn&&loopSeed?.id===cur.id)syncLoopChoice();
-   if(refreshPanel)refreshPanel(old);
   }
   job.refresh=setTimeout(update,100);
  }

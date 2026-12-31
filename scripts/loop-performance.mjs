@@ -12,12 +12,12 @@ const layouts=[{width:390,height:844},{width:1440,height:900}];
 
 // This function is injected only into the in-memory test bundle.
 function fixture(){
- let provider,paints=0;
+ let provider,prepared,paints=0;
  const plays=[],paint=paintLiquid;
  paintLiquid=(...args)=>{paints++;paint(...args)};
  Object.assign(youtubePlayback,{
   play(v,callbacks){provider=callbacks;plays.push(v.id);callbacks.playing()},
-  prepare(){return true},cancelPreparation(){},stop(){provider=null}
+  prepare(v){prepared=v.id;return true},cancelPreparation(){prepared=null},stop(){provider=null}
  });
  window.fixture={
   start(space){
@@ -26,12 +26,25 @@ function fixture(){
    const title='Blinding Lights';
    go(item(albums.find(a=>a.tracks.includes(title)),title),true,null,false,null,true);
    if(explorer3d.enabled!==space)$('explore3d').click();
+   // Exercise a skipped top match as well as the ordinary first choice.
+   const best=graph.records[graph.leaders[0]].v;
+   if(space)rememberRecording(best);
    $('centerLoop').click();
    provider.progress(176/180,180);
+   if(space&&loopCandidate()?.id===best.id)throw Error('Loop repeated the previous listen');
   },
   moving:()=>idleOrbit.moving,
   transition(){
-   const next=loopCandidate().id,intervals=[];
+   const choice=loopCandidate(),next=choice.id,intervals=[];
+   const stars=nodes.querySelectorAll('.node.best .winner'),wires=$('wires').querySelectorAll('.wire.best');
+   $('peekNext').click();
+   if(stars.length!==1||wires.length!==1||prepared!==next||
+      graph.records[+stars[0].closest('.node').dataset.i].v.id!==next||
+      graph.records[+wires[0].dataset.line].v.id!==next||graph.records[graph.loopIndex]?.v.id!==next||
+      $('nextSongTitle').textContent!==choice.title||$('nextSongArtist').textContent!==choice.artist||
+      !$('nextSongAffinity').textContent.includes(mapPercent(graph.records[graph.leader],cur)+'%'))
+    throw Error('Loop, the gold star, Up next and video preparation disagree');
+   $('peekNext').click();
    if(!explorer3d.enabled){
     const matrix=el=>new DOMMatrix(getComputedStyle(el).transform);
     const product=matrix(nodes).multiply(matrix(graph.centerEl.querySelector('.unit')));

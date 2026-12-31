@@ -620,15 +620,17 @@ const nextSongPeek=(()=>{
  function relationship(from,to){
   // Respetar la escala del mapa también si el lector ya recibió una
   // respuesta pero la estrella y su porcentaje siguen pendientes de dibujo.
-  const row=graph?.root?.id===from.id&&graph.records[graph.loopIndex];
-  if(row?.parent===-1&&row.v.id===to.id&&(Number.isFinite(row.seedBpm)||mode==='galaxy'||
-     row.lyricsRevision!=null&&row.lyricsRevision!==lyricRevision())){
-   const label=affinityPercentLabel(mapPercent(row,from),Number.isFinite(row.seedBpm));
-   return [label+tr(' con «',' with “')+from.title+tr('»','”'),''];
-  }
-  const m=match(from,to,true);
-  if(!Number.isFinite(m.percent))return [tr('Sin datos de afinidad','No affinity data'),''];
-  const affinity=m.percent+tr('% de afinidad con «','% affinity with “')+from.title+tr('»','”');
+  const row=graph?.root?.id===from.id&&graph.loopIndex!=null&&branchRow(graph,graph.loopIndex);
+  const direct=row?.parent===-1&&row.v.id===to.id;
+  const acoustic=direct&&Number.isFinite(row.seedBpm);
+  const publishedOnly=direct&&(acoustic||mode==='galaxy'||
+   row.lyricsRevision!=null&&row.lyricsRevision!==lyricRevision());
+  const m=publishedOnly?null:match(from,to,true);
+  const percent=direct?mapPercent(row,from):m.percent;
+  if(!Number.isFinite(percent))return [tr('Sin datos de afinidad','No affinity data'),''];
+  const label=direct?affinityPercentLabel(percent,acoustic):percent+tr('% de afinidad','% affinity');
+  const affinity=label+tr(' con «',' with “')+from.title+tr('»','”');
+  if(!m)return [affinity,''];
   // Priorizar rasgos de la grabación sobre las etiquetas generales del disco.
   const has=key=>m.criteria.includes(key);
   const shared=[];

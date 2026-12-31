@@ -185,6 +185,8 @@
     .bottom #bestMatch .ic { width: 18px; height: 18px }
     .bottom #bestMatch::after { content: 'Afinidad'; font-size: 12px }
     .bottom #bestMatch:lang(en)::after { content: 'Best match' }
+    .bottom #bestMatch.upNext::after { content: 'Siguiente' }
+    .bottom #bestMatch.upNext:lang(en)::after { content: 'Up next' }
   }
   @container (max-width: 374px) {
     .bottom:has(> #pager:not([hidden])) #bestMatch { width: 44px; padding: 0; gap: 0 }

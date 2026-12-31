@@ -91,15 +91,15 @@ test('Los dos extremos, los hijos y los enlaces laterales siguen la portada en 2
   assert(close(start(child),[300+(x-300)*.73,250+(y-250)*.73]));
  }
 });
-test('El destino del bucle y la cola llevan su propio indicador sin desplazar la estrella',()=>{
+test('La estrella, el enlace dorado y el botón siguen el destino de Loop y se restauran al apagarlo',()=>{
  const fn=['../core/affinity','map/network','map/render'].map(read).join('\n');
  function el(){
   const bag=new Set(),btn={label:'Tema',dataset:{},getAttribute(){return this.label},setAttribute(k,v){this.label=v},
-   insertAdjacentHTML(where,html){if(html.includes('loopNextMark'))this.next=html;else this.star=html}};
+   insertAdjacentHTML(where,html){assert.match(html,/winner/);assert(!this.star);this.star=html}};
   return {classList:{add:k=>bag.add(k),remove:k=>bag.delete(k),contains:k=>bag.has(k),toggle:(k,on)=>on?bag.add(k):bag.delete(k)},btn,
-   querySelector:sel=>sel==='.winner'?{remove(){delete btn.star}}:sel==='.loopNextMark'?{remove(){delete btn.next}}:btn};
+   querySelector:sel=>sel==='.winner'?{remove(){delete btn.star}}:btn};
  }
- const badge={classList:el().classList,setAttribute(){}},wires=[el(),el()];
+ const badge={classList:el().classList,lastChild:{nodeType:3},setAttribute(){}},wires=[el(),el()];
  const $=id=>id==='bestMatch'?badge:{querySelector:sel=>sel==='.wire.best'?wires.find(w=>w.classList.contains('best')):wires[Number(sel.match(/\d+/)[0])]};
  const graph={root:{t:'Actual'},leaders:[0],records:['Origen','Nueva'].map((title,i)=>({
   v:{t:title,title,artist:'Test'},origin:i===0,el:el(),parent:-1,linked:true,score:12,starEligible:true,criteria:['genre','tempo']
@@ -107,33 +107,42 @@ test('El destino del bucle y la cola llevan su propio indicador sin desplazar la
  const show=spanishModule('graph','$','ic','read','matchMedia','SEED','trackTags',fn+'\nreturn showLeader')
   (graph,$,()=>'',(_,fallback)=>fallback,()=>({matches:false}),[],new Map());
  function check(i,chosen,relative=false){
-  graph.loopIndex=i;show(0,true);
+  const ranking=graph.leaders.slice();
+  graph.loopIndex=i;show(0,true);show(0);
+  assert.deepEqual(graph.leaders,ranking);
   assert.equal(badge.hidden,chosen===-1);
   assert.equal(badge.classList.contains('relativeMatch'),relative);
+  assert.equal(badge.classList.contains('upNext'),i!==undefined);
   assert.equal(graph.leader,chosen);
+  if(chosen>=0){
+   assert.equal(badge.lastChild.textContent,i===undefined?'Mayor afinidad':'Siguiente');
+   assert(badge.title.includes(graph.records[chosen].v.title));
+  }
   for(const [j,p] of graph.records.entries()){
    assert.equal(wires[j].classList.contains('best'),chosen===j);
    assert.equal(p.el.classList.contains('best'),chosen===j);
    assert.equal(!!p.el.btn.star,chosen===j);
-   assert.equal(!!p.el.btn.next,i===j&&i!==chosen);
-   if(chosen===j)assert.equal(p.el.btn.star.includes('relativeMatch'),relative);
-   else if(i===j)assert.match(p.el.btn.label,/Siguiente en cola/);
+   if(chosen===j){
+    assert.equal(p.el.btn.star.includes('relativeMatch'),relative);
+    assert.match(p.el.btn.label,i===undefined?/Mayor afinidad/:/Siguiente/);
+   }
    else assert.equal(p.el.btn.label,'Tema');
   }
  }
  check(undefined,0);
- check(1,0);
+ check(1,1);
  check(0,0);
- check(-1,0);
+ check(-1,-1);
  check(undefined,0);
  const next=graph.records[1];
  Object.assign(next,{criteria:['genre'],starEligible:false,score:8});
- check(1,0);
+ check(1,1,true);
  graph.leaders[0]=1;check(1,1,true);
  check(undefined,1,true);
  assert.match(badge.title,/Mayor afinidad disponible · Nueva/);
- graph.manualNext=true;check(0,1,true);
- assert.match(badge.title,/Mayor afinidad disponible · Nueva/);
+ graph.manualNext=true;check(0,0);
+ assert.match(badge.title,/Siguiente · Origen/);
+ check(undefined,1,true);
  graph.manualNext=false;graph.leaders[0]=-1;check(-1,-1);
  check(undefined,-1);
 });

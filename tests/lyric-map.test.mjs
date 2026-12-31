@@ -151,7 +151,8 @@ function liveMap(manual){
   function snapshot(){
    return [graph.records[graph.leaders[0]].v.t,loopCandidate().t,lyricRevision()];
   }
-  function draw(){project();draws.push(snapshot())}
+  const currentSample=cur;
+  function draw(){project();draws.push(snapshot());syncMapPlayer()}
   project();
   startLoop(cur);
   if(manual)queuedNext=active[1].v;
