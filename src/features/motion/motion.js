@@ -221,7 +221,9 @@ const motion=(()=>{
   const transform=turn(10*x+3*y,5*x,4*y+1.8*z,1.13+.03*depth);
   if(stars.style.transform!==transform)stars.style.transform=transform;
  }
- let allowed=!read('stillMap',false);
+ // Leer la preferencia al recibir el cambio. Consultar matches en pleno
+ // cuadro puede adelantarse al evento de Chromium y dejar las capas activas.
+ let allowed=!read('stillMap',false),reduceMotion=reduced.matches;
  const tints=palettes.map(haloTint),lit=new WeakSet();
  function illuminate(lightweight){
   if(!graph||!plane.classList.contains('wide'))return;
@@ -240,7 +242,7 @@ const motion=(()=>{
   }
  }
  const pulses=[],byRoute=new Map();
- const active=()=>allowed&&!reduced.matches;
+ const active=()=>allowed&&!reduceMotion;
  let deferred=false,covered=false,paced=false,orbiting=false;
  let frame=0,last=0,slowTicks=0,flying=false,calmSky=false,skyArea=0;
  // Safari puede enviar pagehide antes de visibilitychange. Volver de la
@@ -439,7 +441,10 @@ const motion=(()=>{
  document.addEventListener('freeze',()=>{frozen=true;pageVisibility()});
  document.addEventListener('resume',()=>{frozen=false;pageVisibility()});
  // Reenlazar el destello al trayecto móvil del loop si cambió su presupuesto.
- function preferences(){loopMotion.release();paint();loopMotion.project()}
+ function preferences(){
+  reduceMotion=reduced.matches;
+  loopMotion.release();paint();loopMotion.project();
+ }
  // Una hoja de UIKit puede tapar WebKit sin ocultar la página. Mantener
  // independientes la escena, la visibilidad real y la reproducción en PiP.
  document.addEventListener('sonexo:ios:display',({detail})=>{

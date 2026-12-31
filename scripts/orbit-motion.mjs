@@ -56,7 +56,8 @@ async function check(browser,width,height,touch,count=8){
  const press=selector=>page.locator(selector).first().evaluate(el=>el.click());
  const cover=covered=>page.evaluate(covered=>document.dispatchEvent(
   new CustomEvent('sonexo:ios:display',{detail:{covered,saving:false}})),covered);
- const interrupt=()=>page.dispatchEvent('#orbitWorld','pointerdown',{pointerType:'touch',pointerId:77,buttons:1});
+ const interrupt=()=>page.dispatchEvent('#orbitSun','pointerdown',{pointerType:'touch',pointerId:77,buttons:1});
+ const pointer={pointerType:touch?'touch':'mouse',pointerId:91};
  const checkDust=async (parent,state='running')=>{
   const streams=await page.evaluate(()=>Array.from(document.querySelectorAll('.dustStream'))
    .filter(el=>el.getClientRects().length).map(el=>{
@@ -102,6 +103,14 @@ async function check(browser,width,height,touch,count=8){
     return animation?.playState==='running'&&animation.currentTime>clocks[i][1]+80;
    });
   },{selector,clocks:a.clocks});
+ }
+ async function holdVolume(selector){
+  // Exercise the actual player events without opening a media session.
+  const slider=page.locator('#volumeLevel');
+  await slider.dispatchEvent('pointerdown',{...pointer,buttons:1});
+  await slider.dispatchEvent('input');
+  await advancing(selector);
+  await slider.dispatchEvent('pointerup',pointer);
  }
  if(!touch&&count<=8)await press('#explore3d');
  await checkDust('plane');
@@ -159,6 +168,7 @@ async function check(browser,width,height,touch,count=8){
  await press('#orbitDiscover');
  await page.waitForFunction(()=>document.querySelector('#orbitWorld').getAnimations().length>0);
  await advancing('#orbitWorld');
+ await holdVolume('#orbitWorld');
  await checkDust('orbitWorld');
  const ambient=await skyMotion();
  assert.deepEqual(ambient.map(([name])=>name),['skyDrift','twinkle','meteorFlight','dustDrift']);
@@ -235,6 +245,19 @@ async function check(browser,width,height,touch,count=8){
   await press('#orbitDiscover');
   await systems.nth(1).waitFor({state:'attached'});
   assert.equal(await page.locator('#orbitSky').evaluate(el=>el.scene.zoom),1);
+  const running=()=>page.locator('main').evaluate(el=>el.classList.contains('orbitMoving'));
+  assert.ok(await running(),'Returning from Discover should resume the camera immediately');
+  const time=await page.locator('#orbitSky').evaluate(el=>el.scene.time);
+  for(const selector of ['#volumeButton','#volumeLevel','#orbitWorld','#in','#fit']){
+   await page.dispatchEvent(selector,'pointerdown',{...pointer,buttons:1});
+   assert.ok(await running(),selector+' held');
+   await page.dispatchEvent(selector,'pointerup',pointer);
+   await press(selector);
+   assert.ok(await running(),selector+' clicked');
+  }
+  await page.waitForFunction(t=>document.querySelector('#orbitSky').scene.time>t,time,{timeout:2000});
+  await press('#orbitSun');
+  assert.ok(!await running(),'Selecting the Sun should pause the camera');
   await press('#orbitDiscover');
   await systems.first().waitFor({state:'detached'});
   await advancing('#orbitWorld');
@@ -274,21 +297,30 @@ async function check(browser,width,height,touch,count=8){
  }));
  await page.setViewportSize({width,height});
  await advancing('#orbitSystem .moonSlot');
+ await holdVolume('#orbitSystem .moonSlot');
  if(!touch){
-  // Aim at a moving moon, then cross the gap to Play without losing the target.
+  // Hover reveals actions. A press holds the target while crossing to Play.
   const moon=page.locator('#orbitSystem .moonSlot').first();
   const play=moon.locator('.moonPlay');
   await page.waitForFunction(()=>!document.querySelector('#orbitSystem').getAnimations().length);
   const box=await moon.boundingBox();
   await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+  assert.ok(await moon.evaluate(el=>el.matches(':hover')&&el.getAnimations()[0].playState==='running'));
+  await page.mouse.down();
   await page.waitForFunction(()=>document.querySelector('#orbitSystem .moonSlot').getAnimations()[0].playState==='paused');
   await advancing(); // The Sun keeps moving.
   const target=await play.boundingBox();
   await page.mouse.move(target.x+target.width/2,target.y+target.height/2,{steps:12});
   assert.ok(await play.evaluate(el=>el.matches(':hover')&&el.getAttribute('aria-label').includes(el.previousElementSibling.title)));
   assert.equal(await moon.evaluate(el=>el.getAnimations()[0].playState),'paused');
+  await page.mouse.up();
   assert.ok(await page.locator('#backdrop').isHidden());
   await page.mouse.move(1,1);
+  await advancing('#orbitSystem .moonSlot');
+  await page.keyboard.press('Tab');
+  await play.focus();
+  assert.equal(await moon.evaluate(el=>el.getAnimations()[0].playState),'paused');
+  await page.focus('#orbitSun');
   await advancing('#orbitSystem .moonSlot');
  }
  await page.evaluate(()=>{

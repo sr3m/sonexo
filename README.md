@@ -238,7 +238,9 @@ The [personal score](src/core/orbit.js) is **base + 2 × log₂(1 + plays) + log
 
 Songs have elliptical moon orbits. When enough candidates exist, each planet starts with five moons and gains one each at 5 plays, 21 plays and a best match of at least 80%. Personal songs and repeated versions are excluded. With connectivity and data saver off, related artists can supply additional tracks.
 
-Open a song planet and hover over a moon or focus it with the keyboard. The moons hold still so you can choose **Play** or **Like**. Choose **Pause** to pause the song, or select the cover to see its details and explore its map.
+Adjust the volume, use the zoom buttons or click empty space and the orbits keep moving, even without music. Press the Sun, a planet or a moon to hold the system still.
+
+Open a song planet and hover over a moon to reveal **Play** and **Like** as it moves. Keyboard focus holds the moon still while you choose an action. Select the cover to see song details and explore its map.
 
 Zoom out or choose **Discover** to see the outer branches. In 3D, the dust curves with the paths from the Sun to your planets, even when you turn the galaxy edge-on. As you zoom out, most moons shrink to points of light and then disappear. Larger collections make this change sooner. Zoom in, hover over a planet or focus it with the keyboard to see its moons again. The current song and the next track keep their controls.
 

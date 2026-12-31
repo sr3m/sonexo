@@ -132,7 +132,7 @@ const myOrbit=(()=>{
  }
  function selectTab(id){
   clearSystem();kind=id;links=null;center();
-  showTab();refresh();activity();
+  showTab();refresh();
  }
  // El mapa y el reproductor pueden mostrar grabaciones diferentes.
  let revealed,hideTimer;
@@ -595,10 +595,6 @@ const myOrbit=(()=>{
   const slots=moons.map(systemMoon);
   view.append(...slots);
   dustStreams(view);
-  // El zoom puede sacar la luna de debajo del puntero sin otro pointermove.
-  view.onpointerout=e=>{
-   if(hovered&&!(e.relatedTarget instanceof Node&&hovered.contains(e.relatedTarget)))holdPoint(null);
-  };
   $('orbitPlanets').append(view);
   loadArt(view);
   system={key:row.key,index,view,slots,angle,animations:[],rings:[],scale:Number.isFinite(scale)?scale:1};
@@ -652,7 +648,7 @@ const myOrbit=(()=>{
   sun.onclick=reset;
   measure();
   ($('orbitPlanets').mounted.get(index)||sun).focus({preventScroll:true});
-  activity();
+  idleOrbit.sync();
  }
  function zoomSystem(next){
   if(!Number.isFinite(next))return;
@@ -1531,11 +1527,12 @@ const myOrbit=(()=>{
   const value=system?.scale??zoom;
   scale(layerScale(0,zoomStepLevel(direction,levelFor(value),value)));
  }
- function center(){
+ function center(restart=true){
   following=lens=null;
-  panX=panY=yaw=pitch=shear=time=cameraTime=0;tiltState.phase=null;zoom=1;
+  if(restart)time=cameraTime=0;
+  panX=panY=yaw=pitch=shear=0;tiltState.phase=null;zoom=1;
  }
- function reset(){if(system)leaveSystem();center();schedule()}
+ function reset(){if(system)leaveSystem();center(false);schedule()}
  // El reloj del mapa se ocupa de la rampa, el tempo y el presupuesto de
  // dibujo. Esta cámara conserva su fase sin tocar la red que quedó detrás.
  const camera={
@@ -1543,7 +1540,7 @@ const myOrbit=(()=>{
   get count(){return groups.length+visibleSongs},
   get playing(){return !!currentSample&&isRunning()},
   get canMove(){
-   return groups.length&&!pointers.size&&!(system&&hovered?.isConnected)&&!(drift&&app.classList.contains('orbitGesture'))&&
+   return groups.length&&!app.classList.contains('orbitGesture')&&
     !document.activeElement?.matches('#orbitPlanets button:focus-visible');
   },
   advance(seconds,playing,dt,amount,duration){
@@ -1577,7 +1574,7 @@ const myOrbit=(()=>{
  function movingCamera(){
   if(!app.classList.contains('orbitGesture'))app.classList.add('orbitGesture');
   clearTimeout(gestureTimer);
-  gestureTimer=setTimeout(finishGesture,130);
+  if(!pointers.size)gestureTimer=setTimeout(finishGesture,130);
  }
  function inspect(point){
   if(system)return;
@@ -1589,14 +1586,13 @@ const myOrbit=(()=>{
  function holdPoint(point){
   if(hovered===point)return;
   hovered=point;
-  if(system)idleOrbit.sync();
-  else inspect(point);
+  inspect(point);
  }
  root.addEventListener('focusin',e=>{
   const slot=e.target.closest('.moonSlot');
   if(slot)placeMoonActions(slot);
   if(e.target.matches(':focus-visible'))inspect(e.target);
-  activity();
+  if(active())idleOrbit.sync();
  });
  root.addEventListener('focusout',()=>queueMicrotask(()=>{
   if(root.contains(document.activeElement))return;
@@ -1607,6 +1603,7 @@ const myOrbit=(()=>{
  }));
  function gestures(sky){
   let moved=false,twist=0,gesture,lastScroll=-Infinity,rect;
+  if(pointers.size)finishGesture();
   pointers.clear();
   // El sistema puede interrumpir un pellizco sin enviar gestureend.
   // Conservar el encuadre, pero no los dedos ni los límites del visor anterior.
@@ -1682,13 +1679,13 @@ const myOrbit=(()=>{
    if(pointers.size>1){
     moved=true;twist=0;
     for(const id of pointers.keys())sky.setPointerCapture(id);
+    movingCamera();
    }
-   activity();
   };
   sky.onpointermove=e=>{
    const p=pointers.get(e.pointerId);
    if(!p){
-    if(e.pointerType!=='touch')holdPoint(e.target.closest(system?'.moonSlot':'.moonSlot,[data-point]'));
+    if(!system&&e.pointerType!=='touch')holdPoint(e.target.closest('.moonSlot,[data-point]'));
     return;
    }
    if(system&&pointers.size<2)return;
@@ -1720,7 +1717,7 @@ const myOrbit=(()=>{
    if(e.pointerType!=='mouse')inspect(null);
    if(!pointers.size){
     rect=null;if(gesture?.pointer)gesture=null;
-    finishGesture();activity();
+    finishGesture();
     if(!system&&groups.length>orbitWindowSize)schedule();
    }
   }
@@ -1749,10 +1746,10 @@ const myOrbit=(()=>{
  }
  window.addEventListener('blur',releaseAll);
  document.addEventListener('click',e=>{
-  if(!active()||idleOrbit.isPeek(e))return;
+  if(!active())return;
   const control=e.target.closest('#fit,#zoomVal,#in,#out');
   if(control){
-   e.preventDefault();e.stopPropagation();activity();
+   e.preventDefault();e.stopPropagation();
    if(control.id==='in'||control.id==='out')step(control.id==='in'?1:-1);
    else reset();
    return;
@@ -1762,10 +1759,10 @@ const myOrbit=(()=>{
    e.preventDefault();e.stopPropagation();selectTab(tab.id);return;
   }
   if(e.target.closest('#home,#prev,#next,#lucky,#shuffleAffinity,#restoreAffinity'))return close();
-  activity();
+  if(idleOrbit.isBody(e))activity();
  },true);
  for(const id of ['explore3d','rotateMap'])$(id).addEventListener('click',()=>{
-  if(active()){schedule();activity()}
+  if(active())schedule();
  });
  document.addEventListener('keydown',e=>{
   if(!active()||!overlay.hidden||!results.hidden||e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||e.target.matches('input,textarea,select'))return;
@@ -1780,10 +1777,11 @@ const myOrbit=(()=>{
    if(e.key==='ArrowRight')panX+=step;
    if(e.key==='ArrowUp')panY-=step;
    if(e.key==='ArrowDown')panY+=step;
+   activity();
    schedule();
   }
   else return;
-  activity();e.preventDefault();e.stopImmediatePropagation();
+  e.preventDefault();e.stopImmediatePropagation();
  });
  return {open,enter,openHome,close,importPlaylist,get imported(){return !!playlist},get visiting(){return visiting()},exploreSong,showTab,played,record,liked,toggle,refresh,sync,ready,snapshot,beforeLogin,songRoute,releaseAll,translate:()=>{links=null;refresh()},get active(){return active()}};
 })();

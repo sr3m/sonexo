@@ -4424,7 +4424,9 @@ These tests cover outputs, cleanup and continuity. The historical timings vary a
 
 ### Playback in My Orbit
 
-In an open song system, each visible moon has a **Play** button between its cover and heart in the tab order. Hovering over a moon or focusing its controls pauses the orbital animations while the Sun keeps moving. The controls open toward the outside of the orbit when space permits. **Play** sends that moon’s recording to the same player as the central song. Clicking the cover opens the song details.
+In My Orbit, a press on the Sun, a planet or a moon holds the orbital motion. This includes distant songs drawn as SVG dots. The volume slider, other player controls, zoom buttons and clicks on empty sky leave the clock running and preserve the initial five-second delay. Returning from Discover hands motion back to the camera immediately. A drag or pinch still gives the user control of the camera.
+
+In an open song system, each visible moon has a **Play** button between its cover and heart in the tab order. Hover reveals the controls while the moons keep moving. Pressing the moon or focusing its controls with the keyboard holds the moons still while the Sun keeps moving. The controls open toward the outside of the orbit when space permits. **Play** sends that moon’s recording to the same player as the central song. Clicking the cover opens the song details.
 
 The queue generator draws the opening song from the collection, avoiding the previous queue opener in that tab when alternatives exist. The excluded opener can still appear later.
 
