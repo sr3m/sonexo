@@ -12,7 +12,7 @@ files['index.html']=files['index.html'].replace(/<link rel="preconnect"[^>]*>/g,
 const types={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',webp:'image/webp',json:'application/json',png:'image/png'};
 async function check(browser,width,height){
  const touch=width<680,errors=[],requests=[];
- const page=await browser.newPage({viewport:{width,height},hasTouch:touch,isMobile:touch,
+ const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:touch?3:2,hasTouch:touch,isMobile:touch,
   serviceWorkers:'block',locale:'es-DO',reducedMotion:'no-preference'});
  page.setDefaultTimeout(4500);
  await page.addInitScript(rows=>localStorage.setItem('sonexo.v1.saved',JSON.stringify(rows)),saved);
@@ -48,6 +48,27 @@ async function check(browser,width,height){
  assert.match(await glow('#plane .center .coverlink > .art'),/radial-gradient/);
  assert.match(await glow('#plane .band .coverlink > .art'),/radial-gradient/);
  assert.doesNotMatch(await glow('#player .art'),/radial-gradient/);
+ const colors=await page.evaluate(async()=>{
+  const rim=selector=>getComputedStyle(document.querySelector(selector),'::after').getPropertyValue('--rim').trim();
+  const center='#plane .center .coverlink > .art',best='#plane .band .best .coverlink > .art';
+  const other='#plane .band .node:not(.best) .coverlink > .art';
+  const root=document.documentElement;
+  const values=[rim(center),rim(best)];
+  root.dataset.theme='neon';
+  values.push(rim(center),rim(best));
+  root.dataset.theme='classic';
+  // Replace the opaque provider fixture with a readable, solid green cover.
+  const img=document.querySelector(other+' img');
+  const sample=document.createElement('canvas');
+  sample.width=sample.height=16;
+  const ctx=sample.getContext('2d');
+  ctx.fillStyle='#009944';ctx.fillRect(0,0,16,16);
+  const loaded=new Promise(resolve=>img.addEventListener('load',resolve,{once:true}));
+  img.src=sample.toDataURL();
+  await loaded;
+  return [...values,rim(other).replaceAll(' ','')];
+ });
+ assert.deepEqual(colors,['#fa2848','#ffcc60','#44d9ff','#ffcc60','rgb(28,246,125)']);
  const loaded=page.waitForResponse(res=>res.url().includes('planet-dust.webp'));
  await advance(1900);
  await (await loaded).finished();
@@ -56,6 +77,7 @@ async function check(browser,width,height){
  const dust=page.locator('#plane > .planetDust');
  await dust.waitFor();
  assert.equal(await dust.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
+ assert.ok(await dust.evaluate(el=>Math.abs(el.width-el.clientWidth*devicePixelRatio)<=2));
  await advance(1900);
  assert.equal(await active(),'planetGlow particles asteroids');
  assert.equal(await page.locator('.asteroidField i:visible').count(),touch?3:6);
@@ -63,10 +85,16 @@ async function check(browser,width,height){
  if(touch){
   await press('#saved');
   await advance(2300);
-  await page.locator('#orbitWorld > .planetDust').waitFor();
+  const field=page.locator('#orbitSky > .planetDust');
+  await field.waitFor();
+  assert.ok(await field.evaluate(el=>el.clientWidth===el.parentElement.clientWidth));
   await press('#orbitPlanets > .orbitSong');
   await advance(1200);
-  await page.locator('#orbitSystem > .planetDust').waitFor();
+  await page.locator('#orbitSystem .systemCover').waitFor();
+  const pixels=()=>field.evaluate(el=>el.toDataURL().slice(0,60000));
+  const before=await pixels();
+  await advance(500);
+  assert.ok(await pixels()!==before,'Particles stopped while the moons were moving');
   assert.equal(await page.locator('.planetDust').count(),1);
  }else{
   await press('#explore3d');

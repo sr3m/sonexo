@@ -9,6 +9,8 @@
 - **Minor** Keep lyrics above the player and YouTube playing in place while browsing More options and its submenus.
 - **Minor** Show the exact Affinity Loop destination on the gold star, its detail panel and Up next, including after a map resize or a manual queue change.
 - **Minor** Add inner glow, orbiting particles and drifting asteroids one at a time above 50 FPS, with individual controls in Customization.
+- **Minor** Draw sharper, sparser particles that drift counterclockwise around the first orbit and bend near planets. Spread them across the sky in My Orbit.
+- **Minor** Tint the inner glow with the album color, the theme accent at the center and gold on the best match.
 
 ## 1.2.1 · 2026-12-30
 

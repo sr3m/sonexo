@@ -634,6 +634,8 @@ const explorer3d=(()=>{
     let paint=lens.get(el);
     if(!paint){paint={blur:0};lens.set(el,paint)}
     const q=settled?projected.get(i):camera.point(p,i);
+    // También queda disponible si el efecto se activa con la cámara quieta.
+    if(!depth)p.orbitPoint=q;
     if(!settled){
      projected.set(i,q);
      const xy=coverOffset(q.x-p.x)+'px,'+coverOffset(q.y-p.y)+'px';

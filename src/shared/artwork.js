@@ -156,6 +156,8 @@ function artSources(a){
 }
 function loadArt(root=document,depth=root.dataset?.depth){
  let portraits;
+ const albumGlow=root.matches?.('#plane.songMap .band,.orbitSong:not(.orbitMoon)')&&
+  motion.enabled&&!motion.saving&&appearance.effects.includes('planetGlow');
  for(const node of root.querySelectorAll(':is([data-art],[data-portrait]):not([data-loaded])')){
   if(node.dataset.portrait){
    node.dataset.loaded='yes';
@@ -183,11 +185,27 @@ function loadArt(root=document,depth=root.dataset?.depth){
    rememberArt(readyArt,a.id,img.src);
    audioSessionControls.artworkLoaded(a);
   };
-  img.onerror=()=>{rememberArt(noArt,img.src);if(opts.length)img.src=opts.shift();else recoverArt(a,img)};
+  img.onerror=()=>{
+   // Si el servidor no admite la lectura del color, conservar la misma
+   // portada en modo normal antes de recorrer las fuentes alternativas.
+   if(img.crossOrigin){
+    const src=img.src;
+    img.removeAttribute('crossorigin');
+    img.src=src;
+    return;
+   }
+   rememberArt(noArt,img.src);
+   if(opts.length)img.src=opts.shift();else recoverArt(a,img);
+  };
   node.append(img);
   function start(){
    if(thumb!==original&&!noArt.has(thumb))opts.unshift(thumb);
-   if(opts.length)img.src=opts.shift();
+   if(opts.length){
+    const src=opts.shift();
+    // Pedir la miniatura una sola vez, ya preparada para extraer su tono.
+    if(albumGlow&&/^https:\/\/[\w.-]+\.mzstatic\.com\//i.test(src))img.crossOrigin='anonymous';
+    img.src=src;
+   }
    else if(root.id!=='playerArt')recoverArt(a,img);
   }
   if(depth!=null&&a.i!=null&&original===thumb&&navigator.onLine!==false){

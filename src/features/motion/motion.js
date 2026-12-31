@@ -301,7 +301,7 @@ const motion=(()=>{
  let away=false,frozen=false,backgrounded=!!document.hidden;
  const offscreen=()=>backgrounded||document.hidden;
  const asleep=()=>offscreen()||covered||flying;
- let renderer,loading=false;
+ let renderer,loading=false,drawingParticles=false;
  const effects=effectBudget(async names=>{
   if(renderer)return renderer(names);
   if(loading||!names.length)return;
@@ -319,7 +319,7 @@ const motion=(()=>{
  }
  function sampleEffects(now){
   if(!paced||asleep())return;
-  renderer?.paint?.(now,plane,graph,zoom,explorer3d.enabled,orbitProject);
+  drawingParticles=renderer?.paint?.(now,plane,graph,zoom,explorer3d.enabled);
   return effects.sample(now,!loading);
  }
  // En móvil, mover todos los destellos juntos. Mientras la cámara gira
@@ -340,8 +340,8 @@ const motion=(()=>{
    light.style.opacity=(alpha*(.25+.73*Math.min(1,f*10,(1-f)*10))).toFixed(2);
   }
  }
- // Cuando solo giran las capas CSS (p. ej. al abrir un planeta guardado)
- // tomar una muestra breve y dormir hasta la próxima comprobación.
+ // Si solo giran las capas CSS, dormir entre muestras. El polvo activo
+ // comparte este reloj incluso cuando las lunas las mueve el compositor.
  let checkTimer=0,checkStart=null;
  function refreshParticles(){
   if(!checkTimer||!renderer?.paint)return;
@@ -353,7 +353,8 @@ const motion=(()=>{
   frame=0;
   if(stage.inert||!pulses.length){
    checkStart??=now;
-   if(sampleEffects(now)||now-checkStart>7500){
+   const settled=sampleEffects(now);
+   if(!drawingParticles&&(settled||now-checkStart>7500)){
     effects.pause();
     checkStart=null;
     checkTimer=setTimeout(()=>{checkTimer=0;scheduleLights()},12000);
