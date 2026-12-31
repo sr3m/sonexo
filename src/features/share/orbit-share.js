@@ -4,7 +4,7 @@ const orbitShare=(()=>{
   const albums=data.albums.map(galaxies.decodeTrack);
   if(!currentSample&&songs.length)go(songs[0],true,null,false,null,true);
   orbitFlight(()=>{
-   if(myOrbit.active)myOrbit.close();
+   if(myOrbit.active)myOrbit.close(false);
    myOrbit.open(data.view,null,{songs,albums,source:'orbit',id:code,card:{alias:data.alias,points:data.points}});
   },'visit');
  }

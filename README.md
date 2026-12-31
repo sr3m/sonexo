@@ -41,6 +41,10 @@ Built by [sr3m](https://github.com/sr3m) with assistance from **Codex GPT 6.3-As
 | Find out why I hear a preview | [Playback and accounts](#playback-and-accounts) · [Configuration](#project-configuration) |
 | Modify or deploy Sonexo | [Project layout](#project-layout) · [API](#server-api) · [Tests](#tests-and-troubleshooting) |
 
+## What's new in 1.2.2
+
+Start **Affinity Loop** in [My Orbit](#my-orbit), then select **Explore** on the song playing. The music keeps its place and the loop follows the gold line on that song’s map. **Up next** shows the same recording. Pressing **Next** or letting the song finish takes you there, even after using **Previous**.
+
 ## What's new in 1.2.1
 
 Use the volume slider or zoom buttons in [My Orbit](#my-orbit) and the planets keep moving. Hover over a moon to see its controls as it travels. Press the moon to hold it still. The Sun also stays steadier during zoom. [See all changes](CHANGELOG.md).
@@ -535,6 +539,8 @@ The [next-track selector](src/features/player/next-in-loop.js) checks the visibl
 Before starting Affinity Loop, open **Best match** in **Songs** to preview the next eligible song without queuing it. If Loop would skip the strongest match, the panel explains why and shows the alternative or announces a catalog search.
 
 On the map of the song playing in Loop, **Up next**, the gold star and the gold line follow the same track. Queue a song to move the star to your pick. Remove it to return to automatic selection. The detail panel shows the track’s own affinity with the center, even when another song scores higher. If the track falls outside the displayed selection, look for its thumbnail beside the center. The star disappears when the queue runs out. Turn Loop off to see **Best match** again. See [Different artist](#different-artist) and [queue logic](docs/README.md#advance-without-repeats).
+
+Closing **My Orbit** on the current song’s map also transfers the loop to that map. Your manual choice, playback position and listening history carry over. If you browse a different song during Loop, its map leaves the gold line hidden. Select **Explore** in the player to see the active route.
 
 ## Map engine
 

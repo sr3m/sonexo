@@ -107,6 +107,14 @@ function syncLoopChoice(){
 // El tamaño del visor también puede cambiar las conexiones disponibles.
 // Al publicar un mapa, descartar cualquier precarga que ya no corresponda.
 function syncMapPlayer(){
+ // Explorar la canción en curso transfiere el recorrido a sus conexiones.
+ // Un redibujo detrás de Mi Órbita no debe cambiar su destino. Conservar
+ // la cola manual, las reservas y el historial sin volver a iniciar el audio.
+ if(personalLoop&&!myOrbit.active&&cur.t&&!graph.atlas&&!graph.disc&&
+    (cur.id===currentSample?.id||cur.id===loopSeed?.id)){
+  personalLoop=loopPlan=null;
+  queueId='loop';
+ }
  if(loopOn&&!personalLoop&&loopSeed?.id===cur.id&&currentSample?.id===cur.id)syncLoopChoice();
  else syncPlayer();
 }
@@ -161,14 +169,16 @@ function toggleLoop(v){
   notify(loopSkipReason(v,best,loopVisited)+tr(' Siguiente · ',' Up next · ')+next.title,4500);
   return;
  }
- notify(route?tr('Affinity Loop · Siguiendo los lazos de Mi Órbita.','Affinity Loop · Following the connections in My Orbit.'):
-  tr('Affinity Loop · La siguiente será la más afín disponible.','Affinity Loop · The closest available match plays next.'));
+ // La ruta puede cambiar de vista antes de que desaparezca el aviso.
+ notify(tr('Affinity Loop activado','Affinity Loop is on'));
 }
 function advanceAudio(manual=false){
  if(!loopOn){playAt(position+1);return}
- // Solo el botón Siguiente puede volver a recorrer la cola tras usar Anterior.
- if(manual&&!queuedNext&&position<queue.length-1){playAt(position+1);return}
  const next=loopCandidate();
+ // Tras usar Anterior, tanto el contorno de Mi Órbita como la línea
+ // del mapa tienen prioridad sobre el historial de la cola.
+ const guided=personalLoop?next:graph?.guided&&(graph.loopIndex>=0||graph.loopPin);
+ if(manual&&!guided&&!queuedNext&&position<queue.length-1){playAt(position+1);return}
  if(!next){
   const message=affinityOtherArtist&&consecutiveMisses<10?
    tr('No quedan canciones afines de otro artista fuera de los 10 últimos. Puedes cambiar el filtro en Ajustar afinidad.',
