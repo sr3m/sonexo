@@ -351,8 +351,9 @@ const youtubePlayback=(()=>{
   if(!Number.isFinite(value))return;
   const mix=current.mix;
   if(mix){
-   if(value===mix.last){mix.pending.clear();return mix.base}
-   if(mix.pending.get(value)>Date.now())return mix.base;
+   // Las rampas de salida y entrada repiten porcentajes. Una coincidencia
+   // con la última orden no descarta ecos de la rampa anterior todavía en vuelo.
+   if(value===mix.last||mix.pending.get(value)>Date.now())return mix.base;
    current.mix=null;
   }
   return limit(value,0,100);
@@ -364,9 +365,11 @@ const youtubePlayback=(()=>{
   const level=base?Math.max(1,Math.round(base*(current.gain??1))):0;
   if(force||mix.last!==level){
    // Al pasar a PiP, el nuevo visor puede tardar en confirmar el nivel.
-   if(force)mix.pending.set(p.getVolume?.(),Date.now()+300);
+   // El eco puede tardar más que la transición completa del video.
+   const expires=Date.now()+750;
+   if(force)mix.pending.set(p.getVolume?.(),expires);
    p.setVolume(level);
-   mix.pending.set(mix.last,Date.now()+300);
+   mix.pending.set(mix.last,expires);
    mix.last=level;
   }
   mix.base=base;

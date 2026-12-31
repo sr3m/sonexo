@@ -31,8 +31,8 @@ const automaticVideo=(()=>{
   const canAutoplay=eligible();
   if(!canAutoplay&&streaming!==youtubePlayback)return '';
   const fades='<label class="videoPreference"><span><b>'+tr('Fundidos de YouTube','YouTube fades')+
-   '</b><small>'+tr('El volumen sube al empezar cada video y baja en los últimos 3 segundos.',
-    'Volume rises at the start of each video and falls over the last 3 seconds.')+
+   '</b><small>'+tr('Cada video empieza al 80 % de tu volumen. Recupera el nivel en 0,15 s y baja suavemente al final.',
+    'Each video starts at 80% of your listening level, reaches it in 0.15 s and dips gently at the end.')+
    '</small></span><input type="checkbox" role="switch" id="youtubeFades"'+(read('youtubeFades','on')!=='off'?' checked':'')+'></label>';
   if(!canAutoplay)return fades;
   const continuous=typeof youtubePlayback!=='undefined'&&youtubePlayback.supportsContinuous?

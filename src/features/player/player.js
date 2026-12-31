@@ -53,6 +53,20 @@ function cancelPreviewPlan(){
  previewPlan=null;
  previewMix.discard();
 }
+function canMixPreviews(){
+ return !streaming&&navigator.onLine!==false&&!navigator.connection?.saveData&&
+  !currentService()&&!autoVideoOn()&&!(typeof pendingService!=='undefined'&&pendingService)&&
+  !(typeof appleSessionProblem==='function'&&appleSessionProblem());
+}
+function previewQueueActive(){
+ // Si cambia la conexión durante un cruce, conservar el reloj un último
+ // instante para descartar la segunda muestra y recuperar el volumen.
+ return !loopOn&&!loadingSample&&!streaming&&queue[position]===currentSample&&
+  !!queue[position+1]?.t&&(!!previewPlan||canMixPreviews());
+}
+function nextPreview(){
+ return loopOn?loopCandidate():queue[position+1];
+}
 let fullProblem='';
 let streamPlaying = false;
 const isRunning = () => streaming ? streamPlaying : !audio.paused;
@@ -93,7 +107,7 @@ function credit(v) {
 
 function syncPlayer({startingPreview=false}={}){
  if(!loopOn){
-  cancelPreviewPlan();
+  if(previewPlan&&(!previewQueueActive()||previewPlan.id!==nextPreview()?.id))cancelPreviewPlan();
   if(preparedVideo&&preparedVideo!==(queue[position+1]||pipSuggestion())?.id)cancelVideoPlan();
  }
  const running=isRunning();
@@ -240,13 +254,14 @@ async function resolvePreview(v,token){
 }
 // El ahorro de datos y las sesiones de reproducción completa no precargan audio.
 function planNextPreview(remaining){
- if(!loopOn||loadingSample||streaming||remaining<0||remaining>6||!Number.isFinite(remaining))return;
- const next=loopCandidate();
+ if(loadingSample||streaming||remaining<0||remaining>6||!Number.isFinite(remaining))return;
+ if(!loopOn&&!previewQueueActive())return;
+ const next=nextPreview();
  if(previewPlan&&previewPlan.id!==next?.id)cancelPreviewPlan();
- if(!next||!isRunning()||remaining===0)return next;
- if(navigator.onLine===false||navigator.connection?.saveData||currentService()||autoVideoOn()){
+ if(!canMixPreviews()){
   cancelPreviewPlan();return next;
  }
+ if(!next||!isRunning()||remaining===0)return next;
  if(!previewPlan){
   const plan=previewPlan={id:next.id,start:remaining,ready:false};
   const direct=samples.get(next.id);
@@ -351,9 +366,8 @@ async function playAt(index,dir=1,previewOnly=false,video=false,issue=null,direc
     (autoVideoOn()||currentService()===youtubePlayback))previewOnly=true;
  if(!directProvider&&!previewOnly&&autoVideoOn())video=true;
  const nextVideo=!directProvider&&!previewOnly&&(video||currentService()===youtubePlayback)?queue[index]:undefined;
- const handoff=!directProvider&&!video&&loopOn&&!streaming&&!currentService()&&
-  !(typeof pendingService!=='undefined'&&pendingService)&&
-  !(typeof appleSessionProblem==='function'&&appleSessionProblem())&&previewMix.take(queue[index]);
+ const handoff=!directProvider&&!video&&(loopOn||index===position+1&&previewQueueActive())&&
+  canMixPreviews()&&previewMix.take(queue[index]);
  loadingSample=true;
  resetAudio(handoff,nextVideo);let token=sampleRequest;
  // Un cambio automático de fuente puede crear otra petición de audio

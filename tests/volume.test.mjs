@@ -56,12 +56,12 @@ test('A later transient reduces gain before the delayed output and intersample p
  assert(loud.peak<=10**(-1/20)+.0001);
  assert(Number.isFinite(loud.level));
 });
-function setup(store=new Map()){
+function setup(store=new Map(),previewMeter){
  const nodes={},$=id=>nodes[id]??={};
  const jobs=new Set();
  const env={
   read:(name,def)=>store.get(name)??def,save:(key,value)=>store.set(key,value),
-  $,names:{youtube:'YouTube',apple:'Apple Music',spotify:'Spotify'},
+  $,previewMeter,names:{youtube:'YouTube',apple:'Apple Music',spotify:'Spotify'},
   setTimeout:fn=>{jobs.add(fn);return fn},clearTimeout:fn=>jobs.delete(fn)
  };
  const api=localizedModule({language:'en'},...Object.keys(env),source('volume')+';return uniformVolume')(...Object.values(env));
@@ -85,17 +85,82 @@ test('Repeated player reuse, settings and OFF never compound the gain or move th
   api.ready(p,'youtube',i);
   await settle();
   near(api.display(p,p.value),.7);
-  near(db(p.value/.7),-3);
+  near(p.value,.7);
+  assert.deepEqual(p.calls,[]);
   api.end();
  }
  api.ready(p,'youtube','x');await settle();
- mode('quiet');await settle();near(db(p.value/.7),-7);
- mode('loud');await settle();near(p.value,.7);
+ mode('quiet');await settle();near(db(p.value/.7),-4);
+ assert(p.calls.length>=4&&p.calls.every((v,i)=>v<(i?p.calls[i-1]:.7)));
+ mode('loud');await settle();near(db(p.value/.7),3);
  mode('normal');await settle();
- await api.adjust(p,.5);await settle();near(db(p.value/.5),-3);
+ await api.adjust(p,.5);await settle();near(p.value,.5);
  mode('off');await settle();near(p.value,.5);
  const other=player(.85);api.ready(other,'apple',1);await settle();
  assert.deepEqual(other.calls,[]);
+});
+test('Volume-only players show no measured loudness and stop at the combined boost limit',async()=>{
+ const {api,$,settle,mode}=setup(),p=player(.4);
+ api.ready(p,'youtube','video');await settle();
+ assert.match($('volumeState').textContent,/YouTube.*measurement unavailable/);
+ assert.doesNotMatch($('volumeState').textContent,/LUFS/);
+ mode('loud');await settle();
+ for(let i=0;i<3;i++){
+  assert(!$('volumeUp').disabled);
+  $('volumeUp').onclick();
+ }
+ await settle();
+ near(db(p.value/.4),6);
+ assert.equal($('volumeUp').disabled,true);
+ mode('normal');await settle();
+ near(db(p.value/.4),3);
+ assert.equal($('volumeUp').disabled,false);
+});
+test('A preview displays the current average but only reuses stable measurements from the same recording',async()=>{
+ class Node{
+  connect(node){return node}
+  disconnect(){}
+ }
+ let node;
+ class Worklet extends Node{
+  port={close(){}};
+  constructor(context,name,{processorOptions}){
+   super();node=this;this.estimate=processorOptions.estimate;
+  }
+  report(lufs,stable){this.port.onmessage({data:{lufs,stable}})}
+ }
+ class Context{
+  state='running';sampleRate=48000;
+  audioWorklet={addModule:async()=>{}};
+  createGain(){return Object.assign(new Node(),{gain:{}})}
+  createMediaElementSource(){return new Node()}
+ }
+ class Audio{volume=.7;removeAttribute(){}}
+ const bridge={};
+ const {api,$}=setup(new Map(),bridge);
+ const meter=Function('navigator','AudioContext','AudioWorkletNode','Audio','loudnessUrl','uniformVolume','setTimeout',
+  source('preview-meter')+';return previewMeter')({},Context,Worklet,Audio,'local',api,()=>0);
+ Object.assign(bridge,meter);
+ let el=new Audio();
+ async function start(id){
+  const key=meter.prepare(el,{id});
+  api.preview(el,key,player(.7));el.onloadeddata();await tick();
+  return node;
+ }
+ const first=await start('one');
+ first.report(-11.21,false);
+ assert.equal($('volumeState').textContent,'Average -11.2 LUFS · Target -14 LUFS');
+ el=meter.release(el);
+ const replay=await start('one');
+ assert.equal(replay.estimate,undefined);
+ replay.report(-16.4,true);
+ first.report(-35,true);
+ assert.equal($('volumeState').textContent,'Average -16.4 LUFS · Target -14 LUFS');
+ el=meter.release(el);
+ assert.equal((await start('one')).estimate,-16.4);
+ el=meter.release(el);
+ assert.equal((await start('two')).estimate,undefined);
+ meter.release(el);
 });
 test('Explicit trims learn a robust per-service median. Master, mute and automatic changes do not train it',async()=>{
  const {api,$,settle,store}=setup(),p=player(.8);
@@ -141,4 +206,62 @@ test('Device preferences are bounded and malformed records never produce an inva
  const {api}=setup(new Map([['volumeMode','toString'],['volumeTrims',[[5,1],['x',Infinity],null,['a',-30]]]]));
  assert.equal(api.settings('x').target,-14);
  assert.equal(api.settings('x').trim,0);
+});
+
+test('Normal starts at unity and silent pre-roll cannot qualify a quiet intro for a boost',()=>{
+ for(const target of [-18,-14,-11])near(db(meter(target).gain),target+14);
+ const proc=meter();
+ play(proc,0,4);
+ assert.equal(proc.message,undefined);
+ near(proc.gain,1);
+ const intro=play(proc,.01,1);
+ assert.equal(proc.message.stable,false);
+ near(proc.gain,1);
+ near(intro.peak,.01);
+ play(proc,.01,4);
+ assert.equal(proc.message.stable,true);
+ near(db(proc.gain),6,.15);
+});
+
+test('The first integrated estimates track changing levels while gain moves smoothly',()=>{
+ const proc=meter();
+ play(proc,.5,.5);
+ const first=proc.lufs,desired=proc.desired;
+ assert(proc.gain>desired&&proc.gain<1);
+ play(proc,.25,1);
+ assert.equal(proc.message.stable,false);
+ near(proc.lufs,proc.message.lufs);
+ assert(proc.lufs<first-1);
+ assert(proc.desired>desired&&proc.desired<1);
+ near(db(proc.desired)+proc.lufs,-14);
+});
+
+test('A peak on either edge of a delay window is limited, then gain recovers smoothly',()=>{
+ for(const index of [0,127]){
+  const proc=meter();
+  play(proc,.04,5);
+  assert(proc.gain>1.8);
+  const input=new Float32Array(128),out=[new Float32Array(128),new Float32Array(128)];
+  input[index]=1;
+  proc.process([[input,input]],[out]);
+  input.fill(0);
+  proc.process([[input,input]],[out]);
+  near(out[0][index],10**(-1/20));
+  play(proc,.04,.1);
+  assert(proc.gain>.9&&proc.gain<1.4);
+  play(proc,.04,4);
+  near(db(proc.gain),6,.15);
+  assert(proc.message.peak>=0);
+ }
+});
+
+test('A brief intersample burst is protected without capping the rest of the track',()=>{
+ const proc=meter();
+ play(proc,.04,5);
+ const burst=play(proc,1,.008,12000);
+ assert(proc.peak>.96);
+ assert(burst.peak<.67);
+ assert(proc.gain<1);
+ play(proc,.04,4);
+ near(db(proc.gain),6,.15);
 });

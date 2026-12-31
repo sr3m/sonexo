@@ -161,11 +161,14 @@ const loopMotion=(()=>{
  }
  let duration=0,reportedAt=0,rate=1,running=false,arriving=false;
  let gain=1,baseVolume,lastVolume,locked=false;
- // YouTube comparte el reloj del bucle también en canciones sueltas y listas.
- // Al desactivar sus fundidos, solo continúa la animación de las portadas.
- const clockActive=()=>loopOn||streaming?.fadeTracks;
+ // Las colas de fragmentos y YouTube también usan el reloj sin Affinity Loop.
+ const clockActive=()=>loopOn||streaming?.fadeTracks||
+  (!streaming&&typeof previewQueueActive==='function'&&previewQueueActive());
  function applyGain(factor,force=false){
-  if(streaming?.fadeTracks===false)factor=1;
+  // YouTube reproduce un solo video. Mantener el principio y el final
+  // audibles también al preparar el visor o esperar el siguiente video.
+  if(streaming?.fadeTracks)factor=.8+.2*factor;
+  else if(streaming?.fadeTracks===false)factor=1;
   if(!force&&gain===factor)return;
   gain=factor;
   if(streaming){
@@ -194,7 +197,7 @@ const loopMotion=(()=>{
   lastVolume=previewVolume(audio,target);
   if(Math.abs(lastVolume-target)>.01)return false;
   baseVolume=value;
-  if(loopOn)project();
+  if(clockActive())project();
   return true;
  }
  function resetTrack(){
@@ -382,14 +385,19 @@ const loopMotion=(()=>{
   // reduce su cadencia, se detiene o aún no tiene una rama enlazada.
   const orbiting=typeof idleOrbit!=='undefined'&&idleOrbit.moving;
   if(source==='camera'&&orbiting&&frame&&binding){paint(f);return}
-  const fade=loopEnvelope(f,duration,arriving||streaming?.fadeTracks);
+  const fade=loopEnvelope(f,duration,arriving);
   if(fade.incoming===1)arriving=false;
   let factor=fade.gain;
-  if(!streaming){
+  if(streaming?.fadeTracks){
+   // La portada conserva sus tres segundos. El sonido recupera el nivel
+   // en 150 ms y solo empieza a bajar a medio segundo del final.
+   const seconds=duration||30;
+   factor=loopEase(f*seconds/.15)*loopEase((1-f)*seconds/.5);
+  }else if(!streaming){
    // El solapamiento ya hizo subir el volumen de la muestra entrante. Si
    // no estaba permitido, evitar silenciar el inicio del relevo secuencial.
    arriving=false;
-   factor=fade.outgoing;
+   factor=loopOn?fade.outgoing:1;
    const remaining=duration*(1-f);
    const next=planNextPreview(remaining);
    if(next){
@@ -405,7 +413,7 @@ const loopMotion=(()=>{
   const pending=source==='seek'&&frame&&running&&f>0&&f<1;
   if(!orbiting||!binding||source!=='clock'&&!pending)paint(f);
   const interpolate=binding&&!orbiting&&!covered();
-  const fading=fade.gain<1||(duration>0&&duration*(1-f)<=3.75);
+  const fading=factor<1||(duration>0&&duration*(1-f)<=3.75);
   if(!running||!interpolate&&!fading){
    if(frame)cancelAnimationFrame(frame);
    frame=nextFrame=0;
@@ -422,7 +430,7 @@ const loopMotion=(()=>{
   loopMotion.onTime?.();
   if(clockActive()&&!held)project('seek',reportedAt);
  }
- // Un visor nuevo necesita la orden inicial aunque el anterior acabara a cero.
+ // Un visor nuevo necesita la orden inicial aunque coincida con la anterior.
  function fadeIn(){applyGain(0,true)}
  function finish(){
   if(!loopOn)return;
@@ -443,7 +451,7 @@ const loopMotion=(()=>{
   }
   if(!loopOn||streaming?.service==='spotify'){
    held=arriving=false;
-   if(!streaming?.fadeTracks)applyGain(1);
+   if(!clockActive()||streaming?.service==='spotify')applyGain(1);
   }else if(held){
    // La portada queda en el centro hasta confirmar el audio de destino.
    if(streaming&&arriving&&!loadingSample&&loopSeed?.id!==currentSample?.id)applyGain(0);
