@@ -693,8 +693,8 @@ const myOrbit=(()=>{
   $('orbitSky').classList.toggle('shortSystem',!compact&&h<390);
   $('orbitSky').classList.toggle('systemScroll',h<shape.h);
   world.style.setProperty('--system-height',shape.h+'px');
-  sun.style.width=shape.sun+'px';
-  sun.style.transform='translate('+sx+'px,'+sy+'px) translate(-50%,-50%)';
+  sizeSun(sun,shape.sun);
+  sun.style.transform='translate('+sx+'px,'+sy+'px)';
   view.style.transform='translate('+x+'px,'+y+'px)';
   view.style.setProperty('--planet',size+'px');
   view.style.setProperty('--rx',rx+'px');
@@ -1300,7 +1300,7 @@ const myOrbit=(()=>{
   const ry=compact?Math.min(h*.29,Math.max(4,h/2-25)):h*(songs?.294:h<400?.255:.29)*fit;
   const outer=outerRadius(),projection=space?orbitDisk(w,h,yaw,pitch,shear):flatOrbitMatrix(w,h,orbitPhase(cameraTime));
   const sun=$('orbitSun'),diameter=unit*zoom;
-  sun.style.width=diameter+'px';
+  sizeSun(sun,diameter);
   // Dejar espacio para el margen y la línea de texto bajo el sol.
   sun.classList.toggle('innerLabel',h<diameter+60);
   const mounted=planets.mounted??=new Map();

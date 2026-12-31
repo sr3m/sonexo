@@ -114,6 +114,26 @@ async function check(browser,width,height,touch,count=8){
  await page.locator('#orbitSun canvas:nth-child(6)').waitFor({state:'attached'});
  await page.waitForFunction(()=>!document.querySelector('#orbitFlight'));
  await advancing();
+ // Zoom the whole Sun without resizing the six textures or shifting the rays.
+ const sunGeometry=()=>page.locator('#orbitSun').evaluate(sun=>{
+  const layers=[...sun.querySelectorAll('canvas')];
+  const disk=sun.getBoundingClientRect(),corona=layers[0].getBoundingClientRect();
+  return {sizes:layers.map(c=>[c.offsetWidth,c.offsetHeight]),diameter:disk.width,
+   offset:Math.hypot(corona.x+corona.width/2-disk.x-disk.width/2,corona.y+corona.height/2-disk.y-disk.height/2),
+   scale:corona.width/disk.width};
+ });
+ const initial=await sunGeometry();
+ await press('#in');
+ await page.waitForFunction(()=>document.querySelector('#orbitSky').scene.zoom>1);
+ const closer=await sunGeometry();
+ assert.ok(closer.diameter>initial.diameter);
+ assert.deepEqual(closer.sizes,initial.sizes);
+ for(const view of [initial,closer]){
+  assert.ok(view.offset<.1);
+  assert.ok(Math.abs(view.scale-512/292)<.002,'Corona and disk must scale together');
+ }
+ await press('#orbitSun');
+ await page.waitForFunction(()=>document.querySelector('#orbitSky').scene.zoom===1);
  if(count===2){
   // Straddle the former 5:4 breakpoint inside the available sky.
   const planet=page.locator('#orbitPlanets > button').first();

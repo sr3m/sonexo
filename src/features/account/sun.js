@@ -1,6 +1,10 @@
 // La primera apertura puede dibujar el mapa mientras se calcula la textura.
 // Las aperturas siguientes y las historias reutilizan los mismos seis lienzos.
 let solarLayers,solarReady;
+// El disco de 292 px ocupa 146 px en la capa CSS de 256 px.
+function sizeSun(sun,diameter){
+ sun.style.setProperty('--sun-scale',diameter/146);
+}
 function solarCanvas(width,height){
  const canvas=document.createElement('canvas');
  canvas.width=width;canvas.height=height;
