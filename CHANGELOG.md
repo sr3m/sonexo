@@ -6,6 +6,7 @@
 
 - **Minor** Preserve the listening level on unmetered players and gently match compatible previews to their measured average loudness.
 - **Minor** Keep YouTube intros audible and crossfade compatible previews in albums and playlists as well as Affinity Loop.
+- **Minor** Keep lyrics above the player and YouTube playing in place while browsing More options and its submenus.
 
 ## 1.2.1 · 2026-12-30
 

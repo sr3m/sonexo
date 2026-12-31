@@ -201,6 +201,7 @@ function closeLyricReader(){
  const dock=$('lyricDock');
  dock.hidden=true;
  if(typeof floatingVideo!=='undefined')floatingVideo.closeLyrics();
+ if(!overlay.hidden)syncPanelPlayer();
  dock.replaceChildren();syncLyricButtons();
 }
 async function openLyricReader(v,refresh=false){
@@ -223,6 +224,7 @@ async function openLyricReader(v,refresh=false){
    tr('Cambiar tamaño de la ventana','Resize window')+'" title="'+
    tr('Arrastra o usa las flechas. Doble clic para restablecer','Drag or use arrows. Double-click to reset')+'"></button>').join('');
  dock.hidden=false;$('closeLyrics').onclick=closeLyricReader;
+ if(!overlay.hidden)syncPanelPlayer();
  if(typeof floatingVideo!=='undefined')floatingVideo.bindLyrics($('lyricDrag'));
  syncLyricButtons();
  // Leer la letra en reposo no debe arrancar una sesión.

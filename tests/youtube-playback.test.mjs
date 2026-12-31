@@ -61,8 +61,8 @@ function setup({fetch=async()=>response(null),store=new Map(),youtubeSearch=fals
   setTimeout:schedule,clearTimeout:clear,setInterval:schedule,clearInterval:clear,
   fetch:(url,opts)=>{requests.push([new URL(url,'https://sonexo.app'),opts]);return fetch(url,opts)}
  };
- const {api,youtubeId,dismiss}=spanishModule(...Object.keys(env),scripts+'\nconst streaming=youtubePlayback;return {api:youtubePlayback,youtubeId,dismiss}')(...Object.values(env));
- return {api,youtubeId,$,window,document,listeners,overlay,dismiss,players,events,callbacks,requests,timers,scriptsAdded};
+ const {api,youtubeId,dismiss,syncPanelPlayer}=spanishModule(...Object.keys(env),scripts+'\nconst streaming=youtubePlayback;return {api:youtubePlayback,youtubeId,dismiss,syncPanelPlayer}')(...Object.values(env));
+ return {api,youtubeId,$,window,document,listeners,overlay,dismiss,syncPanelPlayer,players,events,callbacks,requests,timers,scriptsAdded};
 }
 
 test('YouTube acepta enlaces HTTPS propios y rechaza hosts falsos, credenciales e identificadores inválidos',()=>{
@@ -513,7 +513,27 @@ test('El visor se libera al abandonar el relevo y se sustituye si el SDK no acep
  }
 });
 
-test('Afinidad móvil permite iniciar el video con la ficha abierta y lo devuelve al reproductor al cerrar',async()=>{
+for(const mobile of [false,true])test('Más opciones conserva la pausa manual y el relevo de la cola en '+(mobile?'móvil':'escritorio'),async()=>{
+ const {api,callbacks,players,$,overlay,syncPanelPlayer,dismiss}=setup({mobile,fetch:async()=>response(custom)});
+ await api.play(track,callbacks);
+ const [p]=players;
+ p.loadVideoById=id=>p.calls.push(['load',id]);
+ p.ready();p.state(1);
+ api.pause();p.state(2);
+ $('lyricDock').hidden=false;
+ overlay.hidden=false;syncPanelPlayer();
+ dismiss();
+ assert.deepEqual(p.calls,['play','pause']);
+ overlay.hidden=false;syncPanelPlayer();
+ api.resumeAudio();p.state(1);
+ syncPanelPlayer();p.state(1);
+ p.state(0);api.stop(other);await api.play(other,callbacks);
+ assert.equal(players.length,1);
+ assert.deepEqual(p.calls,['play','pause','play',['load',custom]]);
+ dismiss();api.stop();
+});
+
+test('Afinidad móvil mantiene el video en el reproductor al iniciar con la ficha abierta y al cerrarla',async()=>{
  const {api,callbacks,players,$,overlay,dismiss}=setup({mobile:true});
  overlay.hidden=false;
  overlay.querySelector=selector=>selector==='[data-panel-video]'?$('affinityDetail'):null;
@@ -521,7 +541,7 @@ test('Afinidad móvil permite iniciar el video con la ficha abierta y lo devuelv
  assert.equal(overlay.hidden,false);
  assert.equal(players.length,1);
  assert.equal($('panel')['aria-modal'],'false');
- assert.equal($('youtubeDock').classList.inPlayer,false);
+ assert.equal($('youtubeDock').classList.inPlayer,true);
  players[0].ready();players[0].state(1);
  dismiss();
  assert.equal(overlay.hidden,true);

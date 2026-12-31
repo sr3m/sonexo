@@ -481,6 +481,7 @@ const youtubePlayback=(()=>{
  // El tamaño no cambia la reproducción, la posición ni el volumen.
  function minimize(){
   if(!current?.id||$('youtubeDock').hidden)return;
+  if(!overlay.hidden)dismiss();
   floatingVideo.set(true);
   $('youtubeMaximize').focus({preventScroll:true});
  }
@@ -502,7 +503,7 @@ const youtubePlayback=(()=>{
   if(!run?.frame||document.hidden||$('youtubeDock').hidden)return false;
   // En pantalla completa el rectángulo integrado puede medir cero.
   if(document.fullscreenElement===run.frame||document.webkitFullscreenElement===run.frame)return true;
-  if(!overlay.hidden&&(!floatingVideo.active||floatingVideo.inPlayer))return false;
+  if(!overlay.hidden&&!floatingVideo.shared)return false;
   const rect=run.frame.getBoundingClientRect?.();
   if(!rect)return true;
   const w=Math.min(rect.right,window.innerWidth)-Math.max(rect.left,0);
@@ -689,7 +690,7 @@ const youtubePlayback=(()=>{
    floatingVideo.show();
    // Una ficha que permite escuchar sin salir necesita el visor visible
    // también cuando la reproducción se inicia después de abrir el panel.
-   if(!overlay.hidden&&floatingVideo.inPlayer&&overlay.querySelector('[data-panel-video]'))syncPanelVideo();
+   if(!overlay.hidden&&overlay.querySelector('[data-panel-video]'))syncPanelPlayer();
    run.second=null;
    $('videoClock').textContent=Math.floor(start/60)+':'+String(start%60).padStart(2,'0');
    $('youtubeOpen').textContent='YouTube ↗';

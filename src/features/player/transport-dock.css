@@ -286,8 +286,7 @@ body:has(#transportDock #youtubeFrame iframe):has(#youtubeDock:not(.floating,.de
   }
 }
 
-/* Compartir la celda de la barra sin mover el iframe de mediaDock.
-   Con un panel abierto la miniatura sale de la celda y conserva su tamaño. */
+/* Compartir la celda de la barra sin mover el iframe de mediaDock. */
 #transportDock:has(#youtubeDock.inPlayer:not([hidden])) {
   --bar-width: var(--player-width, min(570px, 100% - 10px));
   & #youtubeDock.floating.inPlayer {
@@ -324,9 +323,11 @@ body:has(#transportDock #youtubeFrame iframe):has(#youtubeDock:not(.floating,.de
     }
   }
   @media (min-width:681px) and (max-height:500px) and (pointer:fine) {
-    & #player.withSong, & #youtubeDock.floating.inPlayer { position: fixed; inset: auto 0 6px; margin-block: 0; transform: none }
-    & #player.withSong { margin-inline: auto }
-    & #youtubeDock.floating.inPlayer { bottom: 15px; height: var(--mobile-cover); z-index: 23 }
+    &:not(.panelPlayer) {
+      & #player.withSong, & #youtubeDock.floating.inPlayer { position: fixed; inset: auto 0 6px; margin-block: 0; transform: none }
+      & #player.withSong { margin-inline: auto }
+      & #youtubeDock.floating.inPlayer { bottom: 15px; height: var(--mobile-cover); z-index: 23 }
+    }
   }
 }
 @media (orientation:landscape) and (max-height:500px) {
@@ -396,5 +397,116 @@ body:has(#transportDock #youtubeFrame iframe):has(#youtubeDock:not(.floating,.de
   @media (max-width:680px), (max-height:500px) {
     & #playerTools { flex-basis: 100%; max-width: none }
     & #playerMain { width: 100%; justify-content: space-evenly }
+  }
+}
+
+/* El menú comparte la pantalla con el reproductor y su lector. */
+body:has(#transportDock.panelPlayer) {
+  --panel-space: min(440px, 48vw);
+  & #backdrop { z-index: 20 }
+  & #backdrop #panel { width: var(--panel-space) }
+  & #backdrop #panel #details { padding-bottom: max(16px,env(safe-area-inset-bottom)) }
+  & #transportDock #mediaDock #lyricDock .readerSize { display: none }
+  & #transportDock #mediaDock:has(#youtubeFrame.videoChoices) {
+    display: contents;
+    & #youtubeDock { display: none }
+  }
+  @media (min-width:681px) and (min-height:501px) {
+    & #transportDock:has(#youtubeFrame iframe), & #transportDock #player {
+      left: 0;
+      right: var(--panel-space);
+      margin-inline: auto;
+      transform: none;
+      max-width: calc(100% - var(--panel-space) - 24px);
+    }
+    & #transportDock:has(#youtubeFrame iframe) {
+      zoom: var(--tv-scale,1);
+      /* La letra comparte las coordenadas de la barra incluso con el zoom de TV. */
+      & #mediaDock #lyricDock.freeLyrics { inset: auto -1px calc(100% + 12px) }
+    }
+    & #mediaDock:has(#youtubeDock[hidden],#youtubeFrame.videoChoices) #lyricDock.freeLyrics { z-index: 21 }
+
+    /* Con una columna estrecha, la portada en video y las opciones van
+       arriba. Las dos filas de reproducción aprovechan todo el ancho. */
+    @media (max-width:1079px) {
+      & #transportDock:has(#youtubeFrame iframe) {
+        grid-template-columns: 34% minmax(0,1fr);
+        gap: 4px 8px;
+        padding: 8px;
+        & #youtubeFrame {
+          grid-area: 1 / 1 / 3 / 2;
+          width: 100%;
+          position: relative;
+          aspect-ratio: 16/9;
+          & iframe {
+            position: absolute;
+            inset: 0;
+            width: 400%;
+            height: 400%;
+            transform-origin: top left;
+            transform: scale(.25);
+          }
+        }
+        & #youtubeDock .videoTools { min-width: 0; gap: 0; padding: 0 }
+        & #youtubeDock .videoTools :is(#youtubeOpen,#youtubeReplace) { padding-inline: 4px }
+        @container transport (max-width: 400px) {
+          & #youtubeDock .videoTools #youtubeReplace {
+            font-size: 0; width: 34px; padding: 0;
+            &::before { content: '⋯'; font-size: 22px }
+          }
+        }
+        & #youtubeOptions :is(.youtubeBackground,.videoPicker) { padding-inline: 4px }
+        & #youtubeOptions #youtubeMinimize span { display: none }
+        & #playerMain, & #playerTools, & #queuedNext { grid-column: 1 / -1 }
+        & #player #playerTools #musicServices a {
+          flex: 1; height: auto; aspect-ratio: 1; padding: 0; gap: 0; font-size: 0;
+        }
+      }
+    }
+  }
+
+  /* En vertical la hoja ocupa solo el espacio del mapa. Su fondo cubre
+     también la navegación, sin interceptar los gestos de la letra. */
+  @media (max-width:680px) and (orientation:portrait) {
+    @media (max-height:500px) {
+      & header[inert] { display: none }
+      --reader-box: calc(var(--lyric-head) + 2px + var(--lyric-row));
+    }
+    & #backdrop {
+      position: relative;
+      grid-area: map;
+      background: transparent;
+      &::before { content: ""; position: fixed; inset: 0; background: #04050982 }
+      & #panel {
+        width: var(--player-width);
+        max-height: calc(100% - var(--panel-bottom) - env(safe-area-inset-top) - 8px);
+      }
+    }
+    & #transportDock #lyricDock { z-index: 21 }
+    & #transportDock #player { z-index: 22 }
+    & #transportDock #mediaDock #youtubeDock.floating.inPlayer { z-index: 23 }
+  }
+  @media (orientation:landscape) and (max-height:500px), (orientation:landscape) and (max-width:680px) {
+    & #backdrop #panel { top: 0; max-height: none }
+    & #transportDock {
+      --player-width: calc(100% - 12px);
+      display: grid;
+      grid-template-areas: "lines" "player";
+      grid-template-rows: minmax(0,1fr) auto;
+      grid-template-columns: minmax(0,1fr);
+      position: fixed;
+      inset: max(4px,env(safe-area-inset-top)) var(--panel-space) max(4px,env(safe-area-inset-bottom)) env(safe-area-inset-left);
+      z-index: 22;
+      pointer-events: none;
+      & :is(#player,#lyricDock,#youtubeDock) { pointer-events: auto }
+      & #mediaDock #lyricDock {
+        grid-area: lines; width: var(--player-width);
+        align-self: end; margin: 4px 0 8px; height: min(210px,100% - 12px);
+      }
+      & #player.withSong, & #youtubeDock.floating.inPlayer {
+        grid-area: player; position: relative; inset: auto; height: auto; transform: none;
+      }
+      & #player.withSong { place-self: center; width: var(--player-width); margin: 0 0 4px; z-index: 17 }
+    }
   }
 }

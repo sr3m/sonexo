@@ -98,7 +98,7 @@
 
 /* Un visor 16:9 y una fila compartida para las opciones del video.
    Conservar el iframe y su área interna mínima al cambiar de vista. */
-.tvView #transportDock:has(#youtubeDock:not([hidden],.floating,.detached)):has(#youtubeFrame iframe) {
+.tvView #transportDock:not(.panelPlayer):has(#youtubeDock:not([hidden],.floating,.detached)):has(#youtubeFrame iframe) {
   zoom: var(--tv-scale);
   width: min(1010px,94%);
   bottom: 16px;

@@ -1,4 +1,4 @@
-let panelVersion=0,oldFocus,restoreVideo=null,panelCleanup=null;
+let panelVersion=0,oldFocus,panelCleanup=null;
 const overlay=$('backdrop'),panel=$('panel');
 // Guardar cómo reconstruir cada nivel, sin retener nodos, formularios ni reproductores.
 const panelParents=[];
@@ -35,28 +35,23 @@ function dismiss(){
  ++panelVersion;
  panelParents.length=0;currentPanel=null;
  if(overlay.hidden)return;
- overlay.hidden=true;if(restoreVideo!==null){
-  if(youtubePlayback.floating)floatingVideo.set(restoreVideo);
-  restoreVideo=null;
- }
+ overlay.hidden=true;
+ if(typeof floatingVideo!=='undefined')floatingVideo.sharePanel(false);
  releasePanel();
  panel.replaceChildren();
  app.inert=false;document.querySelector('header').inert=false;
  if(oldFocus?.isConnected&&oldFocus.id!=='query')oldFocus.focus({preventScroll:true});oldFocus=null;
  resumeLanguage();
 }
-function syncPanelVideo(){
- // El minirreproductor flota por encima de los paneles y sigue visible.
- if(streaming===youtubePlayback&&(!youtubePlayback.floating||floatingVideo.inPlayer)&&!$('youtubeDock').hidden){
-  restoreVideo=floatingVideo.inPlayer;
-  floatingVideo.set(true,true);
- }
- panel.setAttribute('aria-modal',String(!youtubePlayback.floating));
+function syncPanelPlayer(){
+ // El mapa queda inerte, pero se puede seguir leyendo y usando la barra.
+ const shared=streaming===youtubePlayback||!$('lyricDock').hidden;
+ if(typeof floatingVideo!=='undefined')floatingVideo.sharePanel(shared);
+ panel.setAttribute('aria-modal',String(!shared));
 }
 function showPanel(title,icon,body,{preserve=false,reopen=null,key=reopen,genreKey}={}){
  const parent=navigatePanel(key,reopen);
  releasePanel();
- syncPanelVideo();
  closeSearch(false);cancelClick();
  const scroll=preserve?$('details')?.scrollTop:0;
  if(overlay.hidden)oldFocus=document.activeElement;
@@ -66,6 +61,7 @@ function showPanel(title,icon,body,{preserve=false,reopen=null,key=reopen,genreK
  const back=parent?'<button class="icon" id="panelBack" aria-label="'+label+'" title="'+label+'">'+ic('prev')+'</button>':'';
  panel.innerHTML='<div class="panelHead">'+back+'<h2 id="panelTitle">'+mark+esc(title)+'</h2><button class="icon" aria-label="'+tr('Cerrar','Close')+'" id="cross">'+ic('x')+'</button></div><div class="scroll" id="details">'+body+'</div>';
  overlay.hidden=false;$('cross').onclick=dismiss;
+ syncPanelPlayer();
  if(parent)$('panelBack').onclick=()=>returnToPanel(parent);
  $(parent?'panelBack':'cross').focus({preventScroll:true});$('details').scrollTop=scroll||0;
  loadArt(panel);syncPlayer();return ++panelVersion;

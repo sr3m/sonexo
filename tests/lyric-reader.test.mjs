@@ -422,10 +422,15 @@ test('La letra deja sonar YouTube, incluso durante la carga. Los demás paneles 
  const pending=open(track);
  assert.equal($('backdrop').hidden,true);assert.equal($('lyricDock').hidden,false);
  assert.equal(count,0);
+ showPanel('Más opciones','more','');
+ const lines=$('lyricLines');
  finish(row);await pending;
+ assert.equal(lines.textContent,row.lyrics);
+ showPanel('Ajustes','settings','');
+ assert.equal($('lyricDock').hidden,false);
+ assert.equal($('lyricLines'),lines);
  $('closeLyrics').onclick();
  assert.equal(count,0);
  assert.equal($('lyricDock').hidden,true);
- showPanel('Ajustes','settings','');
- assert.equal(count,0);
+ assert.equal($('backdrop').hidden,false);
 });

@@ -30,7 +30,7 @@ document.addEventListener('keydown',ev=>{
  if(ev.target.id==='language'&&ev.key==='Escape')return;
  if(ev.key==='Escape'){cancelClick();if(!overlay.hidden)dismiss();else if(!results.hidden){closeSearch();query.blur()}else if(!$('lyricDock').hidden)closeLyricReader();else fit();return}
  if(!overlay.hidden){
-  if(ev.key==='Tab'&&!youtubePlayback.floating){
+  if(ev.key==='Tab'&&panel.getAttribute('aria-modal')==='true'){
    const tabbables=panel.querySelectorAll('button:not([disabled]),input,select,summary,textarea,a[href]'),first=tabbables[0],last=tabbables[tabbables.length-1];
    if(document.activeElement===first&&ev.shiftKey){ev.preventDefault();last.focus()}
    else if(document.activeElement===last&&!ev.shiftKey){ev.preventDefault();first.focus()}

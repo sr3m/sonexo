@@ -297,16 +297,6 @@ button.sample[aria-busy="true"]::after {
   #player:has(#spotifyFrame:not([hidden])) { max-height: 55dvh; overflow: auto }
 }
 
-@media (max-width:680px) and (orientation:portrait) {
-  body:has(#youtubeDock.floating:not([hidden])) #panel {
-    max-height: calc(100dvh - var(--panel-bottom) - var(--mobile-cover) - var(--map-top) - 16px);
-  }
-}
-@media (max-width:680px) and (orientation:landscape), (pointer:coarse) and (max-height:500px) {
-  body:has(#youtubeDock.floating:not([hidden])) #panel {
-    width: min(440px, 100vw - var(--mobile-cover) - 12px - env(safe-area-inset-left));
-  }
-}
 @container (max-width:409px) {
   #activeSource[data-service=preview], #activeSource[data-service=apple] { padding: 0; width: var(--touch,37px) }
   #activeSource:is([data-service=preview],[data-service=apple]) span { display: none }
