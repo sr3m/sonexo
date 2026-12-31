@@ -455,25 +455,28 @@ const loopMotion=(()=>{
   }else if(held){
    // La portada queda en el centro hasta confirmar el audio de destino.
    if(streaming&&arriving&&!loadingSample&&loopSeed?.id!==currentSample?.id)applyGain(0);
-   return;
   }
   if(!graph?.mounted){project('sync',now);return}
   if(offscreen()){deferred=true;project('sync',now);return}
   const personal=typeof personalLoop!=='undefined'&&personalLoop;
-  const following=!personal&&!graph.atlas&&loopOn&&loopSeed?.id===cur.id&&cur.t&&currentSample?.id===cur.id;
-  const next=following||personal?loopCandidate():queuedNext;
+  const songMap=loopOn&&cur.t&&!graph.atlas&&!graph.disc;
+  const following=songMap&&!personal&&loopSeed?.id===cur.id;
+  // Durante la carga, la pista reservada ya salió de las candidatas.
+  // Si se redibuja el mapa anterior, mantener el enlace con esa pista.
+  const pending=following&&currentSample?.id!==cur.id&&currentSample;
+  const next=pending||(following||personal?loopCandidate():queuedNext);
   // La clave de grabación evita repeticiones, pero puede agrupar varias
-  // ediciones. Señalar solo la que el reproductor va a solicitar.
-  const manual=!!(following&&queuedNext&&next);
-  let index;
-  if(manual)index=graph.records.findIndex(p=>p.v.id===next.id);
+  // ediciones. No marcar la ganadora de otra canción al explorar el mapa.
+  const manual=!!(following&&!pending&&queuedNext&&next);
+  let index=songMap?-1:undefined;
+  if(manual||pending)index=graph.records.findIndex(p=>p.v.id===next.id);
   else if(following)index=next?graph.bands[0].find(i=>graph.records[i].v.id===next.id)??-1:-1;
   const tip=next?tr('Siguiente · ','Next · ')+next.title+' · '+next.artist:loopOn?tr('Siguiente','Next'):streaming?tr('Canción siguiente','Next song'):tr('Fragmento siguiente','Next preview');
   const button=$('nextAudio');
   if(button.title!==tip){button.title=tip;button.setAttribute('aria-label',tip)}
   // Una pista externa a la selección (p. ej. en un mapa acústico) usa
   // la miniatura del centro sin introducir otra escala en la comparación.
-  const pin=index===-1?next:null;
+  const pin=following&&index===-1?next:null;
   if(graph.loopIndex!==index||!!graph.manualNext!==manual||graph.loopPin?.v.id!==pin?.id){
    graph.loopIndex=index;graph.manualNext=manual;
    graph.loopPin=pin?{...match(cur,pin),parent:-1,depth:0}:null;
@@ -486,7 +489,7 @@ const loopMotion=(()=>{
   // también alimenta el historial, las letras y las mezclas del usuario.
   if(branchFrame){cancelAnimationFrame(branchFrame);branchFrame=0}
   const restore=graph.arrival&&(!following||graph.arrival.id!==next?.id);
-  if(restore||next&&index===-1&&!manual&&mode!=='sound'&&graph.arrival?.id!==next.id){
+  if(restore||pin&&!pending&&!manual&&mode!=='sound'&&graph.arrival?.id!==next.id){
    const net=graph;
    branchFrame=requestAnimationFrame(()=>{
     branchFrame=0;

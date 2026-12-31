@@ -294,7 +294,7 @@ const myOrbit=(()=>{
   if($('orbitFlight'))return;
   dismiss();
   orbitFlight(()=>{
-   close();
+   close(false);
    openHome();
   });
  }
@@ -336,7 +336,7 @@ const myOrbit=(()=>{
   open(originView?.kind||'songs',originView);
  };
  function importPlaylist(songs,source='playlist'){
-  if(active())close();
+  if(active())close(false);
   open('songs',null,{songs,source,id:++playlistNumber});
  }
  const queueName=mode=>'orbit:'+mode+(playlist?':yt'+playlist.id:'');
@@ -362,10 +362,10 @@ const myOrbit=(()=>{
    }
   }
   refresh(view,true);idleOrbit.setPersonal(camera);
-  if(loopOn)syncLoop();
+  if(loopOn){syncLoop();nextSongPeek.sync()}
   for(const el of [app,$('player'),$('transportDock'),$('youtubeDock')])observer.observe(el);
  }
- function close(){
+ function close(restoreMap=true){
   if(!active())return;
   if(visiting()&&location.pathname==='/'+playlist.id)history.replaceState(null,'','/');
   playlist=null;
@@ -379,7 +379,8 @@ const myOrbit=(()=>{
   home.setAttribute('aria-expanded','false');$('stage').inert=false;
   ranked=[];groups=[];links=null;radii=[];bonds=[];highlight=-1;highlightMoon=null;syncMapTabs(graph?.disc);idleOrbit.setPersonal(null);
   clearSystem();following=loopFrom=loopTo=null;
-  if(loopOn){syncLoop();loopMotion.project()}
+  // Al navegar a otra vista, el destino actualiza su propio mapa.
+  if(loopOn&&restoreMap)syncMapPlayer();
   explorer3d.restoreBackground();
   if(previousFocus?.isConnected)previousFocus.focus({preventScroll:true});
  }
@@ -517,7 +518,7 @@ const myOrbit=(()=>{
    return detail(row);
   }
   const current=kind;
-  dismiss();close();
+  dismiss();close(false);
   if(current==='albums')return go(row.v);
   enterNetwork(current,row.entity.key,0,current==='artists',row.v);
  }

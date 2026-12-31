@@ -4,6 +4,8 @@
 
 ## Pending changes
 
+## 1.2.2 · 2026-12-31
+
 - **Minor** Preserve the listening level on unmetered players and gently match compatible previews to their measured average loudness.
 - **Minor** Keep YouTube intros audible and crossfade compatible previews in albums and playlists as well as Affinity Loop.
 - **Minor** Keep lyrics above the player and YouTube playing in place while browsing More options and its submenus.
@@ -13,6 +15,7 @@
 - **Minor** Tint the inner glow with the album color, the theme accent at the center and gold on the best match.
 - **Minor** Keep the galaxy and My Orbit moving while browsing menus, adjusting affinity or searching. Pause rotation on direct map contact.
 - **Minor** Let two drifting asteroids collide at random intervals, scatter fragments and rebound at different speeds.
+- **Minor** Follow the gold line when moving from My Orbit to the playing song’s map, including while the next track loads.
 
 ## 1.2.1 · 2026-12-30
 

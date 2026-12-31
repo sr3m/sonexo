@@ -604,6 +604,8 @@ function followPlayback(restored,listenId){
  const from=loopSeed;
  loopMotion.begin();
  confirmLoopPlayback(currentSample);
+ // El recorrido personal puede llegar al mapa abierto sin que se redibuje.
+ if(personalLoop&&!myOrbit.active&&cur.id===currentSample.id)return syncMapPlayer();
  if(personalLoop)myOrbit.sync();
  else if(cur.id!==currentSample.id&&overlay.hidden&&$('results').hidden)go(currentSample,true,null,false,from?.id===currentSample.id?null:from);
  loopMotion.sync();nextSongPeek.sync();
@@ -614,7 +616,7 @@ const nextSongPeek=(()=>{
  let timer;
  function origin(){
   if(queuedNext)return tr('Elegida por ti','Your pick');
-  if(personalLoop||queueId.startsWith('orbit:'))return tr('Mi Órbita','My Orbit');
+  if(personalLoop)return tr('Mi Órbita','My Orbit');
   return 'Affinity Loop';
  }
  function relationship(from,to){

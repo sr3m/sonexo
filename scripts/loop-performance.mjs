@@ -12,13 +12,19 @@ const layouts=[{width:390,height:844},{width:1440,height:900}];
 
 // This function is injected only into the in-memory test bundle.
 function fixture(){
- let provider,prepared,paints=0;
+ let provider,prepared,delay=false,paints=0;
  const plays=[],paint=paintLiquid;
  paintLiquid=(...args)=>{paints++;paint(...args)};
  Object.assign(youtubePlayback,{
-  play(v,callbacks){provider=callbacks;plays.push(v.id);callbacks.playing()},
+  play(v,callbacks){provider=callbacks;plays.push(v.id);if(!delay)callbacks.playing()},
   prepare(v){prepared=v.id;return true},cancelPreparation(){prepared=null},stop(){provider=null}
  });
+ function highlighted(id){
+  const stars=nodes.querySelectorAll('.node.best .winner'),wires=$('wires').querySelectorAll('.wire.best');
+  return stars.length===1&&wires.length===1&&
+   graph.records[+stars[0].closest('.node').dataset.i].v.id===id&&
+   graph.records[+wires[0].dataset.line].v.id===id&&graph.records[graph.loopIndex]?.v.id===id;
+ }
  window.fixture={
   start(space){
    stopSample();
@@ -34,13 +40,50 @@ function fixture(){
    if(space&&loopCandidate()?.id===best.id)throw Error('Loop repeated the previous listen');
   },
   moving:()=>idleOrbit.moving,
+  fromOrbit(explore,manual){
+   stopSample();plays.length=0;
+   const track=title=>item({id:'fixture-'+title,title,artist:'Sleep Token',year:2023,
+    tracks:[title],profileGenres:['hard rock'],tags:['hard rock','guitarras']},title);
+   const [root,gold,orbit]=(explore?['Take Me Back To Eden','Chokehold','Rain']:
+    ['The Summoning','Are You Really Okay?','Take Me Back To Eden']).map(track);
+   const rows=(a,b)=>[a,b].map((v,i)=>({...match(root,v),score:23-i,linked:true}));
+   if(!explore)go(root,true,null,false,null,true,rows(gold,orbit));
+   saved=[root,orbit];
+   myOrbit.open('songs');
+   $('orbitLoop').click();
+   provider.progress(.6,180);
+   $('peekNext').click();
+   if(prepared!==orbit.id||$('nextSongTitle').textContent!==orbit.title)
+    throw Error('The personal route did not start in My Orbit');
+   addAlbum(gold.a);addAlbum(orbit.a);
+   if(explore)$('playerExplore').click();
+   else myOrbit.close();
+   if(plays.length!==1||plays[0]!==root.id||cur.id!==root.id||playbackFraction!==.6||
+      !highlighted(gold.id)||prepared!==gold.id||$('nextSongTitle').textContent!==gold.title||
+      $('nextSongOrigin').textContent!=='Affinity Loop'||!$('nextAudio').title.includes(gold.title))
+    throw Error('Leaving My Orbit did not transfer playback to the gold line');
+   // The provider is still loading when the old map publishes a different ranking.
+   delay=true;
+   if(manual)$('nextAudio').click();
+   else provider.ended();
+   active=rows(orbit,gold);draw(false);
+   if(!highlighted(gold.id)||plays[1]!==gold.id||currentSample.id!==gold.id)
+    throw Error('The gold line changed before the requested song started');
+   delay=false;provider.playing();
+   if(cur.id!==gold.id)throw Error('The map did not follow confirmed playback');
+   $('prevAudio').click();
+   const next=loopCandidate();
+   if(!next||next.id===gold.id||!highlighted(next.id))throw Error('Missing new route after Previous');
+   $('nextAudio').click();
+   if(plays.at(-1)!==next.id||cur.id!==next.id)throw Error('Forward history overrode the gold line');
+   $('peekNext').click();
+   myOrbit.open('songs');
+   if(!$('nextSongInfo').hidden||!$('peekNext').hidden)throw Error('Map suggestion remained open in My Orbit');
+  },
   transition(){
    const choice=loopCandidate(),next=choice.id,intervals=[];
-   const stars=nodes.querySelectorAll('.node.best .winner'),wires=$('wires').querySelectorAll('.wire.best');
    $('peekNext').click();
-   if(stars.length!==1||wires.length!==1||prepared!==next||
-      graph.records[+stars[0].closest('.node').dataset.i].v.id!==next||
-      graph.records[+wires[0].dataset.line].v.id!==next||graph.records[graph.loopIndex]?.v.id!==next||
+   if(!highlighted(next)||prepared!==next||
       $('nextSongTitle').textContent!==choice.title||$('nextSongArtist').textContent!==choice.artist||
       !$('nextSongAffinity').textContent.includes(mapPercent(graph.records[graph.leader],cur)+'%'))
     throw Error('Loop, the gold star, Up next and video preparation disagree');
@@ -112,6 +155,7 @@ try{
    return route.abort();
   });
   await page.goto(origin+'/#ejemplo=blinding-lights');
+  await page.waitForFunction(()=>!!window.fixture);
   await page.evaluate(space=>window.fixture.start(space),space);
   await page.waitForFunction(()=>window.fixture.moving(),null,{timeout:10000});
   await page.waitForTimeout(1500);
@@ -123,6 +167,7 @@ try{
     result[key]=Math.round((after[key]-before[key])*1000);
   }
   console.log(engine.name(),viewport.width,space?'3D':'2D',result);
+  await page.evaluate(([explore,manual])=>window.fixture.fromOrbit(explore,manual),[space,mobile]);
   assert.deepEqual(errors,[]);
   assert.ok(result.visible>0&&result.paints>0&&result.landed&&result.cleared);
   await page.close();

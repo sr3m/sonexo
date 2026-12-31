@@ -476,9 +476,9 @@ test('Affinity Loop continúa por la rama de mayor afinidad y mueve el mapa una 
  assert.equal(current(),null);assert.equal(calls.length,2);
 });
 
-function orbitPlayer(){
+function orbitPlayer(options={}){
  const myOrbit={active:true,sync(){},played(){},songRoute:()=>route};
- const player=setup({myOrbit});
+ const player=setup({myOrbit,...options});
  const [one,two,three]=player.tracks;
  const route={
   centers:new Set([two.id,one.id]),
@@ -493,6 +493,69 @@ function orbitPlayer(){
  return {...player,myOrbit,outside};
 }
 
+test('Al explorar la canción de Mi Órbita, Siguiente, la precarga y el salto pasan al mapa sin reiniciar el audio',async()=>{
+ for(const manual of [true,false]){
+  const {tracks,graph,playSample,myOrbit,outside,$,redraw,videos,prepared,cancelled,moves}=orbitPlayer({auto:true});
+  const [song,moon]=tracks;
+  await playSample(song);
+  $('playerLoop').onclick();
+  videos[0].cb.progress(.6,180);
+  $('peekNext').onclick();
+  // El mapa puede cambiar de tamaño detrás de Mi Órbita.
+  redraw(graph.records);
+  assert.equal($('nextSongTitle').textContent,moon.title);
+  assert.equal($('nextSongOrigin').textContent,'Mi Órbita');
+  assert.deepEqual(prepared,[moon.id]);
+  myOrbit.active=false;
+  redraw(graph.records);
+  assert.equal($('nextSongTitle').textContent,outside.title);
+  assert.equal($('nextSongOrigin').textContent,'Affinity Loop');
+  assert.deepEqual(prepared,[moon.id,outside.id]);
+  assert.equal(cancelled.length,1);
+  assert.equal($('seek').value,60);
+  assert.equal(videos.length,1);
+  if(manual)$('nextAudio').onclick();
+  else videos[0].cb.ended();
+  await flush();
+  assert.deepEqual(videos.map(video=>video.v),[song,outside]);
+  assert.deepEqual(moves,[[outside.id,song.id]]);
+ }
+});
+
+test('El relevo de Mi Órbita al mapa conserva la pausa, la cola manual y las canciones ya recorridas',async()=>{
+ const {tracks,myOrbit,outside,$,redraw,calls,toggleQueuedNext,loopCandidate,isRunning}=orbitPlayer();
+ const [first,second,pick]=tracks;
+ $('playerLoop').onclick();
+ assert.equal(calls[0].v,second);
+ toggleQueuedNext(first);
+ calls[0].cb.ended();
+ assert.equal(calls[1].v,first);
+ $('toggleAudio').onclick();
+ toggleQueuedNext(pick);
+ myOrbit.active=false;
+ redraw([second,outside].map((v,i)=>({v,depth:0,parent:-1,score:12-i})));
+ assert.equal(loopCandidate(),pick);
+ toggleQueuedNext(pick);
+ assert.equal(loopCandidate(),outside);
+ assert.equal(isRunning(),false);
+ assert.equal(calls.length,2);
+});
+
+test('Al cerrar Mi Órbita sobre otro mapa, el bucle cambia de ruta cuando esa canción empieza a sonar',()=>{
+ const {tracks,myOrbit,outside,$,redraw,graph,calls,loopCandidate}=orbitPlayer();
+ const [center,playing,moon]=tracks;
+ $('playerLoop').onclick();
+ assert.equal(calls[0].v,playing);
+ myOrbit.active=false;
+ redraw(graph.records);
+ assert.equal(loopCandidate(),moon);
+ calls[0].cb.ended();
+ assert.equal(calls[1].v,moon);
+ calls[1].cb.ended();
+ assert.equal(calls[2].v,center);
+ assert.equal(loopCandidate(),outside);
+});
+
 test('Affinity Loop de Mi Órbita sigue los trazos, conserva el historial y termina sin mover el mapa',async()=>{
  const {tracks,playSample,$,calls,current,loopCandidate,moves,finished,messages,isRunning}=orbitPlayer();
  const [one,two,three]=tracks;
@@ -505,12 +568,19 @@ test('Affinity Loop de Mi Órbita sigue los trazos, conserva el historial y term
  assert.equal(current(),three);
  $('prevAudio').onclick();await flush();
  assert.equal(current(),two);
+ // El contorno de Mi Órbita y la ficha ya apuntan a una pista nueva.
+ $('peekNext').onclick();
+ assert.equal(loopCandidate(),one);
+ assert.equal($('nextSongTitle').textContent,one.title);
  $('nextAudio').onclick();await flush();
- assert.equal(current(),three);
+ assert.equal(current(),one);
+ // Agotada la ruta, Siguiente aún puede recuperar el historial.
+ $('prevAudio').onclick();await flush();
+ assert.equal(current(),two);assert.equal(loopCandidate(),undefined);
  $('nextAudio').onclick();await flush();
  assert.equal(current(),one);
  calls.at(-1).cb.ended();await flush();
- assert.deepEqual(calls.map(c=>c.v),[one,two,three,two,three,one]);
+ assert.deepEqual(calls.map(c=>c.v),[one,two,three,two,one,two,one]);
  assert.equal(current(),null);assert(!isRunning());
  assert.equal($('playerLoop').getAttribute('aria-pressed'),'false');
  assert.match(messages.at(-1),/Terminó el recorrido de Mi Órbita/);
