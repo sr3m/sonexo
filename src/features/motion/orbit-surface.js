@@ -135,7 +135,11 @@ function orbitSurface(stars,cloud,mist){
   const sx=w*(.5+.05*x),sy=h*(.5+.04*y);
   const rotation=(10*x+3*y)*Math.PI/180,alpha=.82+.1*Math.sin(t*.12);
   const ready=cloud.naturalWidth;
-  if(width*height<=1650000&&sheet.before){
+  // Con partículas en alta resolución, conservar el cielo lejano en su
+  // propia capa. Sus texturas de 1600 × 960 no ganan detalle al copiarlas
+  // sobre cada fotograma de las conexiones en una pantalla Retina.
+  const separate=width*height<=1650000||app.dataset?.effects?.includes('particles');
+  if(separate&&sheet.before){
    if(backdrop==null){
     try{
      backdrop=document.createElement('canvas');
@@ -149,7 +153,11 @@ function orbitSurface(stars,cloud,mist){
     releaseSky();
     backdrop=false;
    }
-   if(sky&&fitLayer(backdrop,pad,h,width,height))previous=null;
+   if(sky){
+    const scale=Math.min(1,Math.sqrt(1650000/(width*height)));
+    width=Math.floor(width*scale);height=Math.floor(height*scale);
+    if(fitLayer(backdrop,pad,h,width,height))previous=null;
+   }
   }else if(backdrop)releaseSky();
   const last=previous;
   if(!sky||!last||last.ready!==ready||last.w!==w||last.h!==h||

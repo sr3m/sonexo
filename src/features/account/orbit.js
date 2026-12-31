@@ -695,7 +695,17 @@ const myOrbit=(()=>{
   view.style.setProperty('--planet',size+'px');
   view.style.setProperty('--rx',rx+'px');
   view.style.setProperty('--ry',ry+'px');
-  view.primaryRing={rx:rx*scale,ry:ry*scale};
+  // El reloj del compositor da la fase de las lunas sin medir el DOM.
+  view.dustView={w,h:shape.h,planets(){
+   const bodies=[{x,y,r:size/2},{x:sx,y:sy,r:shape.sun/2}];
+   const start=systemPosition().angle;
+   slots.forEach((slot,i)=>{
+    const angle=start+i*2*Math.PI/slots.length;
+    bodies.push({x:x+rx*scale*Math.cos(angle),y:y+ry*scale*Math.sin(angle),
+     r:size*(slot.moon.orbitItem.best ? .25 : .225)});
+   });
+   return bodies;
+  }};
   motion.refreshParticles?.();
   view.querySelector('path').setAttribute('d',path);
   function position(slot,i,radius,angle){
@@ -1226,6 +1236,9 @@ const myOrbit=(()=>{
   // incluso después de desplazar el mapa fuera del centro de la ventana.
   world.style.translate=panX+'px '+panY+'px';
   world.style.transform=ratio===1?'none':'scale('+ratio+')';
+  if(sky.scene.dustBodies){
+   sky.scene.dustX=panX;sky.scene.dustY=panY;sky.scene.dustScale=ratio;
+  }
   if(motion.enabled)motion.move(panX,panY);
   projectOrbitDust(sky.dust,sky.scene,panX,panY,ratio);
  }
@@ -1340,14 +1353,12 @@ const myOrbit=(()=>{
    const minSize=songs?baseSize*(1-(small?.54:.40)*unfold):compact&&far?22:small?29:32;
    return limit(unit*factor*zoom*point.gain,minSize,136);
   }
-  let mainRadius=0;
   const slots=rows.map((row,i)=>{
    const remote=i>=groups.length;
    const angle=phase+(remote?(i-groups.length+.38)*2*Math.PI/extra.length:
     songs?orbitBearing(i,groups.length):i<count?i*2*Math.PI/count:i*2.399963);
    const ring=radii[i]??(i<count ? .85+.35*i/Math.max(1,count-1):outerPoint(i));
    const radius=remote?outer:orbitLane(ring,spread)*(1+unfold*.13);
-   if(!remote&&i<8)mainRadius+=radius;
    const depth=remote?1:Math.floor(Math.sqrt(i/8));
    const onTrack=i<radii.length;
    const movement=planetMotion(time,i,onTrack?0:depth,remote?extra.length:count,cameraTime);
@@ -1373,10 +1384,9 @@ const myOrbit=(()=>{
   // musical iniciado en la vista cercana.
   const overview=songs&&far&&(!tracking||following.centered)&&(!lens||lens.base<=.8);
   sky.scene={x:panX,y:panY,zoom,overview,opening,songCount,moonDetail,batch,time,yaw,pitch,shear,inner,step,depth:links?.depth,edge,phase,rx:scene.rx,ry:scene.ry,projection,view};
-  if(groups.length){
-   const radius=mainRadius*zoom/Math.min(8,groups.length);
-   sky.scene.primaryRing={rx:rx*radius,ry:ry*radius,projection};
-  }
+  // Solo las portadas visibles influyen en el campo disperso. Las ramas
+  // lejanas no aumentan el coste por partícula al abrir una órbita grande.
+  if(groups.length)sky.scene.dustBodies=[{x:0,y:0,r:diameter/2}];
   if(!automatic)motion.refreshParticles?.();
   moveWorld(sky,world);
   if(motion.enabled&&(!automatic||camera.playing))motion.orient(yaw,pitch,zoom);
@@ -1444,6 +1454,7 @@ const myOrbit=(()=>{
     }
    }else if(el.light){el.light.remove();el.light=null}
    const size=sizeOf(i,point);
+   if(sky.scene.dustBodies?.length<25)sky.scene.dustBodies.push({x:px,y:py,r:size/2});
    if(labels||genres)scene.covers.push({x:px,y:py,r:size/2});
    const position='translate('+px.toFixed(2)+'px,'+py.toFixed(2)+'px)';
    const paint=el.paint??={},diameter=size.toFixed(1);

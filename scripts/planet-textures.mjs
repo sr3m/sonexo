@@ -2,45 +2,27 @@
 import sharp from 'sharp';
 import {fileURLToPath} from 'node:url';
 
-let seed=3718;
+let seed=3033072942;
 const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
-const tau=2*Math.PI;
 const clamp=x=>Math.min(1,Math.max(0,x));
 function save(name,data,width,height,quality,alphaQuality){
  return sharp(data,{raw:{width,height,channels:4}}).webp({quality,alphaQuality,effort:6})
   .toFile(fileURLToPath(new URL('../src/assets/'+name+'.webp',import.meta.url)));
 }
 
-// A sheet of 32 small clusters. Interleaving them along the projected
-// guide keeps pinpoints round even when the disk is nearly edge-on.
-const tile=128,width=tile*8,height=tile*4,pixels=Buffer.alloc(width*height*4);
-function star(x,y,strength,radius){
- const color=random()<.24?[255,214,174]:random()<.55?[163,199,255]:[238,241,255];
- const flare=radius>.91;
- const reach=Math.ceil(radius*(flare?7:4));
- for(let j=Math.floor(y)-reach;j<=y+reach;j++)for(let i=Math.floor(x)-reach;i<=x+reach;i++){
-  if(i<0||j<0||i>=width||j>=height)continue;
-  const dx=(i-x)/radius,dy=(j-y)/radius,d=dx*dx+dy*dy;
-  let light=Math.exp(-1.4*d)+.16*Math.exp(-.12*d);
-  if(flare)light+=.48*Math.exp(-.4*Math.sqrt(d)-Math.abs(dx*dy));
-  const a=clamp(light*strength);
-  if(a<.009)continue;
-  const k=(i+width*j)*4,old=pixels[k+3]/255*(1-a),alpha=old+a;
-  for(let c=0;c<3;c++)pixels[k+c]=(pixels[k+c]*old+color[c]*a)/alpha;
-  pixels[k+3]=Math.round(255*alpha);
+// Four single pinpoints with tight cores. The map animates each grain
+// independently and draws the sprite at the display's pixel density.
+const colors=[[237,244,255],[159,202,255],[254,216,169],[200,188,248]];
+const tile=32,width=tile*colors.length,pixels=Buffer.alloc(width*tile*4);
+for(const [t,color] of colors.entries()){
+ for(let y=0;y<tile;y++)for(let x=0;x<tile;x++){
+  const r2=((x+.5-tile/2)**2+(y+.5-tile/2)**2)/(tile/2)**2;
+  const k=4*(x+tile*t+y*width);
+  pixels.set(color,k);
+  pixels[k+3]=Math.round(255*clamp(1.21*Math.exp(-29*r2)+.14*Math.exp(-5*r2)));
  }
 }
-for(let t=0;t<32;t++){
- const count=50+random()*60;
- for(let i=0;i<count;i++){
-  const angle=tau*random(),r=.41*Math.sqrt(1-random()**.49);
-  const x=t%8+.5+r*Math.cos(angle),y=Math.floor(t/8)+.5+r*Math.sin(angle);
-  const light=random()**4;
-  star(x*tile,y*tile,(.32+1.08*light)*(1-.58*r),
-   .46+.46*random()+.42*light);
- }
-}
-await save('planet-dust',pixels,width,height,76,73);
+await save('planet-dust',pixels,width,tile,94,100);
 
 // A shared 3 × 2 sheet of six rocks. Shade the normals of eroded, cratered
 // height fields with a warm key light and a cooler, much fainter rim.

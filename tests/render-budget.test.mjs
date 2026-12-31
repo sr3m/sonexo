@@ -5,6 +5,34 @@ const source=name=>readFileSync(new URL('../src/'+name+'.js',import.meta.url),'u
 const surfaceSource=source('features/motion/idle-orbit').split('const idleOrbit=')[0]+source('features/motion/orbit-surface');
 const levels=Function(surfaceSource+';return orbitDetails')();
 
+test('El brillo solicita una miniatura legible y conserva la imagen si el origen deniega CORS',()=>{
+ const url='https://is1-ssl.mzstatic.com/image/thumb/example/400x400bb.jpg';
+ const document={createElement:()=>({dataset:{},removeAttribute(){this.crossOrigin=null}})};
+ const motion={enabled:true,saving:false},appearance={effects:['planetGlow']};
+ const byId=new Map([['A',{id:'A',cover:url}]]);
+ const {loadArt,noArt}=Function('document','byId','motion','appearance','unique',
+  source('shared/ui')+source('shared/artwork')+';return {loadArt,noArt}')(
+   document,byId,motion,appearance,list=>list);
+ const node={dataset:{art:'A'},append(img){this.img=img}};
+ const load=()=>{
+  loadArt({matches:()=>true,dataset:{depth:'0'},querySelectorAll:()=>[node]});
+  return node.img;
+ };
+ const img=load(),src=img.src;
+ assert.equal(img.crossOrigin,'anonymous');
+ img.onerror();
+ assert.equal(img.crossOrigin,null);
+ assert.equal(img.src,src);
+ assert.equal(noArt.size,0);
+ img.onerror();
+ assert.equal(img.src,url);
+ assert.ok(noArt.has(src));
+ motion.saving=true;
+ assert.equal(load().crossOrigin,undefined);
+ motion.saving=false;appearance.effects=[];
+ assert.equal(load().crossOrigin,undefined);
+});
+
 test('Miniaturas de ramas con respaldo, sin contaminar la portada completa de Media Session',()=>{
  const full='https://is1-ssl.mzstatic.com/image/thumb/album/400x400bb.jpg';
  const a={id:'A',cover:full},byId=new Map([[a.id,a]]);
@@ -384,6 +412,15 @@ test('El cielo transparente deja ver el polvo y se libera al subir la resolució
  assert.equal(renders,beforePhotos+1);
  assert.equal(layers.length,2);
  assert.equal(layers[0].alpha,true);
+ env.app.dataset={effects:'planetGlow particles'};
+ env.graph.w=1943;
+ paint(0,levels.at(-1));
+ const count=renders;
+ paint(0,levels.at(-1));
+ assert.equal(renders,count);
+ assert.equal(layers.length,2);
+ assert.ok(layers[0].width*layers[0].height<=1650000);
+ assert.equal(layers[1].width,3886);
  surface.clear();
  assert.deepEqual([next.width,next.height,layers.length],[0,0,0]);
 });
