@@ -206,7 +206,7 @@ opf += '</manifest><spine toc="ncx">' + ''.join(('<itemref idref="' + f.split('.
 with ZipFile(out, 'w', compression=ZIP_DEFLATED, compresslevel=9) as z:
     z.writestr('mimetype', 'application/epub+zip', compress_type=ZIP_STORED)
     z.writestr('META-INF/container.xml', '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="EPUB/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>')
-    opf = opf.replace('2026-12-28T17:58:00Z', edition['modified']).replace('2026-12-28', edition['modified'][:10]).replace('34b544fbee7715351776eaca4b1c2310545c5908', edition['revision']).replace('revision 34b544f.', 'revision ' + edition['revision'][:7] + '.')
+    opf = opf.replace('2026-12-28T17:58:00Z', edition['modified']).replace('2026-12-28', edition['modified'][:10]).replace('34b544fbee7715351776eaca4b1c2310545c5908', edition['revision'])
     z.writestr('EPUB/content.opf', opf)
     z.writestr('EPUB/toc.ncx', ncx)
     for f in spine:
