@@ -24,7 +24,7 @@ function orbitBudget(compact,saving){
  // ni la geometría mínima sea sostenible. El ahorro arranca a 30 Hz.
  let level=saving?-1:compact?0:1;
  let elapsed=0,frames=0,stable=0,stalls=0,longest=0,trial=false,cooldown=0;
- // El detalle puede subir a 51 fps. Los filtros necesitan dos ventanas
+ // Dejar margen sobre 55 fps antes de subir. Los filtros necesitan dos ventanas
  // completas a 60 Hz y una espera si al activarlos se pierden cuadros.
  let smooth=0,blurRetry=0;
  function dropBlur(){
@@ -33,14 +33,14 @@ function orbitBudget(compact,saving){
  }
  // Recordar el refresco que ya se ha sostenido, sin depender del modelo
  // del dispositivo. Caduca al cambiar de pantalla o entrar en ahorro.
- let target=50,remaining=0;
+ let target=55,remaining=0;
  const retry=new Map();
  function sample(ms,saver){
   blurRetry=Math.max(0,blurRetry-ms);
   if(saver||ms>=32)dropBlur();
   const ceiling=saver?-1:orbitDetails.length-1;
   if(level>ceiling){
-   level=ceiling;target=50;remaining=0;
+   level=ceiling;target=55;remaining=0;
    elapsed=frames=stable=stalls=longest=0;trial=false;
    return;
   }
@@ -62,7 +62,7 @@ function orbitBudget(compact,saving){
   if(level>=0&&stalls<3){
    // A 60 Hz tolerar pequeñas variaciones. En paneles más rápidos,
    // sacrificar detalle si el dibujo vuelve a caer a 60 fps.
-   const observed=fps>=65?60:fps>=59?57:50;
+   const observed=fps>=65?60:fps>=59?57:55;
    if(observed>=target||remaining<=1){
     target=observed;
     remaining=8;
@@ -71,7 +71,7 @@ function orbitBudget(compact,saving){
   // Solo recortar frecuencia si el perfil mínimo queda por debajo de 30.
   // A 20/30 Hz probar el escalón siguiente al sostener la cadencia limitada.
   const slow=level>0?target:level===0?29:24;
-  const fast=level>=0?target:level===-1?26:17;
+  const fast=level>=0?Math.max(57,target):level===-1?26:17;
   // Si falla una subida, duplicar la espera únicamente para ese nivel.
   if(level!==-2&&(stalls>=3||fps<=slow+1e-6)){
    if(trial){
@@ -82,7 +82,7 @@ function orbitBudget(compact,saving){
    }
    level--;
    stable=0;trial=false;
-  }else if(!cooldown&&fps>fast+1e-6){
+  }else if(!cooldown&&fps>fast+1e-6&&(level<0||longest<=45)){
    if(++stable===2){trial=false;retry.delete(level)}
    if(level<ceiling&&stable>=(retry.get(level+1)||2)){
     level++;
@@ -286,6 +286,7 @@ const idleOrbit=(()=>{
     personal.draw();
     // El dibujo puede pasar a las capas de Descubrir en este mismo cuadro.
     if(personal.moonAnimations)return sync();
+    motion.surface?.personalSky?.();
    }else if(graph.disc||graph.atlas){
     if(space)explorer3d.render(true);
    }else if(pendingSeek){

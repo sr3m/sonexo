@@ -33,13 +33,13 @@ test('Auto recalls individual opt-outs, never the performance of another session
  const s=settings();
  assert.deepEqual(s.look.effects,keys);
  assert.deepEqual(s.active(keys),['auto','auto','auto']);
- assert.match(s.panel.html,/Efectos adaptativos.*50 FPS.*Brillo interior.*Partículas.*Asteroides/);
+ assert.match(s.panel.html,/Efectos adaptativos.*57 FPS.*55 FPS.*Brillo interior.*Partículas.*Asteroides/);
  s.select('off','particles');
  s.select('off','planetGlow');
  assert.deepEqual(s.updates,[['planetGlow','asteroids'],['asteroids']]);
  assert.deepEqual(s.storage,{particles:'off',planetGlow:'off'});
  const t=settings('en',s.storage);
- assert.match(t.panel.html,/Adaptive effects.*50 FPS.*Inner glow.*Particles.*Asteroids/);
+ assert.match(t.panel.html,/Adaptive effects.*57 FPS.*55 FPS.*Inner glow.*Particles.*Asteroids/);
  assert.deepEqual(t.active(keys),['off','off','auto']);
  assert.deepEqual(t.look.effects,['asteroids']);
  t.select('auto','particles');

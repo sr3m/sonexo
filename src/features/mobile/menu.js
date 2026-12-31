@@ -1,9 +1,9 @@
 // También conservar el campo al estrechar la ventana con una búsqueda abierta.
 function showSearchField(){
  const header=document.querySelector('header');
+ fitSearchViewport(header);
  header.classList.add('finding');
  $('cancelFind').setAttribute('aria-label',tr('Cancelar','Cancel'));
- fitSearchViewport(header);
 }
 // En iOS y Android el teclado puede reducir solo el área visible. Mover
 // el buscador, sin redimensionar el mapa en cada paso de la animación.
@@ -93,15 +93,19 @@ function setupHeaderHints(){
   if(!rect.width||!rect.height||active.disabled)return hide();
   // La acción puede cambiar de nombre mientras el puntero sigue encima.
   // Se restaura el título más reciente al salir, sin dos avisos a la vez.
-  if(anchor.title){originalTitle=anchor.title;anchor.removeAttribute('title')}
+  if(anchor.title){
+   originalTitle=anchor.title;anchor.removeAttribute('title');
+   // Quitar el título nativo no requiere volver a medir la etiqueta.
+   observer.takeRecords?.();
+  }
   const mode=['albums','songs','genres','artists'].includes(active.id);
   const label=mode?active.textContent:active.getAttribute('aria-label')||active.textContent;
   if(!label.trim())return hide();
-  hint.textContent=label.trim();
-  hint.hidden=false;
-  const x=rect.left+(rect.width-hint.offsetWidth)/2;
-  hint.style.left=Math.round(limit(x,8,window.innerWidth-hint.offsetWidth-8))+'px';
+  if(hint.textContent!==label.trim())hint.textContent=label.trim();
+  if(hint.hidden)hint.hidden=false;
+  const width=hint.offsetWidth,x=rect.left+(rect.width-width)/2;
   const y=rect.bottom>window.innerHeight/2?rect.top-hint.offsetHeight-8:rect.bottom+8;
+  hint.style.left=Math.round(limit(x,8,window.innerWidth-width-8))+'px';
   hint.style.top=Math.round(limit(y,8,window.innerHeight-hint.offsetHeight-8))+'px';
  }
  function show(control,brief=false){

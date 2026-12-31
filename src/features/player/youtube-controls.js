@@ -86,6 +86,7 @@ async function showVideoOptions(v,version,offer,refresh=false){
   if(currentSample?.id===v.id&&queue[position])playAt(position,1,false,true);
   else playOnYouTube(v);
  }
+ if(box.firstElementChild)box.scrollTop=0;
  box.innerHTML='<p class="note">'+tr('Buscando videos…','Finding videos…')+'</p>';
  box.onclick=null;
  let options=[];
@@ -106,7 +107,6 @@ async function showVideoOptions(v,version,offer,refresh=false){
  const order=new Map(options.map((row,i)=>[row.id,i+1]));
  options=options.slice().sort((a,b)=>Number(failed.has(a.id))-Number(failed.has(b.id)));
  const current=streaming===youtubePlayback?youtubePlayback.url:'';
- box.scrollTop=0;
  const count=options.length;
  const label=count&&!offer?'<p class="optionCount">'+count+tr(count===1?' video disponible':' videos encontrados',count===1?' video available':' videos found')+'</p>':'';
  box.innerHTML=warning+label+(options.length?options.map(({id,title,channel,url},i)=>{

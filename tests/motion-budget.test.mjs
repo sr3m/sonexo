@@ -367,13 +367,28 @@ test('The sky keeps its texture on large or persistently slow displays and adapt
  sample(690);
  assert(calm());
  Object.assign(f.window,{innerWidth:1100,innerHeight:800});
+ f.window.emit('resize');
  f.motion.refresh();assert(!calm());
  Object.assign(f.window,{innerWidth:1920,innerHeight:1080});
+ f.window.emit('resize');
  f.motion.refresh();assert(calm());
  assert(f.lights.size>0);
 });
 
 const effectBudget=Function(source.split('const motion=')[0]+';return effectBudget')();
+test('Map refreshes reuse the viewport until a resize or a return from the background',()=>{
+ const {window,motion,document}=fixture();
+ let reads=0;
+ Object.defineProperty(window,'innerWidth',{get(){reads++;return 1920}});
+ for(let i=0;i<5;i++)motion.refresh();
+ assert.equal(reads,0);
+ window.emit('resize');
+ motion.refresh();
+ assert.equal(reads,1);
+ document.hidden=true;document.emit('visibilitychange');
+ document.hidden=false;document.emit('visibilitychange');
+ assert.equal(reads,2);
+});
 const allEffects=['planetGlow','particles','asteroids'];
 function performanceRun(){
  const changes=[];
@@ -387,24 +402,27 @@ function performanceRun(){
  return {budget,changes,step};
 }
 
-test('Only sustained rates above 50 FPS earn one effect at a time, even at 120 Hz',()=>{
+test('Effects need headroom above 57 FPS and fall back at 55, even after a fast display',()=>{
  const {budget,changes,step}=performanceRun();
- step(50,270);
+ step(55,250);
+ step(57,156);
  step(60,54);
  step(40,36);
- step(51,46);
+ step(58,53);
  budget.pause();
  step(120,215);
  assert.deepEqual(changes,[]);
  step(120,1);
  assert.deepEqual(changes,[['planetGlow']]);
- step(51,92);
+ step(56,153);
+ assert.equal(changes.length,1);
+ step(58,106);
  assert.deepEqual(changes.at(-1),['planetGlow','particles']);
  step(60,108);
  assert.deepEqual(changes.at(-1),allEffects);
  step(60,216);
  assert.equal(changes.length,3);
- step(50,45);
+ step(55,50);
  assert.deepEqual(changes.at(-1),['planetGlow','particles']);
  step(60,432);
  assert.equal(changes.length,4);
@@ -422,8 +440,8 @@ test('Opting out removes only that effect. Returning to Auto and stutters both r
  assert.deepEqual(changes.at(-1),['asteroids']);
  budget.allow(allEffects);
  step(60,54);
- step(10,1);
- step(60,102);
+ step(20,1);
+ step(60,105);
  assert.equal(changes.length,3);
  step(60,54);
  assert.deepEqual(changes.at(-1),['asteroids','planetGlow']);

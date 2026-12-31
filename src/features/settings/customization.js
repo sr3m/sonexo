@@ -11,8 +11,8 @@ export default function customization({title,tr,anchor,panel,showPanel,choices,p
    '</div><small role="status"></small></div>';
  }
  const effects='<section class="mapEffects"><h3>'+tr('Efectos adaptativos','Adaptive effects')+'</h3><p>'+
-  tr('Empiezan apagados. En Auto se activan uno a uno si el mapa mantiene más de 50 FPS y se retiran si pierde fluidez.',
-   'Effects start off. Auto adds them one at a time when the map stays above 50 FPS and removes them if it slows down.')+'</p>'+
+  tr('Empiezan apagados. En Auto se activan uno a uno al superar los 57 FPS de forma estable y se retiran si el mapa baja a 55 FPS o menos.',
+   'Effects start off. Auto adds them one at a time above a steady 57 FPS and removes them if the map drops to 55 FPS or below.')+'</p>'+
   controls('planetGlow',tr('Brillo interior','Inner glow'))+controls('particles',tr('Partículas','Particles'))+
   controls('asteroids',tr('Asteroides','Asteroids'))+'</section>';
  const credits='<div class="skyCredits">'+

@@ -4,6 +4,9 @@
 
 ## Pending changes
 
+- **Minor** Target more than 55 FPS by adapting map detail and effects, reusing the sky and avoiding repeated layout work.
+- **Minor** Load the catalog in parallel, defer TV receiver styles and keep the player steady when both audio sources fail.
+
 ## 1.2.2 · 2026-12-31
 
 - **Minor** Preserve the listening level on unmetered players and gently match compatible previews to their measured average loudness.

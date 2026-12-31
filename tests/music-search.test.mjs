@@ -48,7 +48,7 @@ function setup(reply=()=>({results:[]}),device={userAgent:'iPhone'},store=new Ma
   }
  };
  const api=spanishModule(...Object.keys(env),source+
-  '\nreturn {searchApple,apple,addAlbum,get options(){return options}}')(...Object.values(env));
+  '\nreturn {searchApple,apple,addAlbum,closeSearch,homeChart,get options(){return options}}')(...Object.values(env));
  const find=term=>{$('query').value=term;$('query').input()};
  const enter=()=>$('query').onkeydown({key:'Enter',preventDefault:noop});
  function run(){
@@ -153,6 +153,37 @@ test('El buscador vacío ofrece el Top global en orden aunque se hayan abierto v
  assert.deepEqual(requests,[]);
  assert.deepEqual(searches,[]);
  assert.equal(store.has('sonexo.v1.recentSearches'),false);
+});
+
+test('El Top solo prepara la página solicitada y no mide la lista recién abierta para desplazarla',()=>{
+ const {$,api}=setup();
+ let reads=0,writes=0,scroll=0;
+ const entry=api.homeChart.tracks[26],artist=entry.artist;
+ Object.defineProperty(entry,'artist',{get(){reads++;return artist}});
+ Object.defineProperty($('matches'),'scrollTop',{get:()=>scroll,set(value){writes++;scroll=value}});
+ $('results').hidden=true;
+ $('query').onclick();
+ assert.equal(reads,0);
+ assert.equal(writes,0);
+ $('moreResults').onclick();
+ assert.ok(reads>0);
+ assert.equal(api.options.length,40);
+ scroll=350;
+ api.closeSearch();
+ assert.equal(scroll,0);
+ $('query').onclick();
+ assert.equal(writes,1);
+});
+
+test('Una canción del Top fuera de la primera página se puede buscar sin esperar a la red',()=>{
+ const {find,api,requests}=setup();
+ const {song}=api.homeChart.tracks.slice(20).find(entry=>entry.song);
+ Object.assign(song,{trackName:'Órbita invisible',collectionId:987654321,collectionName:'Otra órbita',artistName:'Sol de prueba'});
+ find('');
+ assert.equal(api.options.length,20);
+ find('Órbita invisible');
+ assert.ok(api.options.some(v=>v.t==='Órbita invisible'));
+ assert.deepEqual(requests,[]);
 });
 
 test('Una sola canción elegida ya reemplaza el Top, se ordena al repetir y puede borrarse',()=>{

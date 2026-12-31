@@ -1,6 +1,7 @@
 const query=$('query'),results=$('results'),matches=$('matches');
 const searchPageSize=20,recentSearchLimit=10;
 let options=[],index=-1,job=0,later,pending=false,enterAfterSearch=false,displayedJob=-1,lastRows='';
+let searchChart,preparedTracks=0;
 // El historial del mapa incluye el inicio automático y la navegación.
 // Aquí solo cuentan las canciones elegidas tras escribir una consulta.
 let recentSearches;
@@ -25,7 +26,7 @@ function showSearchStart(){
  const hint=tr('Pega un enlace de Sonexo o una playlist de YouTube','Paste a Sonexo link or a YouTube playlist');
  const songs=searchedSongs();
  if(!songs.length){
-  display(chartSearchSongs(),tr('Top 50 global de Spotify','Spotify Global Top 50')+' · '+chartDate(homeChart.date),hint,'','chart');
+  display(homeChart.tracks,tr('Top 50 global de Spotify','Spotify Global Top 50')+' · '+chartDate(homeChart.date),hint,'','chart');
   return;
  }
  display(songs,tr('Búsquedas recientes','Recent searches'),hint,tr('Borrar búsquedas recientes','Clear recent searches'));
@@ -36,6 +37,12 @@ function syncInput(){
  query.setAttribute('aria-expanded',String(!results.hidden));query.removeAttribute('aria-activedescendant');
 }
 function closeSearch(clear=false){
+ // Reiniciar mientras la lista aún tiene geometría. Al abrirla otra vez
+ // no obligar al navegador a medir veinte filas recién insertadas.
+ if(!results.hidden){
+  if(matches.scrollTop)matches.scrollTop=0;
+  if(results.scrollTop)results.scrollTop=0;
+ }
  job++;clearTimeout(later);lastRows='';pending=false;enterAfterSearch=false;results.hidden=true;
  document.querySelector('header').classList.remove('finding','shortSearch');
  if(clear)query.value='';index=-1;syncInput();
@@ -67,7 +74,7 @@ function display(vs,caption,info='',extra='',mode='music'){
  displayedJob=job;
  const previous=refresh&&options[index]?.id;
  const opening=results.hidden,scroll=opening?0:matches.scrollTop;
- const resetPanel=!refresh&&(opening||results.scrollTop);
+ const resetPanel=!refresh&&!opening&&results.scrollTop;
  const all=mode==='music'?chart(vs):vs;
  if(mode==='music'){
   const artist=artistMatch(all,query.value.trim().slice(0,140));
@@ -76,6 +83,11 @@ function display(vs,caption,info='',extra='',mode='music'){
  const count=mode==='network'?all.length:Math.min(all.length,Math.max(searchPageSize,refresh?options.length:0));
  function page(start,end){
   const rows=all.slice(start,end);
+  if(mode==='chart'){
+   if(searchChart!==all){searchChart=all;preparedTracks=0}
+   preparedTracks=Math.max(preparedTracks,start+rows.length);
+   return chartSearchSongs(rows);
+  }
   return mode==='music'?rows.map(searchItem):rows;
  }
  options=page(0,count);results.hidden=false;syncInput();
@@ -113,7 +125,7 @@ function display(vs,caption,info='',extra='',mode='music'){
  if(refresh){
   if(!reuse&&scroll)matches.scrollTop=scroll;
  }else{
-  if(opening||scroll)matches.scrollTop=0;
+  if(scroll)matches.scrollTop=0;
   if(resetPanel)results.scrollTop=0;
  }
  if(previous){const idx=options.findIndex(x=>x.id===previous);if(idx!==-1)highlight(idx)}
@@ -292,6 +304,9 @@ function search(force=''){
  if(/^https?:\/\/\S+[?&]list=/i.test(query.value.trim()))return display([],tr('Pega un enlace válido de una playlist de YouTube.','Paste a valid YouTube playlist link.'),'','','playlist');
  if(graph?.atlas)return searchNetwork(graph.atlas,term,current);
  if(!q)return showSearchStart();
+ // Al escribir por primera vez, incluir también los temas del Top que
+ // todavía no se han mostrado. Solo se consulta el catálogo local.
+ while(searchChart&&preparedTracks<searchChart.length)chartTrack(searchChart[preparedTracks++]);
  const parsed=musicQuery(term),base=localCandidates(parsed);
  if(q.length<2&&!force){display(base,base.length?tr('En Sonexo','On Sonexo'):tr('Escribe al menos dos letras para buscar en línea.','Type at least two letters to search online.'));return}
  const dead=()=>current!==job||results.hidden;

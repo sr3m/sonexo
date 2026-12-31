@@ -880,7 +880,7 @@ test('Discover hands the camera to the browser without leaving a pending frame',
  assert.equal(view.draws,2,'Volver de Descubrir debe mover la cámara sin otra espera');
 });
 
-for(const space of [false,true])test('El mapa '+(space?'3D':'2D')+' supera el límite inicial del teléfono y regula el detalle alrededor de 50 fps',()=>{
+for(const space of [false,true])test('El mapa '+(space?'3D':'2D')+' reserva margen antes de aumentar el detalle por encima de 55 fps',()=>{
  const {env,orbit,step,classes,events}=setup(space);
  env.motion.lightweight=true;
  env.graph.w=390;
@@ -888,9 +888,10 @@ for(const space of [false,true])test('El mapa '+(space?'3D':'2D')+' supera el l�
  const pixels=()=>env.motion.orbitDetail.pixels;
  orbit.sync();step(5000);
  assert.equal(pixels(),820000);
- frames(200,50);
+ frames(210,55);
+ frames(215,57);
  assert.equal(pixels(),820000);
- frames(280,51);
+ frames(352,58);
  assert.equal(pixels(),12000000);
  assert(!classes.has('orbitLite'));
  step(200);frames(100,60);

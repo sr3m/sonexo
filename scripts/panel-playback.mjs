@@ -99,6 +99,42 @@ async function check(browser,width,height,touch){
  await page.close();
  console.log(browser.browserType().name(),width,height,'passed');
 }
+// Keep the preview pending until we have measured the layout. Both
+// providers fail locally and no audio or video is requested from them.
+async function checkUnavailable(browser,width,height){
+ const page=await browser.newPage({viewport:{width,height},hasTouch:true,isMobile:true,
+  serviceWorkers:'block',reducedMotion:'reduce'});
+ const errors=[];
+ page.on('pageerror',error=>errors.push(error.message));
+ page.setDefaultTimeout(6000);
+ await page.context().route('**/*',routeLocal);
+ await page.addInitScript(()=>{
+  let fail;
+  const pending=new Promise(resolve=>{fail=resolve});
+  Object.defineProperty(HTMLAudioElement.prototype,'src',{writable:true,value:''});
+  HTMLAudioElement.prototype.play=async function(){
+   window.failPreview=fail;
+   await pending;
+   throw new DOMException('Unavailable','NotSupportedError');
+  };
+ });
+ await page.goto(origin+'/#ejemplo=blinding-lights');
+ await page.locator('#playYouTube').evaluate(el=>el.click());
+ await page.waitForFunction(()=>window.failPreview!==undefined);
+ const boxes=()=>page.evaluate(()=>['main','#player','#playerArt','#toggleAudio'].map(selector=>{
+  const {x,y,width,height}=document.querySelector(selector).getBoundingClientRect();
+  return [x,y,width,height];
+ }));
+ const before=await boxes();
+ await page.evaluate(()=>window.failPreview());
+ await page.locator('#youtubeFrame.videoChoices button').first().waitFor();
+ assert.deepEqual(await boxes(),before,'Alternatives shifted the stage or controls');
+ const tray=await page.locator('#youtubeDock').boundingBox();
+ assert.ok(tray.y>=0&&tray.y+tray.height<=before[1][1]);
+ assert.deepEqual(errors,[]);
+ await page.close();
+ console.log(browser.browserType().name(),width,height,'unavailable sources passed');
+}
 for(const engine of [chromium,webkit]){
  const browser=await engine.launch();
  try{
@@ -106,5 +142,7 @@ for(const engine of [chromium,webkit]){
   await check(browser,844,390,false);
   await check(browser,820,1180,true);
   await check(browser,390,844,true);
+  await checkUnavailable(browser,390,844);
+  await checkUnavailable(browser,320,568);
  }finally{await browser.close()}
 }

@@ -140,7 +140,9 @@ function effectBudget(render){
   frames++;
   if(elapsed<900-1e-6)return;
   const fps=1000*frames/elapsed;
-  const slow=fps<=50+1e-6;
+  // Conservar el estado entre 55 y 57 para no encender y apagar la
+  // misma capa con fluctuaciones pequeñas al abrir o cerrar un panel.
+  const slow=fps<=55+1e-6;
   const settled=slow?!live.length:live.length===eligible.length;
   if(slow){
    if(live.length){
@@ -148,7 +150,7 @@ function effectBudget(render){
     wait=7000;
    }
    stable=0;
-  }else if(ready&&!wait&&longest<=45&&!settled){
+  }else if(ready&&!wait&&fps>57+1e-6&&longest<=45&&!settled){
    if(++stable===2){
     apply([...live,eligible.find(name=>!live.includes(name))]);
     stable=0;
@@ -168,6 +170,15 @@ const motion=(()=>{
  const saving=()=>!!(lowPower||device.connection?.saveData||reducedData?.matches);
  const limited=device.deviceMemory<=2||device.hardwareConcurrency<=2;
  const compact=()=>saving()||compactView?.matches||limited;
+ // Leer el visor tras mover las portadas obliga al navegador a recalcular
+ // el mapa entero. Compartir las dimensiones hasta el próximo cambio.
+ const viewport={};
+ function readViewport(){
+  viewport.innerWidth=window.innerWidth;
+  viewport.innerHeight=window.innerHeight;
+  viewport.devicePixelRatio=window.devicePixelRatio;
+ }
+ readViewport();
  const background=document.createElement('div');
  background.className='soundscape';
  background.setAttribute('aria-hidden','true');
@@ -249,7 +260,7 @@ const motion=(()=>{
   });
   observer.observe(document.documentElement,{attributeFilter:['data-theme']});
  }else loadSky();
- const surface=typeof orbitSurface==='function'?orbitSurface(stars,nebula,fog):null;
+ const surface=typeof orbitSurface==='function'?orbitSurface(stars,nebula,fog,viewport):null;
  stage.append(mist);
  // El fondo lejano recorre menos distancia que las portadas. Usar senos
  // evita saltos al completar una vuelta y mantiene los márgenes acotados.
@@ -393,7 +404,7 @@ const motion=(()=>{
   app.classList.toggle('songPulse',animate&&!limited);
   app.classList.toggle('skyMotion',animate);
   app.classList.toggle('drifting',animate&&!lightweight);
-  const area=(window.innerWidth||0)*(window.innerHeight||0);
+  const area=(viewport.innerWidth||0)*(viewport.innerHeight||0);
   if(area!==skyArea||limited){
    skyArea=area;
    slowTicks=0;
@@ -513,9 +524,10 @@ const motion=(()=>{
   releaseSeekBar();
   idleOrbit.releaseHeld();
  }
- let landscape=window.innerWidth>window.innerHeight;
+ let landscape=viewport.innerWidth>viewport.innerHeight;
  window.addEventListener('resize',()=>{
-  const next=window.innerWidth>window.innerHeight;
+  readViewport();
+  const next=viewport.innerWidth>viewport.innerHeight;
   if(next!==landscape){landscape=next;interruptGestures()}
  });
  window.addEventListener('orientationchange',interruptGestures);
@@ -523,6 +535,7 @@ const motion=(()=>{
   const hidden=away||frozen||nativeCovered||!!document.hidden;
   if(hidden===backgrounded)return;
   backgrounded=hidden;
+  if(!hidden)readViewport();
   app.classList.toggle('backgrounded',hidden);
   visibility();
   // Suspender solo el dibujo. El proveedor, PiP y el reloj de la canción
