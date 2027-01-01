@@ -139,7 +139,12 @@ function orbitFlight(arrive,route='return'){
  if(!ctx||!scene.showModal)return arrive();
  const w=innerWidth,h=innerHeight,size=Math.min(w,h);
  const compact=motion.lightweight||local&&w*h>1600000;
- const scale=Math.min(devicePixelRatio,1.7,4096/Math.max(w,h),Math.sqrt((motion.limited?720000:compact?960000:1600000)/(w*h)));
+ const cacheSky=entering&&!motion.lightweight&&w*h>1000000;
+ // The entry paints several full-screen layers while the next map mounts.
+ // Bound the effect buffer independently of the device's text and covers.
+ const pixels=entering?(motion.limited?280000:motion.lightweight?400000:640000):
+  motion.limited?720000:compact?960000:1600000;
+ const scale=Math.min(devicePixelRatio,1.7,4096/Math.max(w,h),Math.sqrt(pixels/(w*h)));
  canvas.width=w*scale;canvas.height=h*scale;ctx.scale(scale,scale);
  const {field,galaxy,glow,blackHole,lens,passage,impulse}=flightSky(ctx,w,h,compact);
  const span=(t,a,b)=>Math.max(0,Math.min(1,(t-a)/(b-a)));
@@ -165,7 +170,7 @@ function orbitFlight(arrive,route='return'){
  const duration=entering?1980:leaving?2400:returning?4100:3540;
  const settleTime=local?420:660;
  const ignitionAt=.205,waveEnd=.43,focusAt=.47;
- let nextFrame=0;
+ let nextFrame=0,previous,step,period=1000/60;
  let frame,start,done=false,landed=false,destination,target,points,readyAt;
  function transfer(){
   if(landed)return;
@@ -188,6 +193,13 @@ function orbitFlight(arrive,route='return'){
   destination.classList.add('landing');
  }
  function measureArrival(){
+  // The first orbit projection already knows the on-screen coordinates.
+  // Do not force layout on every new button while thumbnails are loading.
+  const arrival=entering&&$('orbitSky')?.scene?.arrival;
+  if(arrival){
+   target=arrival.sun;points=arrival.points;
+   return;
+  }
   target=center($('orbitSun'));
   points=covers();
  }
@@ -200,7 +212,8 @@ function orbitFlight(arrive,route='return'){
   destination?.classList.remove('landing');
   destination?.style.removeProperty('--flight-focus');
   departure.classList.remove('falling','launching');
-  document.body.classList.remove('inFlight','flightArrived');
+  document.body.classList.remove('inFlight','flightArrived','flightEntering');
+  if(cacheSky)motion.surface?.clear?.();
   motion.setFlight?.(false);
   scene.close();scene.remove();canvas.width=canvas.height=0;
   if(typeof idleOrbit!=='undefined')idleOrbit.sync();
@@ -282,12 +295,14 @@ function orbitFlight(arrive,route='return'){
   const {x,y}=target;
   const reveal=returning?ease(t,.745,.84):ease(t,.69,.84);
   // Punch through the lens to the real solar textures before revealing the UI.
-  ctx.save();ctx.globalCompositeOperation='destination-out';
-  if(!returning)glow(x,y,target.r*(1+reveal*5),'#ffffff',ease(t,.64,.74));
-  ctx.globalAlpha=reveal;ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);ctx.restore();
+  if(reveal<1){
+   ctx.save();ctx.globalCompositeOperation='destination-out';
+   if(!returning)glow(x,y,target.r*(1+reveal*5),'#ffffff',ease(t,.64,.74));
+   ctx.globalAlpha=reveal;ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);ctx.restore();
+  }
   if(t<.70)return;
   const settled=readyAt===undefined?0:ease(now-readyAt,0,settleTime);
-  destination.style.setProperty('--flight-focus',String(leaving?ease(t,.74,.86):settled));
+  if(!entering)destination.style.setProperty('--flight-focus',String(leaving?ease(t,.74,.86):settled));
   ctx.save();ctx.globalCompositeOperation='lighter';
   for(const [i,p] of points.entries()){
    const appear=ease(t,.70+(i%6)*.009,.845);
@@ -311,6 +326,20 @@ function orbitFlight(arrive,route='return'){
   }
   if(interval)nextFrame=(!nextFrame||now-nextFrame>interval?now:nextFrame)+interval;
   start??=now;
+  // Composite the stationary sky once behind the translucent launch.
+  if(cacheSky&&now-start<400)motion.surface?.personalSky?.(true);
+  // Discard the excess of a late frame. Filter short/long pairs as well,
+  // so a rushed callback after a stall cannot nearly stop the ship.
+  if(entering&&!interval&&readyAt===undefined){
+   if(previous!==undefined){
+    const gap=now-previous;
+    period+=.12*(Math.min(gap,50)-period);
+    const advance=Math.min(gap,Math.max(20,period*1.1));
+    step=step===undefined?advance:step+(advance-step)*.35;
+    start+=gap-step;
+   }
+   previous=now;
+  }
   const t=Math.min(1,(now-start)/duration);
   // Let the halo clear the screen before mounting the destination. Give
   // layout a few frames before the camera needs the Sun and cover positions.
@@ -327,13 +356,13 @@ function orbitFlight(arrive,route='return'){
   }
   if(readyAt!==undefined&&now-readyAt>=settleTime)return finish();
   // Outbound frames paint the whole sky opaquely once the map fades.
-  if(returning||t<ignitionAt)ctx.clearRect(0,0,w,h);
+  if(returning||t<ignitionAt||t>=.84)ctx.clearRect(0,0,w,h);
   if(!returning&&t<.84)outbound(t);
   else if(returning&&t<.60)inward(t);
-  else{
+  else if(t<.84){
    transfer();
    ctx.fillStyle='#050612';ctx.fillRect(0,0,w,h);
-  }
+  }else transfer();
   if(returning&&t>.425&&t<.84)crossing(t);
   if(landed&&t>=.64)landing(t,now);
   scene.children[1].style.opacity=String(ease(t,0,.08)*(1-(returning?ease(t,.52,.69):ease(t,.185,.302))));
@@ -348,8 +377,10 @@ function orbitFlight(arrive,route='return'){
  document.addEventListener('visibilitychange',finish);
  window.addEventListener('resize',finish);
  document.body.classList.add('inFlight');
+ if(entering)document.body.classList.add('flightEntering');
  motion.setFlight?.(true);
  if(typeof idleOrbit!=='undefined')idleOrbit.sync();
+ if(cacheSky)motion.surface?.personalSky?.(true);
  document.body.append(scene);scene.showModal();
  if(returning)$('orbitWorld').classList.add('falling');
  else if(!entering)departure.classList.add('launching');

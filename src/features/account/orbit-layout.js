@@ -169,7 +169,8 @@ function orbitMoonDetail(zoom,total){
 
 // Reservar dos ventanas de portadas al nivel inicial. Los sistemas
 // próximos al centro y las canciones activas tienen prioridad adicional.
-function orbitCoverLimit(zoom,total,small){
+function orbitCoverLimit(zoom,total,small,zooming=false){
+ if(zooming)return Math.min(total,orbitWindowSize);
  if(zoom>1.05)return total;
  const windows=small&&orbitMoonDetail(zoom,total)===0?1:2;
  return Math.min(total,orbitWindowSize*windows);
@@ -349,7 +350,7 @@ function orbitDust(compact,curved=false){
 // cabe en ese margen, el pellizco puede reutilizar la proyección anterior.
 function orbitPreviewFits(scene,zoom,x,y,w,h){
  if(!scene)return false;
- if(scene.songCount&&orbitMoonDetail(zoom,scene.songCount)!==scene.moonDetail)return false;
+ if(scene.songCount&&!scene.zooming&&orbitMoonDetail(zoom,scene.songCount)!==scene.moonDetail)return false;
  // En la apertura también cambia el radio de las órbitas interiores.
  // Limitar la reutilización para que el despliegue siga al pellizco.
  if(scene.opening){
@@ -360,13 +361,6 @@ function orbitPreviewFits(scene,zoom,x,y,w,h){
  const margin=24*ratio;
  const fits=(offset,span)=>Math.abs(offset)+Math.max(0,1-ratio)*span/2<=margin;
  return fits(x-scene.x*ratio,w)&&fits(y-scene.y*ratio,h);
-}
-
-// En el zoom musical, reutilizar solo desplazamientos angulares pequeños.
-// Al detener el zoom se vuelve a proyectar incluso en el mismo nivel.
-function orbitOpeningFrame(scene,zoom,time,yaw,pitch){
- return !!scene?.opening&&scene.zoom!==zoom&&Math.abs(time-scene.time)<.045&&
-  Math.abs(yaw-scene.yaw)+Math.abs(pitch-scene.pitch)<.004;
 }
 
 // El reloj de la cámara mueve los controles y sus curvas juntos.
@@ -402,8 +396,8 @@ function projectOrbitDust(dust,scene,panX,panY,ratio=1){
 }
 
 // Conservar la capa al acercarse para reutilizarla al volver a Descubrir.
-function orbitAtmosphere(sky,planets,zoom,motion,simple=false,world=null){
- const level=Math.round(16*orbitReveal(zoom,.91,.36));
+function orbitAtmosphere(sky,planets,zoom,motion,simple=false,world=null,deferDust=false){
+ const level=deferDust?0:Math.round(16*orbitReveal(zoom,.91,.36));
  const limited=motion.limited||simple;
  const compact=limited||motion.lightweight;
  const focus=limited||level<5?0:level<12?1:2;
@@ -429,10 +423,10 @@ function orbitAtmosphere(sky,planets,zoom,motion,simple=false,world=null){
 
 // Una sola ruta para las lunas pequeñas. Los centros conservan el
 // acceso por teclado a sus ramas y la reproducción tiene prioridad.
-function orbitAsDot(spot,zoom,lean,inspecting,current,next,simplified=false){
+function orbitAsDot(spot,zoom,lean,inspecting,current,next,simplified=false,zooming=false){
  const {row,local,width}=spot;
- return !inspecting&&!row.best&&row.key!==current&&row.key!==next&&(local||!!row.satellite)&&
-  (simplified||zoom<=(lean?.68:.52)&&width<=(lean?16:13));
+ if(inspecting||row.best||row.key===current||row.key===next)return false;
+ return zooming||(local||!!row.satellite)&&(simplified||zoom<=(lean?.68:.52)&&width<=(lean?16:13));
 }
 
 function orbitNearestDot(points,x,y){

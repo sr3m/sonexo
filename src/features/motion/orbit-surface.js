@@ -162,8 +162,8 @@ function orbitSurface(stars,cloud,mist,viewport=window){
   sky.fillStyle=bg;sky.fillRect(0,0,w,h);
   sky.restore();
  }
- function paintSky(w,h,width,height,pad,t,x,y,palette){
-  const calm=app.classList.contains('calmSky');
+ function paintSky(w,h,width,height,pad,t,x,y,palette,still=false){
+  const calm=still||app.classList.contains('calmSky');
   if(calm){
    t=x=y=0;
    if(!mask&&app.dataset?.dust){
@@ -239,16 +239,16 @@ function orbitSurface(stars,cloud,mist,viewport=window){
  }
  // Mi Órbita proyecta las canciones en el DOM. En pantallas grandes
  // compartir la misma caché sin reservar el lienzo de enlaces del mapa.
- function personalSky(){
+ function personalSky(still=false){
   if(sheet||!stars.getContext||backdrop===false)return;
   const palette=currentPalette();
-  if(!app.classList.contains('calmSky')||palette.photo){
+  if(palette.photo||!still&&!app.classList.contains('calmSky')){
    if(backdrop)releaseSky();
    return;
   }
   const {innerWidth:w,innerHeight:h}=viewport;
   if(!w||!h)return;
-  try{paintSky(w,h,w,h,0,0,0,0,palette)}
+  try{paintSky(w,h,w,h,0,0,0,0,palette,still)}
   catch{releaseSky();backdrop=false}
  }
  // En 2D el giro usa el centro de la portada y cada anillo escala desde

@@ -26,7 +26,14 @@ function fixture({enabled=true,saving=false,hidden=false,launch=false,enter=fals
   requestAnimationFrame:f=>{frame=f},cancelAnimationFrame:()=>{frame=null}};
  const run=Function(...Object.keys(env),source+';return orbitFlight')(...Object.values(env));
  run(()=>{env.myOrbit.active=!exit;calls.push(exit?'map':launch?'destination':'home')},enter?'enter':exit?'exit':launch?'visit':'return');
- return {stage,events,scene,draws:()=>draws,calls,classes,crossings,jets,bursts,disks,step:t=>frame(t),loaded(){waiting=false},style};
+ let time=0;
+ function advance(to){
+  while(frame&&time<to){
+   frame(time);
+   time+=1000/60;
+  }
+ }
+ return {nodes,stage,events,scene,draws:()=>draws,calls,classes,crossings,jets,bursts,disks,step:t=>frame(t),advance,loaded(){waiting=false},style};
 }
 
 test('Compact flight follows the display refresh rate and honors data saver',()=>{
@@ -229,17 +236,44 @@ test('A failed flight download still opens the visit. Reduced motion never loads
 
 test('Map launch moves the stage aside, fires the ship and lands without waiting on artwork',()=>{
  const trip=fixture({enter:true});
- trip.step(0);trip.step(450);
+ trip.advance(450);
  assert.ok(trip.jets.length>0);
  assert.match(trip.stage.style.translate,/^-/);
- trip.step(780);
+ trip.advance(780);
  assert.deepEqual(trip.calls,['open']);
- trip.step(900);
+ trip.advance(900);
  assert.deepEqual(trip.calls,['open','home']);
  assert(!trip.stage.style.scale&&!trip.stage.style.translate&&!trip.stage.style.opacity);
- trip.step(1720);trip.step(2190);
+ trip.nodes.orbitSky={scene:{arrival:{sun:{x:195,y:400,r:34},points:[{x:75,y:340,r:12}]}}};
+ trip.nodes.orbitSun.getBoundingClientRect=()=>assert.fail('The projected arrival should not force layout');
+ trip.advance(1720);
+ assert.ok(trip.classes.has('flightArrived'));
+ assert.equal(trip.style['--flight-focus'],undefined);
+ trip.advance(2190);
  assert.deepEqual(trip.calls,['open','home','closed']);
  assert.equal(trip.events.size+trip.classes.size,0);
+});
+test('One missed launch frame cannot skip the halo or leap straight to the Sun',()=>{
+ const trip=fixture({enter:true});
+ for(let t=0;t<=800;t+=16)trip.step(t);
+ const phase=trip.bursts.at(-1).phase;
+ trip.step(950);
+ const step=trip.bursts.at(-1).phase-phase;
+ assert.ok(step>0&&step<.05);
+ assert.deepEqual(trip.calls,['open']);
+ for(let t=966;t<=2350&&!trip.calls.includes('closed');t+=16)trip.step(t);
+ assert.deepEqual(trip.calls,['open','home','closed']);
+});
+test('A quick callback after a late launch frame keeps the ship moving evenly',()=>{
+ const trip=fixture({enter:true});
+ for(let t=0;t<=560;t+=16)trip.step(t);
+ const phase=()=>trip.bursts.at(-1).phase;
+ const before=phase();
+ trip.step(628);
+ const after=phase();
+ trip.step(631);
+ const ratio=(phase()-after)/(after-before);
+ assert.ok(ratio>.65&&ratio<1.1);
 });
 test('The black hole resolves into the existing music map and clears its focus effect',()=>{
  const trip=fixture({exit:true});
@@ -259,7 +293,7 @@ test('Local travel handles interruptions exactly once before and after switching
    assert.deepEqual(fixture({...config,[route]:true}).calls,[goal]);
   for(const t of [350,1600])for(const action of ['skip','cancel','resize','visibilitychange']){
    const trip=fixture({[route]:true});
-   trip.step(0);trip.step(t);
+   trip.advance(t);
    if(action==='skip')trip.scene.lastChild.onclick();
    else if(action==='cancel')trip.scene.oncancel({preventDefault(){}});
    else trip.events.get(action)();

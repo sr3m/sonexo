@@ -13,7 +13,7 @@ const env=spanishModule('SEED','matchMedia','limit',[
  read('features/motion/idle-orbit.js').split('const idleOrbit=')[0],
  read('features/account/orbit-layout.js'),
  read('core/orbit.js').replace('export function','function'),
- 'return {savedLibraryRows,orbitDefocus,orbitArms,spiralPoint,spiralOrigin,orbitHandles,orbitLoopRoute,orbitGroups,orbitRadii,orbitBonds,coverDefocus,orbitViewport,orbitProject,orbitDisk,flatOrbitMatrix,orbitDiscover,orbitSongSystems,orbitSystemSteps,match,affinityKey,orbitEntry,orbitQueue,orbitRanking,galaxies,keyOf,linkedScore,related,musicNetwork,allSongs:()=>albums.flatMap(a=>a.tracks.map(t=>item(a,t))),songs:SEED.map(a=>item(a,a.tracks[1]))}'
+ 'return {savedLibraryRows,orbitDefocus,orbitArms,spiralPoint,spiralOrigin,orbitHandles,orbitLoopRoute,orbitGroups,orbitRadii,orbitBonds,orbitBondSteps,coverDefocus,orbitViewport,orbitProject,orbitDisk,flatOrbitMatrix,orbitDiscover,orbitSongSystems,orbitSystemSteps,match,affinityKey,orbitEntry,orbitQueue,orbitRanking,galaxies,keyOf,linkedScore,related,musicNetwork,allSongs:()=>albums.flatMap(a=>a.tracks.map(t=>item(a,t))),songs:SEED.map(a=>item(a,a.tracks[1]))}'
 ].join('\n'))(JSON.parse(read('data/catalog.json')),()=>({matches:false}),(x,a,b)=>Math.min(b,Math.max(a,x)));
 const {orbitQueue,orbitRanking,songs,keyOf,galaxies}=env;
 const event=(i,kind='like',liked=true)=>({
@@ -582,6 +582,10 @@ test('El cálculo por etapas conserva el orden de las lunas y las afinidades al 
  do{step=stages.next();count++}while(!step.done);
  assert.ok(count>groups.length);
  assert.deepEqual(step.value,env.orbitSongSystems(groups,undefined,{discover:true}));
+ const pairs=env.orbitBondSteps(groups);
+ assert.equal(pairs.next().done,false);
+ do{step=pairs.next()}while(!step.done);
+ assert.deepEqual(step.value,env.orbitBonds(groups));
 });
 
 test('Moon projection can reuse one output per satellite without moving its center',()=>{

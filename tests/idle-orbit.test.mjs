@@ -102,20 +102,46 @@ for(const space of [false,true])test('Mi Órbita comparte el reloj '+(space?'3D'
  assert.equal(view.time,last);
 });
 
-for(const space of [false,true])test('Mi Órbita '+(space?'3D':'2D')+' sin música conserva la cámara y solo avanza el giro',()=>{
- const {orbit,step,env,events}=setup(space);
- env.loopMotion.duration=120;
+function personalCamera(env){
  const read=name=>readFileSync(new URL('../src/features/'+name+'.js',import.meta.url),'utf8');
  const personal=read('account/orbit');
- const view=Function('explorer3d','limit',source.split('const idleOrbit=')[0]+
+ return Function('explorer3d','limit',source.split('const idleOrbit=')[0]+
   read('explore3d/explore3d').split('const explorer3d=')[0]+
   read('account/orbit-layout')+
   'let system=null,time=0,cameraTime=0,yaw=0,pitch=0,shear=0,height=600,zoom=1,width=900,lens,following;'+
   'const tiltState={},currentSample={},minimum=()=>.33;'+
+  'let redraws=0;const schedule=()=>redraws++;'+
   personal.slice(personal.indexOf(' const camera={'),personal.indexOf(' function activity()'))+
   `return {advance:camera.advance,count:5,area:480000,canMove:true,playing:false,draw(){},
+    settle:camera.settle,moving:()=>!!lens?.moving,redraws:()=>redraws,
     pose:()=>[zoom,cameraTime,yaw,pitch,shear,planetMotion(time,1,0,5,cameraTime).radius],
     angle:()=>planetMotion(time,1,0,5,cameraTime).turn};`)(env.explorer3d,(v,a,b)=>Math.max(a,Math.min(b,v)));
+}
+
+test('Mi Órbita tolera una interrupción breve del reloj y recupera el detalle al detener el zoom',()=>{
+ const view=personalCamera(setup(false).env);
+ for(let i=0;i<300;i++)view.advance(1/60,true,1/60,1,120);
+ const [zoom]=view.pose(),angle=view.angle();
+ assert.ok(zoom<.92&&view.moving());
+ for(let i=0;i<3;i++)view.advance(.1,true,.1,null,120);
+ assert.ok(view.moving());
+ assert.equal(view.pose()[0],zoom);
+ assert.notEqual(view.angle(),angle);
+ view.advance(.1,true,.1,null,120);
+ assert.equal(view.moving(),false);
+ view.advance(.1,true,.1,1,120);
+ view.settle();view.settle();
+ assert.equal(view.moving(),false);
+ assert.equal(view.redraws(),1);
+ view.advance(.1,true,.1,1,120);
+ view.advance(.1,false,.1,null,120);
+ assert.equal(view.moving(),false);
+});
+
+for(const space of [false,true])test('Mi Órbita '+(space?'3D':'2D')+' sin música conserva la cámara y solo avanza el giro',()=>{
+ const {orbit,step,env,events}=setup(space);
+ env.loopMotion.duration=120;
+ const view=personalCamera(env);
  orbit.setPersonal(view);step(4500);events.pointermove({movementX:2});step(500);
  const initial=view.pose();
  step(8);const firstAngle=view.angle();assert.ok(firstAngle<0);
