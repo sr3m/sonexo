@@ -174,6 +174,13 @@ main.orbitMode + #transportDock, body:has(main.orbitMode) .mapSwitcher {
   background: currentColor padding-box; transition: none;
 }
 #orbitPlanets.batching > .orbitMarker { display: none }
+/* A long musical zoom can outlast a keyboard navigation. Keep each button
+   in the tab order. Focus promotes its marker to a cover at the live pose. */
+#orbitPlanets.batching.zooming > .orbitMarker { display: block; opacity: 0; pointer-events: none }
+@media (prefers-reduced-motion:no-preference) {
+  #orbitPlanets .moonSlot.reappearing { animation: orbitMoonReturn .2s ease-out }
+  @keyframes orbitMoonReturn { from { opacity: 0 } }
+}
 #orbitWires .planetDots path { stroke: currentColor; stroke-width: 6; stroke-linecap: round; pointer-events: stroke; cursor: pointer }
 #orbitPlanets .moonSlot[data-layer] { --moon-scale: 1 }
 #orbitPlanets .systemCenter::before {
@@ -210,6 +217,7 @@ main.orbitMode + #transportDock, body:has(main.orbitMode) .mapSwitcher {
 main:is(.orbitMoving,.orbitGesture) #orbitPlanets .art { transition: none }
 /* Reservar capas solo para el giro de una colección densa y acotar su número. */
 main.orbitMoving #orbitPlanets.crowded > button:nth-of-type(-n+160) { contain: layout style; will-change: transform }
+main.orbitMoving #orbitPlanets.batching.zooming > button.orbitMarker { will-change: auto }
 main.orbitMoving #orbitPlanets.crowded .moonSlot:not([data-layer]) { will-change: transform }
 main:is(.sleeping,.backgrounded,.orbitGesture) #orbitWorld .signalLight { animation-play-state: paused }
 #orbitPlanets .orbitMoon.best > .art { box-shadow: 0 0 0 1.6px var(--gold),0 0 10px #ffc96890 }
@@ -660,6 +668,8 @@ main.orbitMode:has(#orbitPlanets.galactic) {
 #orbitPlanets.opening .systemCenter::before {
  inset: -105%; background: radial-gradient(closest-side,#8bbafa46,transparent);
 }
-#orbitWorld:has(> #orbitPlanets.opening) { will-change: transform }
+main.orbitGesture #orbitWorld:has(> #orbitPlanets.opening) { will-change: transform }
+#orbitPlanets.zooming .systemCenter, #orbitPlanets.zooming > button:not(.orbitMarker) { will-change: transform }
+#orbitPlanets.zooming .systemCenter::before { display: none }
 
 #orbit #orbitStory { color: var(--gold) }

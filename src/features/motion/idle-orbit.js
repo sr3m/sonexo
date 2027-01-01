@@ -190,6 +190,7 @@ const idleOrbit=(()=>{
  }
  function stop(){
   cancelSeek();
+  personal?.settle?.();
   layersRunning=false;
   for(const animation of personal?.moonAnimations||[]){
    if(animation.playState==='running')animation.pause();

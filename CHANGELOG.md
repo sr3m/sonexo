@@ -9,6 +9,8 @@
 - **Minor** Load the catalog in parallel, defer TV receiver styles and keep the player steady when both audio sources fail.
 - **Minor** Reduce drawing work in large My Orbit collections while keeping songs selectable and restoring moon controls on inspection.
 - **Minor** Load Compare when opened and keep the menu in place if the listener goes back during the download.
+- **Minor** Smooth the flight into My Orbit by pacing the camera and preparing connections and artwork in batches.
+- **Minor** Keep planets rotating through My Orbit zoom changes and temporarily hide secondary moons while preserving the active route.
 
 ## 1.2.2 · 2026-12-31
 

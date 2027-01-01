@@ -3,14 +3,39 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {chromium,webkit} from 'playwright';
+import {transformSync} from 'esbuild';
 import {compile} from '../build.mjs';
 
-const files=compile({minify:true}),origin='http://localhost';
-const large=process.argv.includes('--large'),personal=large||process.argv.includes('--personal');
+const zoom=process.argv.includes('--zoom');
+const files=compile({minify:!zoom}),origin='http://localhost';
+const large=process.argv.includes('--large'),personal=large||zoom||process.argv.includes('--personal');
 const albums=JSON.parse(readFileSync(new URL('../src/data/catalog.json',import.meta.url)));
 const saved=personal?Array.from({length:large?Math.max(...albums.map(a=>a.tracks.length)):1},(_,i)=>
  albums.filter(a=>a.tracks[i]).map(a=>({a:a.url.split('/').pop(),t:a.tracks[i]}))).flat().slice(0,large?160:8):null;
 files['index.html']=files['index.html'].replace(/<link rel="preconnect"[^>]*>/g,'');
+// Only the local fixture impersonates a provider. The actual camera, its
+// startup ramp, elapsed playback time and projection budget stay intact.
+if(zoom){
+ function playback(){
+  let provider;
+  Object.assign(youtubePlayback,{
+   play(v,callbacks){provider=callbacks;callbacks.playing()},
+   prepare(){return true},cancelPreparation(){},stop(){}
+  });
+  window.beginZoom=flat=>{
+   automaticVideo.set(true);
+   if(explorer3d.enabled===flat)$('explore3d').click();
+   $('centerLoop').click();
+   provider.progress(.42,180);
+   $('saved').click();
+   window.pauseZoom=()=>provider.pause();
+  };
+ }
+ const minify=source=>transformSync(source,{minify:true,target:'esnext'}).code;
+ files['assets/sonexo.js']=minify(files['assets/sonexo.js'].replace(/\}\)\(\);\s*$/,()=>';('+playback.toString()+')();\n})();'));
+ files['assets/orbit-flight.js']=minify(files['assets/orbit-flight.js'].replace('scene.children[1].style.opacity=',
+  'window.flightDraws.push(performance.now());scene.children[1].style.opacity='));
+}
 const types={html:'text/html',js:'text/javascript',css:'text/css',webp:'image/webp',png:'image/png',svg:'image/svg+xml',json:'application/json'};
 const devices=[
  ['Desktop',1440,900,2,2],
@@ -18,6 +43,15 @@ const devices=[
  ['Tablet',820,1180,2,3],
  ['Wide',2056,1128,2,1]
 ];
+function report(name,phase,draws){
+ assert.ok(draws.length>1,phase+' did not draw');
+ const gaps=draws.slice(1).map((t,i)=>t-draws[i]).sort((a,b)=>a-b);
+ const fps=1000*gaps.length/(draws.at(-1)-draws[0]);
+ const round=n=>+n.toFixed(1);
+ console.log(name,phase,JSON.stringify({fps:round(fps),p95:round(gaps[Math.ceil(.95*gaps.length)-1]),
+  max:round(gaps.at(-1)),over20ms:gaps.filter(d=>d>20).length,stalls:gaps.filter(d=>d>50).length}));
+ if(fps<50)process.exitCode=1;
+}
 async function measure(browser,[name,width,height,deviceScaleFactor,rate]){
  const touch=width<1000;
  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor,isMobile:touch,hasTouch:touch,
@@ -37,7 +71,7 @@ async function measure(browser,[name,width,height,deviceScaleFactor,rate]){
  await page.addInitScript(saved=>{
   let seed=4137;
   Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
-  window.draws=[];
+  window.draws=[];window.flightDraws=[];window.scales=[];
   if(saved){
    localStorage.setItem('sonexo.v1.saved',JSON.stringify(saved));
    return;
@@ -53,7 +87,10 @@ async function measure(browser,[name,width,height,deviceScaleFactor,rate]){
  await page.goto(origin+'/#ejemplo=blinding-lights');
  if(personal){
   await page.waitForFunction(()=>!!document.querySelector('#saved').onclick);
-  await page.locator('#saved').evaluate(el=>el.click());
+  if(zoom){
+   await page.waitForFunction(()=>window.beginZoom&&document.querySelector('#centerLoop'));
+   await page.evaluate(flat=>window.beginZoom(flat),process.argv.includes('--flat'));
+  }else await page.locator('#saved').evaluate(el=>el.click());
   await page.waitForFunction(()=>document.querySelector('#orbitSky')?.scene&&!document.querySelector('#orbitFlight'));
   assert.equal(await page.locator('#orbitSky').evaluate(sky=>sky.scene.songCount),large?160:8);
   // My Orbit uses the DOM. Only count a newly projected scene with a
@@ -61,10 +98,45 @@ async function measure(browser,[name,width,height,deviceScaleFactor,rate]){
   await page.locator('#orbitSky').evaluate(sky=>{
    let scene=sky.scene;
    Object.defineProperty(sky,'scene',{configurable:true,get:()=>scene,set(next){
-    if(next&&next.time!==scene?.time)window.draws.push(performance.now());
+    if(next&&next.time!==scene?.time){
+     window.draws.push(performance.now());
+     if(window.beginZoom)window.scales.push(next.zoom);
+    }
     scene=next;
    }});
   });
+ }
+ if(zoom){
+  const label=[browser.browserType().name(),name,large?160:8,process.argv.includes('--flat')?'2D':'3D'].join(' ');
+  report(label,'flight',await page.evaluate(()=>window.flightDraws));
+  // The phone opens farther. Stop just above the normal overview cutoff
+  // so that pause can also verify that the nearest moons come back.
+  const ranges=[[1,.93],[.93,.8],[.8,.68]];
+  if(width<=680)ranges.push([.68,.60]);
+  await page.waitForFunction(target=>document.querySelector('#orbitSky').scene.zoom<target,ranges.at(-1)[1],{timeout:35000});
+  const {draws,scales}=await page.evaluate(async()=>{
+   const sky=document.querySelector('#orbitSky');
+   if(!sky.scene.zooming||document.querySelector('.moonSlot:not(:has(.orbitNext,.sounding))'))
+    throw Error('Secondary moons remained during expansion');
+   if(sky.scene.batch){
+    const dots=sky.querySelector('.planetDots'),path=dots.firstElementChild;
+    const finger={bubbles:true,pointerType:'touch',pointerId:87,button:0};
+    path.dispatchEvent(new PointerEvent('pointerdown',{...finger,buttons:1}));
+    await new Promise(requestAnimationFrame);
+    if(!dots.pointsList.length||!path.getAttribute('d'))throw Error('Planet disappeared during a tap');
+    path.dispatchEvent(new PointerEvent('pointerup',finger));
+   }
+   window.pauseZoom();
+   return {draws:window.draws,scales:window.scales};
+  });
+  for(const [from,to] of ranges){
+   report(label,from+' → '+to,draws.filter((_,i)=>scales[i]<=from&&scales[i]>=to));
+  }
+  await page.waitForFunction(()=>!document.querySelector('#orbitSky').scene.zooming&&
+   document.querySelector('.moonSlot:not([data-layer])')&&!document.querySelector('#orbitPlanets.batching'));
+  await page.close();
+  assert.deepEqual(errors,[]);
+  return;
  }
  await page.waitForFunction(()=>window.draws.length>1,null,{timeout:12000});
  const planet=page.locator(personal?'#orbitPlanets > .orbitSong':'#plane .band .node').first();
@@ -106,6 +178,7 @@ for(const engine of [chromium,webkit]){
  try{
   for(const device of devices){
    if(process.argv.includes('--wide')&&device[0]!=='Wide')continue;
+   if(process.argv.includes('--phone')&&device[0]!=='Phone')continue;
    await measure(browser,device);
   }
  }finally{await browser.close()}

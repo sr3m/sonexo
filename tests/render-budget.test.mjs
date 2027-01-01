@@ -479,6 +479,12 @@ test('La máscara de polvo espera a la imagen, reutiliza el fondo y vuelve a CSS
  dataset.theme='classic';surface.personalSky();
  surface.clear();
  assert(!classes.has('bakedDust'));
+ classes.delete('calmSky');
+ images.length=0;
+ surface.personalSky(true);surface.personalSky(true);
+ assert.deepEqual(images,[dust,stars],'El vuelo reutiliza una sola textura aunque el cielo se moviera antes del despegue');
+ surface.clear();
+ assert(!classes.has('bakedDust'));
  assert.equal(skies[1].width,0);
 });
 

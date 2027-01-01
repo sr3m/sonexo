@@ -20,7 +20,7 @@ const myOrbit=(()=>{
  let kind,ranked=[],groups=[],links=null,yaw=0,pitch=0,zoom=1,panX=0,panY=0,frame=0,lastPlay,previousFocus;
  let time=0,cameraTime=0,shear=0,width=0,height=0,hovered=null;
  let radii=[],bonds=[],highlight=-1,highlightMoon=null,visibleSongs=0,windowTimer;
- let following=null,previewFrame=false,gestureTimer;
+ let following=null,previewFrame=false,gestureTimer,pinching=false;
  let system=null,lastOpener,lens,drift;
  const tiltState={},pointers=new Map();
  const discover=$('orbitDiscover');
@@ -417,7 +417,7 @@ const myOrbit=(()=>{
   links=null;
   const total=groups.length;
   radii=kind==='songs'?orbitRadii(groups):[];
-  bonds=radii.length?orbitBonds(groups):[];
+  bonds=!radii.length?[]:opening&&!view&&$('orbitFlight')?null:orbitBonds(groups);
   highlight=-1;highlightMoon=null;
   const login=button('orbitLogin','account',tr('Iniciar sesión','Sign in'),tr('Iniciar sesión','Sign in'));
   const empty=kind==='songs'?tr('Guarda una canción, dale Me gusta o escúchala 21 veces para verla en tu órbita.','Save a song, like it or play it 21 times to see it in your orbit.'):
@@ -570,6 +570,11 @@ const myOrbit=(()=>{
   system=null;
  }
  function openSystem(index,angle,scale=1){
+  if(!links&&index>=0&&preparingGroups===groups){
+   const indices=groups.slice(0,orbitWindowSize).map((_,i)=>i);
+   if(index>=orbitWindowSize)indices[indices.length-1]=index;
+   loadSystems(indices);
+  }
   const moons=links?.systems?.get(index)?.near;
   if(!moons?.length)return false;
   clearTimeout(windowTimer);
@@ -787,13 +792,17 @@ const myOrbit=(()=>{
  function prepareSystems(indices){
   if(preparingGroups===groups)return;
   const source=preparingGroups=groups;
-  const steps=orbitSystemSteps(source,indices,{discover:true});
+  function* prepare(){
+   if(!bonds)bonds=yield* orbitBondSteps(source);
+   return yield* orbitSystemSteps(source,indices,{discover:true});
+  }
+  const steps=prepare();
   function advance(){
    if(source!==groups||links||!active()){
     if(preparingGroups===source)preparingGroups=null;
     return;
    }
-   const until=performance.now()+3;
+   const until=performance.now()+2;
    let result;
    do{result=steps.next()}while(!result.done&&performance.now()<until);
    if(!result.done)return requestAnimationFrame(advance);
@@ -804,6 +813,8 @@ const myOrbit=(()=>{
   requestAnimationFrame(advance);
  }
  function loadSystems(indices,snapshot=songLinks(indices,links?.systems)){
+  // A skip or a queue request can finish before the staged flight work.
+  bonds??=orbitBonds(groups);
   links=snapshot;
   const dead=()=>!active()||links!==snapshot;
   expandOrbitCatalog(groups,snapshot.systems,dead).then(changed=>{
@@ -825,7 +836,7 @@ const myOrbit=(()=>{
   const snapshot=links;
   clearTimeout(windowTimer);
   windowTimer=setTimeout(()=>{
-   if(!active()||snapshot!==links||pointers.size)return;
+   if(!active()||snapshot!==links||pointers.size||$('orbitSky').scene?.zooming)return;
    const indices=orbitWindow(slots,panX,panY,width,height,highlight);
    if(indices.some(i=>!links.systems.has(i))){
     loadSystems(indices);schedule();
@@ -835,6 +846,18 @@ const myOrbit=(()=>{
  function connectionLabel(row){
   return (row.best?tr('Mayor afinidad con ','Best match for '):tr('Afín a ','Similar to '))+row.from.name;
  }
+ // Defer image requests during entry, without repeating the projection for
+ // each batch. Discard work for a tab that was closed or a recycled marker.
+ const pendingArt=[];
+ function loadOrbitArt(el){
+  if(!document.body.classList.contains('flightEntering'))return loadArt(el,1);
+  pendingArt.push(el);
+  if(pendingArt.length===1)requestAnimationFrame(flushArt);
+ }
+ function flushArt(){
+  for(const el of pendingArt.splice(0,8))if(el.isConnected&&!el.marker)loadArt(el,1);
+  if(pendingArt.length)requestAnimationFrame(flushArt);
+ }
  // Mantener el botón, el nombre accesible y el foco al cambiar de escala.
  // Los planetas reducidos no necesitan una imagen ni rótulos invisibles.
  function planetCover(el,marker){
@@ -843,11 +866,14 @@ const myOrbit=(()=>{
   el.paint=null;
   if(marker){
    el.markerX=el.markerY=null;
-   if(el.marker===false)el.replaceChildren();
+   if(el.marker===false){
+    el.replaceChildren();
+    el.style.removeProperty('opacity');
+   }
   }else{
    const artist=!row.entity&&(!row.from||kind==='songs')?'<small>'+esc(row.v.artist)+'</small>':'';
    el.insertAdjacentHTML('afterbegin',(kind==='artists'?picture(row.v.a,row.name):row.entity?ic(kind,row.entity.key):picture(row.v.a))+'<span class="orbitLabel">'+esc(row.name)+artist+'</span>');
-   if(kind==='artists'||!row.entity)loadArt(el,1);
+   if(kind==='artists'||!row.entity)loadOrbitArt(el);
   }
   el.marker=marker;
  }
@@ -860,7 +886,7 @@ const myOrbit=(()=>{
   el.orbitItem=row;
   el.mini=mini;
   if(mini){
-   if(!row.layer){el.innerHTML=picture(row.v.a,null,true);loadArt(el,1)}
+   if(!row.layer){el.innerHTML=picture(row.v.a,null,true);loadOrbitArt(el)}
   }else planetCover(el,marker);
   if(row.best){
    el.classList.add('best');
@@ -1032,7 +1058,7 @@ const myOrbit=(()=>{
    labelGap=Math.max(7,Math.round(extent+(diameter-size)/2+8));
   }
   if(labelGap!==ring.gap){ring.gap=labelGap;el.style.setProperty('--label-gap',labelGap+'px')}
-  const inspecting=(unfold>0||scene.crowded)&&parent===highlight;
+  const inspecting=(unfold>0||scene.crowded||scene.zooming)&&parent===highlight;
   const fade=highlight>=0&&!inspecting?1-.46*unfold:1;
   // Al volver de Descubrir, retirar las lunas exteriores una sola vez.
   if(ring.count>count)for(const [i,slot] of ring.slots){
@@ -1068,7 +1094,7 @@ const myOrbit=(()=>{
     if(slot){slot.remove();ring.slots.delete(i)}
     continue;
    }
-   if(spot!==scene.target&&orbitAsDot(spot,zoom,scene.lean,inspecting,loopFrom,loopTo,scene.moonDetail===1||scene.crowded&&local)&&
+   if(spot!==scene.target&&orbitAsDot(spot,zoom,scene.lean,inspecting,loopFrom,loopTo,scene.moonDetail===1||scene.crowded&&local,scene.zooming)&&
       (!slot||!slot.contains(scene.activeElement))){
     if(slot){slot.remove();ring.slots.delete(i)}
     scene.dots.push({x,y,row});
@@ -1078,9 +1104,11 @@ const myOrbit=(()=>{
    if(!slot){
     // Dar prioridad a la pista que suena y a la mejor afinidad de cada
     // planeta. Las demás se incorporan por tandas sin bloquear los gestos.
-    if(!trace&&row.key!==loopFrom&&spot!==scene.target&&!row.best&&scene.remaining<=0){scene.pending=true;continue}
+    const priority=trace||row.key===loopFrom||spot===scene.target;
+    if(!priority&&(!row.best||scene.restoring)&&scene.remaining<=0){scene.pending=true;continue}
     scene.remaining--;
     slot=moonSlot(spot,i);ring.slots.set(i,slot);
+    if(scene.restoring&&motion.enabled&&!priority)slot.classList.add('reappearing');
     ring.append(slot);
    }
    visibleSongs++;
@@ -1116,7 +1144,8 @@ const myOrbit=(()=>{
     slot.x=x;slot.y=y;slot.scale=scale;
     slot.style.transform='translate('+x.toFixed(2)+'px,'+y.toFixed(2)+'px) translate(-50%,-50%) scale('+scale.toFixed(3)+')';
    }
-   const alpha=Math.round(opacity*fade*(1+Math.min(0,depth)*.34)*100);
+   const light=local&&!inspecting&&!trace&&row.key!==loopFrom&&spot!==scene.target&&row!==scene.activeElement?.orbitItem?scene.moonLight:1;
+   const alpha=Math.round(opacity*light*fade*(1+Math.min(0,depth)*.34)*100);
    const order=local?(row.best?72:z+(depth>=0?1:-1)):center?24+Math.round(6*depth):32;
    if(slot.alpha!==alpha){slot.alpha=alpha;slot.style.opacity=alpha/100}
    if(slot.order!==order){slot.order=order;slot.style.zIndex=order}
@@ -1216,6 +1245,7 @@ const myOrbit=(()=>{
   // Vaciar tanto el trazo como el índice de selección al acercarse.
   if(scene.dots.length||wires.dots.pointsList?.length){
    wires.dots.pointsList=scene.dots;
+   wires.dots.style.opacity=scene.zooming?1:scene.moonLight;
    setOrbitPath(wires.dots,scene.dotPath);
   }
   if(scene.markers.length||wires.markers.pointsList?.length){
@@ -1258,11 +1288,9 @@ const myOrbit=(()=>{
   const sky=$('orbitSky'),world=$('orbitWorld'),planets=$('orbitPlanets');
   // Las lunas se montan con 36 px de margen. Dentro de esa franja se
   // puede mover el conjunto sin recalcular los brazos ni medir el visor.
-  const musical=automatic&&(!following||following.centered)&&
-   orbitOpeningFrame(sky.scene,zoom,time,yaw,pitch);
-  if((preview||musical)&&sky.scene&&(zoom===sky.scene.zoom?
+  if(preview&&sky.scene&&pinching===sky.scene.zooming&&(zoom===sky.scene.zoom?
    Math.abs(panX-sky.scene.x)<=24&&Math.abs(panY-sky.scene.y)<=24:
-   (musical||app.classList.contains('orbitGesture'))&&orbitPreviewFits(sky.scene,zoom,panX,panY,innerWidth,innerHeight))){
+   app.classList.contains('orbitGesture')&&orbitPreviewFits(sky.scene,zoom,panX,panY,innerWidth,innerHeight))){
    if(sky.scene.overview||sky.scene.opening)syncZoom(zoom,zoom<=.8,maxMagnification(),minimum());
    moveWorld(sky,world);
    return;
@@ -1283,7 +1311,7 @@ const myOrbit=(()=>{
   const flying=songs&&!!$('orbitFlight');
   if(songs&&!links){
    const indices=groups.slice(0,orbitWindowSize).map((_,i)=>i);
-   if(flying)prepareSystems(indices);
+   if(flying||preparingGroups===groups)prepareSystems(indices);
    else loadSystems(indices);
   }
   const tracking=following&&following.start!==null&&camera.playing;
@@ -1301,10 +1329,19 @@ const myOrbit=(()=>{
   const unfold=songs?orbitReveal(zoom,.91,.74):0;
   const detail=automatic?motion.orbitDetail:null;
   pathDigits=detail?.digits??1;
-  const lean=detail?.lite??(small||motion.lightweight||motion.limited||screenWidth*screenHeight*devicePixelRatio**2>2200000);
+  // Project every change of angle. While the musical zoom opens the arms,
+  // spend the frame on planets and the active route instead of satellites.
+  const moonLight=songs&&lens?.moving&&camera.playing?orbitReveal(zoom/Math.max(1,lens.base),.92,.93):1;
+  // Pressing a moving dot stops the clock. Keep its hit target in place
+  // until release so the click still reaches the song under the pointer.
+  const keepDots=pointers.size>0&&!!sky.scene?.zooming;
+  const zooming=songs&&(blend<1||pinching||moonLight===0||keepDots);
+  const lean=zooming||(detail?.lite??(small||motion.lightweight||motion.limited||screenWidth*screenHeight*devicePixelRatio**2>2200000));
   const opening=lean&&unfold>0&&!far;
   const space=explorer3d.enabled;
-  if(songs)orbitAtmosphere(sky,planets,zoom,motion,lean,space?world:null);
+  // Keep the star field and moving wisps. The additional spiral can span
+  // several screens in 3D. Bring it back at the settled camera pose.
+  if(songs)orbitAtmosphere(sky,planets,zoom,motion,lean,space?world:null,zooming&&!pinching);
   if(!songs&&far&&groups.length&&!links)links=orbitDiscover(kind,groups);
   const extra=!songs&&far&&links?links.slice(0,compact?4:8):[];
   const rows=extra.length?groups.concat(extra):groups;
@@ -1328,10 +1365,10 @@ const myOrbit=(()=>{
   const origin={x:0,y:0},wires=$('orbitWires');
   if(groups.length)guides(wires,projection,rx*zoom,ry*zoom,outer,detail?.samples);
   const lights=motion.limited?1:lean||opening||songs&&far?3:5;
-  const songCount=songs?groups.length:0,moonDetail=orbitMoonDetail(zoom,songCount);
+  const songCount=songs?groups.length:0,moonDetail=zooming?0:orbitMoonDetail(zoom,songCount);
   // Repartir los haces entre las portadas que conservan el lazo con el sol.
-  const coverLimit=songs?orbitCoverLimit(zoom,songCount,small):groups.length;
-  const crowded=!far&&songCount>coverLimit;
+  const coverLimit=songs?orbitCoverLimit(zoom,songCount,small,zooming):groups.length;
+  const crowded=(!far||zooming)&&songCount>coverLimit;
   const lightCount=Math.min(coverLimit,lights);
   let sunLinks='',outerLinks='';
   const expansion=orbitReveal(zoom,.76,.39);
@@ -1342,13 +1379,17 @@ const myOrbit=(()=>{
    alpha:orbitBandLight(zoom,i,unfold),
    strong:'',faint:''
   })):[];
-  const labels=songs&&unfold===1&&w>=720&&h>=390,genres=kind==='genres';
+  const labels=songs&&!zooming&&unfold===1&&w>=720&&h>=390,genres=kind==='genres';
   // Los puntos lejanos comparten dos trazos durante un gesto o mientras
   // un panel bloquea los controles. Las portadas siguen girando.
-  const batch=groups.length>coverLimit&&(app.classList.contains('orbitGesture')||crowded&&automatic&&app.inert);
+  const batch=groups.length>coverLimit&&(zooming||app.classList.contains('orbitGesture')||crowded&&automatic&&app.inert);
   planets.classList.toggle('batching',batch);
   planets.classList.toggle('crowded',crowded);
-  const scene={lean,opening,moonDetail,crowded,target:target?.spot,activeElement:document.activeElement,dots:[],dotPath:'',remaining:flying?16:motion.lightweight?36:60,projection,rx:rx*zoom/fit,ry:Math.max(ry/fit,54)*zoom,phase,unfold,unit,small,compact,inner,step,bands,
+  const arriving=document.body.classList.contains('flightEntering');
+  const restoring=!zooming&&(sky.scene?.zooming||sky.scene?.restoring);
+  const scene={lean,opening,zooming,moonLight,moonDetail,crowded,target:target?.spot,activeElement:document.activeElement,dots:[],dotPath:'',
+   restoring,remaining:flying||restoring?16:motion.lightweight?36:60,
+   projection,rx:rx*zoom/fit,ry:Math.max(ry/fit,54)*zoom,phase,unfold,unit,small,compact,inner,step,bands,
    markers:[],markerPath:'',likedPath:'',
    // En Géneros, reservar también los 28 px que ocupa el nombre bajo el sol.
    labels,labelHalf:Math.min(108,screenWidth*.3),favorites:[],candidates:[],
@@ -1356,6 +1397,7 @@ const myOrbit=(()=>{
   visibleSongs=0;
   planets.classList.toggle('captions',labels);
   planets.classList.toggle('opening',opening);
+  planets.classList.toggle('zooming',zooming);
   planets.classList.toggle('galactic',!!songs&&far);
   const withArtists=!far&&w>=720&&h>=410&&groups.length<=8;
   planets.classList.toggle('withArtists',withArtists);
@@ -1397,7 +1439,9 @@ const myOrbit=(()=>{
   // No interrumpir una transición a la pista activa ni el viaje de zoom
   // musical iniciado en la vista cercana.
   const overview=songs&&far&&(!tracking||following.centered)&&(!lens||lens.base<=.8);
-  sky.scene={x:panX,y:panY,zoom,overview,opening,songCount,moonDetail,batch,time,yaw,pitch,shear,inner,step,depth:links?.depth,edge,phase,rx:scene.rx,ry:scene.ry,projection,view};
+  sky.scene={x:panX,y:panY,zoom,overview,opening,zooming,songCount,moonDetail,batch,time,yaw,pitch,shear,inner,step,depth:links?.depth,edge,phase,rx:scene.rx,ry:scene.ry,projection,view};
+  const arrival=arriving?{sun:{x:-view.left,y:-view.top,r:diameter/2},points:[]}:null;
+  if(arrival)sky.scene.arrival=arrival;
   // Solo las portadas visibles influyen en el campo disperso. Las ramas
   // lejanas no aumentan el coste por partícula al abrir una órbita grande.
   if(groups.length)sky.scene.dustBodies=[{x:0,y:0,r:diameter/2}];
@@ -1433,15 +1477,6 @@ const myOrbit=(()=>{
     else sunLinks+=path;
    }
    if(outsideMargin)return;
-   if(marker&&batch){
-    if(el?.marker)el.visible=true;
-    if(px>panelEdge+8)return;
-    const dot='M'+Math.round(px)+' '+Math.round(py)+'h.01';
-    if(row.liked)scene.likedPath+=dot;
-    else scene.markerPath+=dot;
-    scene.markers.push({x:px,y:py,row});
-    return;
-   }
    if(!el){
     el=pointButton(row,i,remote?' outerSong':'',false,marker);
     if(songs&&row.liked)el.classList.add('liked');
@@ -1452,6 +1487,14 @@ const myOrbit=(()=>{
    if(marker){
     if(el.light){el.light.remove();el.light=null}
     const x=Math.round(px),y=Math.round(py);
+    if(batch){
+     if(px>panelEdge+8)return;
+     const dot='M'+x+' '+y+'h.01';
+     if(row.liked)scene.likedPath+=dot;
+     else scene.markerPath+=dot;
+     scene.markers.push({x:px,y:py,row});
+     return;
+    }
     if(el.markerX!==x||el.markerY!==y){
      el.markerX=x;el.markerY=y;
      el.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-50%)';
@@ -1473,6 +1516,9 @@ const myOrbit=(()=>{
     }
    }else if(el.light){el.light.remove();el.light=null}
    const size=sizeOf(i,point);
+   if(arrival&&arrival.points.length<48&&px>view.left-size/2&&px<view.right+size/2&&py>view.top-size/2&&py<view.bottom+size/2){
+    arrival.points.push({x:px-view.left,y:py-view.top,r:size/2});
+   }
    if(sky.scene.dustBodies?.length<25)sky.scene.dustBodies.push({x:px,y:py,r:size/2});
    if(labels||genres)scene.covers.push({x:px,y:py,r:size/2});
    // Conservar la proyección y los enlaces. Solo omitir la escritura si
@@ -1515,16 +1561,19 @@ const myOrbit=(()=>{
    el.classList.toggle('above',above);
    if(labels&&row.liked)scene.favorites.push({x:px,y:py,r:size/2+labelGap-7,slot:el,above});
   });
-  if(scene.pending)schedule();
+  if(scene.pending){
+   if(restoring)sky.scene.restoring=true;
+   schedule();
+  }
   if(genres)orbitGenreLabels(scene.candidates,scene.covers,h,panY);
   if(labels&&!scene.pending)orbitCaptions(scene.favorites.concat(scene.candidates),scene.covers,view,panY);
-  if(!scene.pending&&songs&&links&&groups.length>orbitWindowSize&&!pointers.size&&!automatic&&!target?.spot&&blend===1)updateWindow(slots);
+  if(!scene.pending&&songs&&links&&!flying&&!zooming&&groups.length>orbitWindowSize&&!pointers.size&&!automatic&&!target?.spot&&blend===1)updateWindow(slots);
   if(groups.length){
    setOrbitPath(wires.sun,sunLinks);
    setOrbitPath(wires.outer,outerLinks);
    drawBranches(wires,scene);
    setOrbitPath(wires.trace,scene.trace);
-   if(radii.length)drawBonds(wires,slots);
+   if(radii.length&&bonds)drawBonds(wires,slots);
   }
   for(const [i,el] of mounted){
    if(el.visible){el.visible=false;continue}
@@ -1568,6 +1617,7 @@ const myOrbit=(()=>{
   following=lens=null;
   next=limit(next,minimum(),maxMagnification());
   const ratio=next/zoom;
+  if(ratio!==1&&app.classList.contains('orbitGesture'))pinching=true;
   panX=x+(panX-x)*ratio;panY=y+(panY-y)*ratio;
   zoom=next;schedule(app.classList.contains('orbitGesture'));
  }
@@ -1591,13 +1641,23 @@ const myOrbit=(()=>{
    return groups.length&&!app.classList.contains('orbitGesture')&&
     !document.activeElement?.matches('#orbitPlanets button:focus-visible');
   },
+  settle(){
+   if(!lens?.moving)return;
+   lens.moving=0;
+   if(!system&&zoom<.93*Math.max(1,lens.base))schedule();
+  },
   advance(seconds,playing,dt,amount,duration){
    // Acelerar solo el giro. El zoom y la inclinación conservan el reloj musical.
    time+=seconds*1.75;
+   // A short gap between playback reports is not a reason to remount
+   // every moon. Pausing or holding a planet still restores them at once.
+   if(lens?.moving)lens.moving=playing?Math.max(0,lens.moving-dt):0;
    if(!playing)return;
    if(amount!=null&&(!following||following.centered)){
     if(lens?.track!==currentSample)lens={track:currentSample,base:zoom};
-    zoom=personalOrbitZoom(lens.base,zoom,dt,amount,duration,width<=680,minimum());
+    const next=personalOrbitZoom(lens.base,zoom,dt,amount,duration,width<=680,minimum());
+    if(zoom!==next)lens.moving=.35;
+    zoom=next;
    }
    const before=orbitPhase(cameraTime);
    cameraTime+=seconds;
@@ -1615,9 +1675,10 @@ const myOrbit=(()=>{
  // Al terminar, ajustar los rótulos y las portadas junto a los bordes.
  function finishGesture(){
   clearTimeout(gestureTimer);
+  pinching=false;
   app.classList.remove('orbitGesture');
   const scene=$('orbitSky')?.scene;
-  if(scene&&(scene.batch||scene.x!==panX||scene.y!==panY||scene.zoom!==zoom))schedule();
+  if(scene&&(scene.batch||scene.zooming||scene.x!==panX||scene.y!==panY||scene.zoom!==zoom))schedule();
  }
  function movingCamera(){
   if(!app.classList.contains('orbitGesture'))app.classList.add('orbitGesture');

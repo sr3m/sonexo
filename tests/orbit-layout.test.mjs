@@ -521,12 +521,19 @@ test('La apertura móvil reutiliza pasos cortos sin cruzar los límites de Descu
  assert.equal(fits({...scene,opening:false},.86,0,0,390,844),false);
 });
 
-test('El zoom musical vuelve a proyectar al girar, detenerse o acumular movimiento',()=>{
- const reuse=Function(source+';return orbitOpeningFrame')();
- const scene={opening:true,zoom:.85,time:1,yaw:0,pitch:0};
- assert.equal(reuse(scene,.849,1.02,0,.001),true);
- assert.equal(reuse(scene,.85,1.02,0,0),false);
- assert.equal(reuse(scene,.849,1.05,0,0),false);
- assert.equal(reuse(scene,.849,1.02,.003,.002),false);
- assert.equal(reuse({...scene,opening:false},.849,1.02,0,0),false);
+test('El zoom en movimiento conserva la ruta y agrupa los centros exteriores hasta recuperar el detalle',()=>{
+ const {orbitCoverLimit:limit,orbitAsDot:dot,orbitPreviewFits:fits}=Function(source+';return {orbitCoverLimit,orbitAsDot,orbitPreviewFits}')();
+ const center={local:false,row:{key:'outer'},width:20};
+ for(const zoom of [.69,.83,1.6]){
+  assert.equal(limit(zoom,160,false,true),24);
+  assert.ok(limit(zoom,160,false,false)>24);
+  assert.equal(dot(center,zoom,true,false,'a','b',false,true),true);
+  assert.equal(dot(center,zoom,true,false,'outer','b',false,true),false);
+  assert.equal(dot(center,zoom,true,false,'a','outer',false,true),false);
+  assert.equal(dot(center,zoom,true,true,'a','b',false,true),false);
+  assert.equal(dot(center,zoom,true,false,'a','b',false,false),false);
+ }
+ const scene={x:0,y:0,opening:true,zooming:true,zoom:.85,songCount:160,moonDetail:0};
+ assert.ok(fits(scene,.849,0,0,390,844));
+ assert.ok(!fits(scene,.78,0,0,390,844));
 });

@@ -116,6 +116,9 @@ function orbitRadii(rows){
 // puesto personal. En la vista general se priorizan los más fuertes.
 const minOrbitAffinity=3.2;
 function orbitBonds(rows,focus=-1){
+ return finishOrbitSteps(orbitBondSteps(rows,focus));
+}
+function* orbitBondSteps(rows,focus=-1){
  const saved=rows.map((row,i)=>row.imported||row.liked||row.bookmark?i:-1).filter(i=>i>=0);
  // Las guardadas conservan sus lazos aunque el filtro de idioma cambie.
  const candidates=[],profiles=[];
@@ -130,8 +133,12 @@ function orbitBonds(rows,focus=-1){
  }
  // Limitar el trabajo al abrir colecciones grandes. Al enfocar una
  // canción se comprueban siempre todas sus relaciones, aun las lejanas.
+ let pairs=0;
  for(let a=0;a<saved.length;a++){
-  for(let b=a+1;b<saved.length&&(a<8||b-a<=48);b++)compare(saved[a],saved[b]);
+  for(let b=a+1;b<saved.length&&(a<8||b-a<=48);b++){
+   compare(saved[a],saved[b]);
+   if(++pairs%192===0)yield;
+  }
  }
  const degree=new Uint8Array(rows.length);
  return candidates.sort((a,b)=>b.score-a.score).filter(({i,j})=>{
@@ -283,7 +290,9 @@ function orbitGroups(kind,ranked,bookmarks=[]){
 // El mapa puede pedir solo los centros cercanos a la cámara. Excluir siempre
 // la colección completa, incluidas otras ediciones de cada título.
 function orbitSongSystems(...args){
- const steps=orbitSystemSteps(...args);
+ return finishOrbitSteps(orbitSystemSteps(...args));
+}
+function finishOrbitSteps(steps){
  let result;
  do{result=steps.next()}while(!result.done);
  return result.value;

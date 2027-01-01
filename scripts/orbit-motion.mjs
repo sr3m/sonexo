@@ -163,6 +163,22 @@ async function check(browser,width,height,touch,count=8){
  }
  await press('#orbitSun');
  await page.waitForFunction(()=>document.querySelector('#orbitSky').scene.zoom===1);
+ // Sample the pinch before its wheel timeout. The projection omits the
+ // hidden moons as well as their hit targets, then restores both on release.
+ const pinch=await page.locator('#orbitSky').evaluate(async sky=>{
+  const r=sky.getBoundingClientRect();
+  sky.dispatchEvent(new WheelEvent('wheel',{ctrlKey:true,deltaY:14,cancelable:true,
+   clientX:r.left+r.width/2,clientY:r.top+r.height/2}));
+  await new Promise(requestAnimationFrame);
+  return {active:sky.scene.zooming,out:sky.scene.zoom<1,
+   moons:sky.querySelectorAll('.moonSlot:not([data-layer])').length,
+   localDots:sky.querySelector('.orbitDots').pointsList?.some(p=>!p.row.layer)??false};
+ });
+ assert.deepEqual(pinch,{active:true,out:true,moons:0,localDots:false});
+ await page.waitForFunction(()=>!document.querySelector('#orbitSky').scene.zooming&&
+  document.querySelector('.moonSlot:not([data-layer])'));
+ await press('#orbitSun');
+ await page.waitForFunction(()=>document.querySelector('#orbitSky').scene.zoom===1);
  if(count===2){
   // Straddle the former 5:4 breakpoint inside the available sky.
   const planet=page.locator('#orbitPlanets > button').first();
