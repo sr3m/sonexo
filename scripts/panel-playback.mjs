@@ -25,8 +25,7 @@ async function check(browser,width,height,touch){
  page.on('pageerror',error=>errors.push(error.message));
  page.setDefaultTimeout(5000);
  await page.context().route('**/*',routeLocal);
- await page.goto(origin+'/#ejemplo=blinding-lights');
- await page.evaluate(()=>{
+ await page.addInitScript(()=>{
   window.video={time:11,plays:0,pauses:0};
   window.YT={Player:class{
    constructor(frame,{events}){
@@ -36,16 +35,45 @@ async function check(browser,width,height,touch){
    }
    getCurrentTime(){return window.video.time}
    getDuration(){return 240}
+   seekTo(time){window.video.time=time}
    playVideo(){window.video.plays++;window.video.playing()}
    pauseVideo(){window.video.pauses++}
+   destroy(){}
   }};
-  document.getElementById('playYouTube').click();
  });
+ await page.goto(origin+'/#ejemplo=blinding-lights');
+ await page.evaluate(()=>document.getElementById('playYouTube').click());
  await page.locator('#toggleAudio').waitFor();
  await page.locator('#playerLyrics').click();
  const line=page.locator('#lyricLines > [aria-current]');
  await line.waitFor();
  assert.equal(await line.textContent(),cues[1].text);
+
+ // Choose a different line without seeking or replacing the player. Advance
+ // past the simulated clock's interpolation window before checking the result.
+ const align=page.locator('#alignLyrics');
+ if(!touch&&height<=500){
+  const [reader,bar,video]=await Promise.all(['#lyricDock','#player','#youtubeDock'].map(id=>page.locator(id).boundingBox()));
+  assert(bar.x+bar.width<=reader.x,'The low desktop window leaves the lyrics controls clear');
+  assert(video.y>=bar.y&&video.y+video.height<=bar.y+bar.height,'The video stays in the player');
+ }
+ assert(await align.isHidden());
+ const choice=page.locator('#lyricLines > [role=button]').nth(2);
+ if(touch)await choice.tap();
+ else await choice.press('Enter');
+ assert.equal(await choice.getAttribute('aria-pressed'),'true');
+ assert.equal(await line.textContent(),cues[1].text);
+ await page.evaluate(()=>{window.video.time=12;window.video.playing()});
+ await align.click();
+ assert.equal(await line.textContent(),cues[2].text);
+ await page.evaluate(()=>{window.video.time=13;window.video.playing()});
+ await page.locator('#playerLyrics').click();
+ await page.locator('#playerLyrics').click();
+ await page.locator('#restoreLyrics').waitFor();
+ assert.equal(await line.textContent(),cues[2].text);
+ await page.locator('#restoreLyrics').click();
+ assert.equal(await line.textContent(),cues[1].text);
+ assert.equal(await page.locator('#lyricLines > [aria-pressed=true]').count(),0);
 
  async function verify(index,panelOpen=true){
   // Let the normal playback clock update the verse before simulating a late PLAYING event.
@@ -95,6 +123,21 @@ async function check(browser,width,height,touch){
  await verify(4);
  await page.keyboard.press('Escape');
  await verify(5,false);
+ // Rebuild the player and the reader. A new clock sample must follow
+ // the saved offset, including the next line, after a full page reload.
+ await choice.click();
+ await align.click();
+ await page.locator('#playerLyrics').click();
+ await page.reload();
+ if(!await page.locator('#toggleAudio').isVisible())
+  await page.evaluate(()=>document.getElementById('playYouTube').click());
+ await page.locator('#toggleAudio').waitFor();
+ await page.locator('#playerLyrics').click();
+ await page.locator('#restoreLyrics').waitFor();
+ for(const [time,index] of [[53,2],[63,3]]){
+  await page.evaluate(t=>{window.video.time=t;window.video.playing()},time);
+  await page.waitForFunction(text=>document.querySelector('#lyricLines > [aria-current]')?.textContent===text,cues[index].text);
+ }
  assert.deepEqual(errors,[]);
  await page.close();
  console.log(browser.browserType().name(),width,height,'passed');

@@ -116,6 +116,7 @@ test('El reproductor visible informa duración completa, progreso, pausa y fin, 
  assert.equal($('youtubeDock').hidden,false);
  assert.equal($('youtubeOpen').href,watch(video));
  assert.equal(api.url,watch(video));
+ assert.equal(api.videoId,video);
  p.ready();p.state(1);
  assert.deepEqual(events.slice(-2),[['playing'],['progress',.25,240]]);
  api.seek(.5);api.seek(2);api.seek(NaN);api.pause();p.state(2);api.resumeAudio();p.state(0);
@@ -125,6 +126,7 @@ test('El reproductor visible informa duración completa, progreso, pausa y fin, 
  assert.equal(p.calls.filter(x=>x==='destroy').length,1);
  assert.equal(timers.size,0);
  assert.equal(api.url,'');
+ assert.equal(api.videoId,'');
  assert.equal($('youtubeDock').hidden,true);
  assert.deepEqual($('youtubeFrame').children,[]);
 });
@@ -1214,6 +1216,42 @@ test('El primer video y el selector prefieren la letra y respetan la búsqueda s
   assert.equal(requests.length,1);
   api.stop();
  }
+});
+
+test('El inicio, el selector y el reintento comparten la duración de la pista y respetan el video elegido',async()=>{
+ const song={artist:'Banda',title:'Señales',t:'Señales',a:{tracks:['Otra','Señales'],durations:['4:01','2:54']}};
+ const candidates=[
+  {id:custom,title:'Banda - Señales (Official Music Video)',channel:'Banda',duration:241},
+  {id:video,title:'Banda - Señales (Lyrics)',channel:'Canal',duration:175}
+ ];
+ const {api,callbacks,players,requests}=setup({youtubeSearch:true,fetch:async()=>Response.json({
+  id:custom,alternatives:[video],candidates
+ })});
+ await api.prepare(song);
+ await api.play(song,callbacks);
+ assert.equal(requests[0][0].searchParams.get('duration'),'174');
+ assert.equal(api.url,watch(video));
+ assert.deepEqual((await api.candidates(song)).map(r=>r.id),[video,custom]);
+ assert.equal(api.playlistVideo(song),video);
+ await players.at(-1).events.onError({data:150});
+ assert.equal(api.url,watch(custom));
+ assert.equal(requests.length,1);
+ api.stop();
+ assert(api.assign(song,watch(custom)));
+ await api.play(song,callbacks);
+ assert.equal(api.url,watch(custom));
+ assert.equal(requests.length,1);
+ api.stop();
+});
+
+test('Una API anterior que rechaza duration aún permite escuchar la canción',async()=>{
+ const song={artist:'Banda',title:'Señales',t:'Señales',a:{tracks:['Señales'],durations:['2:54']}};
+ const {api,callbacks,requests}=setup({youtubeSearch:true,fetch:async url=>
+  url.includes('duration=')?new Response(null,{status:400}):response(custom)});
+ await api.play(song,callbacks);
+ assert.equal(api.url,watch(custom));
+ assert.deepEqual(requests.map(([url])=>url.searchParams.get('duration')),['174',null]);
+ api.stop();
 });
 
 test('Make Them Cry abre la opción breve de Drake y conserva las otras versiones para elegir',async()=>{

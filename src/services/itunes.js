@@ -20,6 +20,7 @@ const genres=[
 function storeStyles(label){
  return genres.find(([re])=>re.test(clean(label)))?.[1]||[];
 }
+function timeLabel(ms){return Number.isFinite(ms)&&ms>0?Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0'):''}
 function fromStore(x){
  if(!Number.isSafeInteger(x.collectionId)||!x.collectionName||!x.artistName)return null;
  const id=String(x.collectionId),artist=x.collectionArtistName||x.artistName,g=x.primaryGenreName||'';
@@ -57,6 +58,9 @@ function fromStore(x){
  if(a.i==null&&a.origin==='apple'&&x.trackName&&x.kind==='song'){
   if(a.complete&&!a.tracks.includes(x.trackName))return a;
   if(!a.tracks.includes(x.trackName)){a.tracks.push(x.trackName);neighborsCache.clear()}
+  // Se puede iniciar la pista desde la búsqueda antes de abrir el álbum.
+  if(a.id===id&&!a.complete&&x.trackTimeMillis>0&&Number.isFinite(x.trackTimeMillis))
+   (a.durations??=[])[a.tracks.indexOf(x.trackName)]=timeLabel(x.trackTimeMillis);
   (a.artists||={})[clean(x.trackName)]=x.artistName;
   if(Number.isSafeInteger(x.artistId)&&x.artistId>0)(a.storeArtists||={})[clean(x.trackName)]=x.artistId;
   if(Number.isSafeInteger(x.trackId))(a.storeIds||={})[clean(x.trackName)]=x.trackId;

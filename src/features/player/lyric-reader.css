@@ -5,6 +5,35 @@
 #lyricFilters { position: absolute }
 #lyricStatus { padding-bottom: 8px; color: #bfc0cc; line-height: 1.5 }
 #retryLyrics { margin-top: 12px }
+#lyricHint { font-size: 12px; line-height: 1.15; font-weight: 550; color: #c8c8d3; text-align: right; text-wrap: balance }
+#lyricHint:has(~ #restoreLyrics:not([hidden])) { color: var(--accent) }
+#lyricDock .lyricHead:has(#alignLyrics:not([hidden])) #followLyrics,
+#lyricDock .lyricHead:has(#followLyrics:not([hidden])) #lyricHint { display: none }
+#cancelLyricSync, #alignLyrics {
+  flex: none;
+  min-height: 32px;
+  padding-inline: 10px;
+  font-size: 13px;
+  font-weight: 650;
+  border-radius: 16px;
+}
+#alignLyrics { color: white; background: var(--red) }
+#cancelLyricSync { color: #e1e1eb; background: #ffffff0d; margin-left: auto }
+#lyricLines.synced > [role=button] { cursor: pointer; touch-action: manipulation }
+#lyricLines.synced > [role=button]:is(:hover,:focus-visible) { color: var(--accent) }
+#lyricLines.synced > div[role=button][aria-pressed=true] {
+  background: color-mix(in srgb, var(--accent) 17%, transparent);
+  border-radius: 6px;
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  scale: 1;
+}
+@media (max-width: 680px), (max-height: 500px) {
+  #lyricDock .lyricHead:has(#alignLyrics:not([hidden])) #lyricDrag { display: none }
+  #lyricDock .lyricHead:has(#alignLyrics:not([hidden])) { gap: 4px; padding-inline: 4px }
+  #cancelLyricSync, #alignLyrics { padding-inline: 7px; font-size: 12px }
+  #lyricHint { max-width: 160px }
+}
 #lyricLines {
   padding-bottom: 12px;
   color: #f3f3f7;
@@ -59,7 +88,7 @@
 #lyricLines.synced > div[aria-current] { color: var(--waiting); transition-duration: .12s, .25s, .1s, .1s }
 /* Al explorar la letra o durante una pausa instrumental, todo queda legible. */
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
-  #lyricDock:has(#followLyrics[hidden]) #lyricLines.synced:has(> [aria-current]) {
+  #lyricDock:has(#followLyrics[hidden]):has(#alignLyrics[hidden]) #lyricLines.synced:has(> [aria-current]) {
     & > div:not([aria-current]) { opacity: .52; filter: blur(1.5px) }
     & > [aria-current] + div + div,
     & > div:has(+ div + [aria-current]) { opacity: .67; filter: blur(.9px) }

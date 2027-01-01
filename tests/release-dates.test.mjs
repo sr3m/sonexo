@@ -16,11 +16,23 @@ function setup(){
  const env={SEED:JSON.parse(read('data/catalog.json')),matchMedia:()=>({matches:false}),
   $:()=>({}),rememberSample(){},ic:()=>'',picture:()=>'',compositionNotes:()=>({})};
  return spanishModule(...Object.keys(env),src+`
-  return {item,row,trackline,fromStore,releaseYear,match,comparisonReport,galaxies,addAlbum,musicalGenres,
+  return {item,row,trackline,fromStore,trackFromMB,releaseYear,match,comparisonReport,galaxies,addAlbum,musicalGenres,
    lookup(a,rows){apple=async()=>rows;return fetchTracks(a)},
    release(a,media){mb=async()=>({media});return fetchTracks(a)}};
  `)(...Object.values(env));
 }
+
+test('La búsqueda conserva la duración de la pista antes de abrir el álbum y al cambiar el orden',async()=>{
+ const api=setup();
+ const a=api.fromStore({...dust,trackTimeMillis:174900});
+ api.fromStore({...rock,trackTimeMillis:241000});
+ assert.deepEqual(a.durations,['2:54','4:01']);
+ await api.lookup(a,[{...rock,trackNumber:1,trackTimeMillis:241000},{...dust,trackNumber:2,trackTimeMillis:174900}]);
+ assert.deepEqual(a.durations,['4:01','2:54']);
+ const v=api.trackFromMB({id:'1',title:'Pista',length:183000,'artist-credit':[{name:'Banda'}],
+  releases:[{id:'12345678-1234-1234-1234-123456789012',title:'Disco'}]});
+ assert.equal(v.a.durations[v.a.tracks.indexOf(v.t)],'3:03');
+});
 
 test('La lista de un álbum doble sigue el orden de disco y pista, aunque la búsqueda empiece por el final',async()=>{
  const api=setup(),last={...dust,discNumber:2,trackNumber:1};

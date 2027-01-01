@@ -42,6 +42,8 @@ test('YouTube rechaza entradas no válidas y no hace consultas externas',async t
   for (const suffix of ['?artist=ACDC','?artist=&title=Song',query+'&artist=x',query+'&mbid=x',
     query+'&key=xx','?artist=x&title=%00',query+'&other=1','?artist=a&title='+'z'.repeat(201),
     query+'&details=11',query+'&details=1&details=1',query+'&exclude=',query+'&exclude=short',
+    query+'&duration=0',query+'&duration=86401',query+'&duration=-5',query+'&duration=3:00',
+    query+'&duration=120&duration=140',query+'&duration=NaN',query+'&duration=1.5',
     query+'&exclude='+video+',',query+'&exclude='+video+'&exclude='+video,
     query+'&exclude='+Array(6).fill(video).join(','),query+'&exclude=https://youtu.be/'+video]) {
     assert.equal((await get(suffix)).statusCode,400);
@@ -620,6 +622,44 @@ test('Sin título breve ni letras, el catálogo local no desplaza el primer resu
   assert.equal(data.candidates[0].title,'Versión en vivo');
   assert.deepEqual(data.alternatives,['987654321ab']);
   assert.equal((await get(params+'&exclude='+video+',CtAsw1pXWBw')).data.id,'987654321ab');
+  assert.equal(calls.length,1);
+});
+
+test('La verificación por lotes devuelve duraciones y reordena otra edición sin repetir la consulta',async t=>{
+  const lyric='lyric_12345',short='short_12345',unknown='other_12345';
+  const rows=[item('Banda - Señales (Official Video)','Banda'),item('Banda - Señales (Lyrics)','Letras',lyric),
+    item('Banda - Señales (Live)','Banda',short),item('Banda - Señales (Cover)','Banda',unknown)];
+  const timed=(id,duration)=>({...playable(id),contentDetails:{duration}});
+  const {get,calls}=await mock(t,[{items:rows},{items:[
+    timed(lyric,'PT2M55S'),timed(unknown,'P0D'),timed(short,'PT1H2M3S'),timed(video,'PT4M1S')
+  ]}],'dummy-key');
+  const query='?artist=Banda&title=Señales&details=1&search=1&duration=';
+  const {data}=await get(query+'174');
+  assert.equal(data.id,lyric);
+  assert.deepEqual(data.candidates.map(c=>c.duration),[175,241,3723,undefined]);
+  assert.equal((await get(query+'241')).data.id,video);
+  assert.equal((await get(query+'174&exclude='+lyric)).data.id,video);
+  assert.equal(calls.length,2);
+  assert.match(calls[1].url.searchParams.get('fields'),/contentDetails\(duration,/);
+  assert(!calls[0].url.searchParams.has('duration'));
+});
+
+test('La búsqueda pública compara la duración antes de recortar las opciones de Mannequin',async t=>{
+  const render=(videoId,title,lengthText,channel='Jutes')=>({videoRenderer:{videoId,title:{simpleText:title},
+    lengthText,ownerText:{simpleText:channel}}});
+  const contents=Array.from({length:10},(_,i)=>render('video_0000'+i,'Jutes - Mannequin (Official Music Video)',{simpleText:'4:01'}));
+  contents.push(render('wrong_12345','Jutes - Mannequin (Live)',{simpleText:'1:02:90'}));
+  contents.push(render(video,'Jutes - Mannequin (Lyrics)',{runs:[{text:'2:55'}]},'Letras'));
+  const main={sectionListRenderer:{contents:[{itemSectionRenderer:{contents}}]}};
+  const page={contents:{twoColumnSearchResultsRenderer:{primaryContents:main}}};
+  const {get,calls}=await mock(t,[new Response('<script>var ytInitialData = '+JSON.stringify(page)+';</script>')]);
+  const params='?artist=Jutes&title=Mannequin&details=1&search=1';
+  const {data}=await get(params+'&duration=174');
+  assert.equal(data.id,video);
+  assert.equal(data.candidates.length,10);
+  assert.equal(data.candidates[0].duration,175);
+  assert.equal(data.candidates[1].duration,241);
+  assert.equal((await get(params)).data.id,'video_00000');
   assert.equal(calls.length,1);
 });
 

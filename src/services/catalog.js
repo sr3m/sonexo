@@ -91,6 +91,8 @@ function trackFromMB(r){
  if(!a)return;
  const title=a.tracks.find(t=>clean(t)===clean(r.title))||r.title;
  if(!a.complete&&!a.tracks.includes(title))a.tracks.push(title);
+ if(!a.complete&&a.mbid===rel.id&&Number.isFinite(r.length)&&r.length>0)
+  (a.durations??=[])[a.tracks.indexOf(title)]=timeLabel(r.length);
  (a.ids||={})[clean(title)]=r.id;
  return item(a,title);
 }
@@ -141,7 +143,6 @@ async function searchMB(term,dead){
  }
  return chart([...tracks,...items,...tracks.map(v=>item(v.a))])
 }
-function timeLabel(ms){return Number.isFinite(ms)&&ms>0?Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0'):''}
 async function fetchTracks(a){
  if(a.complete)return a;
  if(a.origin==='apple'){

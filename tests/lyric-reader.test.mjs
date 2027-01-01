@@ -17,7 +17,7 @@ function setup(getLyrics,language='es',autoplay=false,clock={}){
   get(){return this.content},
   set(value){
    this.content=value;
-   for(const name of ['lyricLines','lyricStatus','lyricSource','retryLyrics','followLyrics'])delete nodes[name];
+   for(const name of ['lyricLines','lyricStatus','lyricSource','retryLyrics','followLyrics','alignLyrics','cancelLyricSync','lyricHint','restoreLyrics'])delete nodes[name];
   }
  });
  $('panel').replaceChildren=noop;
@@ -26,7 +26,7 @@ function setup(getLyrics,language='es',autoplay=false,clock={}){
   ic:name=>'['+name+']',app:{},streaming:null,youtubePlayback:{},document:{querySelector:()=>header},
   cancelClick:noop,closeSearch:noop,syncPlayer:noop,loadArt:noop,resumeLanguage:noop,...clock};
  const api=localizedModule({language},...Object.keys(env),scripts+
-  '\nlet currentSample=null;return {loopMotion,open:openLyricReader,playing:v=>currentSample=v,video:(pause,showForLyrics)=>streaming=youtubePlayback={pause,showForLyrics},rate:v=>streaming.playbackRate=v,showPanel}')(...Object.values(env));
+  '\nlet currentSample=null;return {loopMotion,open:openLyricReader,playing:v=>currentSample=v,video:(pause,showForLyrics)=>streaming=youtubePlayback={pause,showForLyrics},provider:v=>streaming=v,rate:v=>streaming.playbackRate=v,showPanel}')(...Object.values(env));
  return {...api,$,starts,restores,video:pause=>api.video(pause,on=>restores.push(on))};
 }
 
@@ -35,7 +35,7 @@ const timed={...row,cues:[
  {time:5,text:'Dos tres',words:[{time:5,text:'Dos '},{time:5.25,text:'tres'}]},
  {time:7,text:'Cuatro'}
 ]};
-async function karaoke({preview=false,another=false,cues=timed.cues}={}){
+async function karaoke({preview=false,another=false,cues=timed.cues,source=row.source,videoId='',duration=10,storage=new Map()}={}){
  let now=0,running=false,timer,observer,frame,change;
  const scroll=[],motion={backgrounded:false},reduced={matches:false,
   addEventListener(type,fn){change=fn},removeEventListener(type,fn){if(change===fn)change=null}};
@@ -51,23 +51,25 @@ async function karaoke({preview=false,another=false,cues=timed.cues}={}){
  const reader={clientHeight:60,scrollHeight:300,focus(){},scrollTo:options=>scroll.push(options),
   addEventListener(type,fn){this[type]=fn}};
  const env={document:{createElement},motion,loopOn:false,graph:null,reduced,
+  read:(key,def)=>storage.get(key)??def,save:(key,value)=>storage.set(key,value),
   performance:{now:()=>now},isRunning:()=>running,
   requestAnimationFrame(fn){frame=fn;return 1},cancelAnimationFrame(){frame=null},
   setTimeout(fn,delay){return timer={fn,delay}},clearTimeout(id){if(id===timer)timer=null},
   ResizeObserver:class {constructor(fn){observer=fn}observe(){}disconnect(){observer=null}}
  };
- const api=setup(async()=>({...timed,cues}),'es',false,env),{$,loopMotion:clock}=api;
+ const api=setup(async()=>({...timed,cues,source}),'es',false,env),{$,loopMotion:clock}=api;
  const song={...track,id:'owned'};
  api.playing(another?{...other,id:'different'}:song);
- if(!preview)api.video();
- const seek=seconds=>clock.seek(seconds/10,10);
+ const player=preview?null:api.video();
+ if(player)player.videoId=videoId;
+ const seek=seconds=>clock.seek(seconds/duration,duration);
  seek(5);
  const pending=api.open({...song});
  const lines=Object.assign($('lyricLines'),createElement(),{
   parentElement:reader,replaceChildren(...rows){this.children=rows;rows.forEach((r,i)=>r.offsetTop=i*48)}
  });
  await pending;
- return {...api,lines,reader,seek,scroll,
+ return {...api,lines,reader,seek,scroll,player,
   active:()=>lines.children.find(r=>r['aria-current']==='true'),
   running(on){running=on;clock.sync()},
   hidden(on){motion.backgrounded=on;clock.visibility(on)},
@@ -79,6 +81,130 @@ async function karaoke({preview=false,another=false,cues=timed.cues}={}){
   get timer(){return timer},get resize(){return observer}
  };
 }
+
+test('La introducción del videoclip de Mannequin se descuenta antes y después de adelantar, sin mover el reproductor',async()=>{
+ const cues=[4.72,13.73,20.58,32.83,36.27,38.27,48.14,51].map((time,i)=>({time,text:'Verso de prueba '+i}));
+ const options={videoId:'WUaLOuqZXMY',duration:241,cues};
+ const k=await karaoke(options);
+ for(const time of [8,15,20,20.219]){
+  k.seek(time);
+  assert(!k.active());
+ }
+ k.running(true);
+ k.seek(20.12);
+ assert(Math.abs(k.timer.delay-100)<.01);
+ k.tick();
+ assert.equal(k.active(),k.lines.children[0]);
+ k.advance(500);
+ assert.equal(k.active().firstElementChild.style['--lyric-fill'],'23.53%');
+ k.seek(50);
+ assert.equal(k.active(),k.lines.children[3]);
+ k.running(false);
+ k.seek(52);
+ assert.equal(k.active(),k.lines.children[4]);
+ assert.equal(k.loopMotion.elapsed(0),52);
+ k.seek(8);assert(!k.active());
+ k.player.videoId='abcdefghijk';
+ k.seek(8);assert.equal(k.active(),k.lines.children[0]);
+ k.player.videoId=options.videoId;
+ k.seek(8);assert(!k.active());
+ const aligned=await karaoke({...options,cues:[{time:20.22,text:'Inicio ajustado'}]});
+ aligned.seek(20.22);assert(aligned.active());
+});
+
+test('Sincronizar un verso con una primera palabra tardía conserva velocidad, pausas y el reloj del video',async()=>{
+ const cues=[{time:1,text:'Luz azul',words:[{time:1.25,text:'Luz '},{time:2,text:'azul'}]},{time:3,text:''},{time:7,text:'Fin'}];
+ const k=await karaoke({videoId:'abcdefghijk',cues});
+ const [first,pause]=k.lines.children;
+ const align=k.$('alignLyrics');
+ assert(align.hidden);
+ assert.equal(first.role,'button');assert(!pause.onclick);
+ first.onclick();
+ assert(!align.hidden);
+ assert.equal(first['aria-pressed'],'true');
+ assert(!k.active());
+ const scrolls=k.scroll.length;
+ k.seek(6);assert.equal(k.scroll.length,scrolls);
+ align.onclick();
+ assert(align.hidden);
+ assert.equal(first['aria-pressed'],'false');
+ assert.equal(k.loopMotion.elapsed(0),6);
+ assert.equal(k.active(),first);
+ assert.equal(first.children[0].style['--lyric-fill'],'0.00%');
+ k.rate(1.5);k.running(true);k.seek(6);
+ assert.equal(k.timer.delay,500);
+ k.advance(250);assert.equal(first.children[0].style['--lyric-fill'],'50.00%');
+ k.seek(6.75);assert(first.children[1].classList.has('sung'));
+ k.seek(7.75);assert(!k.active());
+ k.hidden(true);k.seek(6.1);k.hidden(false);assert.equal(k.active(),first);
+ k.running(false);k.seek(5.99);assert(!k.active());
+ first.onclick();k.loopMotion.resetTrack();
+ assert(align.hidden&&k.$('lyricHint').hidden);
+});
+
+test('El ajuste manual se guarda por video y fuente, admite adelantar y se puede borrar',async()=>{
+ const options={videoId:'abcdefghijk',storage:new Map()};
+ const k=await karaoke(options);
+ k.lines.children[3].onkeydown({key:'Enter',preventDefault(){}});
+ assert.equal(k.active().textContent,'Dos tres');
+ assert.equal(options.storage.size,0);
+ k.$('alignLyrics').onclick();
+ assert.equal(k.active().textContent,'Cuatro');
+ assert.deepEqual(options.storage.get('lyricOffsets'),[[options.videoId+'|'+row.source,-2]]);
+ const another=await karaoke({...options,source:'https://lrclib.net/api/get/456'});
+ assert.equal(another.active().textContent,'Dos tres');
+ const reopened=await karaoke(options);
+ assert.equal(reopened.active().textContent,'Cuatro');
+ reopened.player.videoId='otherId1234';
+ reopened.seek(5);assert.equal(reopened.active().textContent,'Dos tres');
+ reopened.player.videoId=options.videoId;
+ reopened.seek(5);assert.equal(reopened.active().textContent,'Cuatro');
+ assert(!reopened.$('restoreLyrics').hidden);
+ reopened.$('restoreLyrics').onclick();
+ assert.equal(reopened.active().textContent,'Dos tres');
+ assert.deepEqual(options.storage.get('lyricOffsets'),[]);
+});
+
+test('Cambiar, cancelar o abandonar un verso sin confirmar mantiene el ajuste anterior',async()=>{
+ const storage=new Map(),k=await karaoke({videoId:'abcdefghijk',storage});
+ const [first,,now,last]=k.lines.children;
+ first.onclick();last.onclick();
+ assert.equal(first['aria-pressed'],'false');
+ assert.equal(last['aria-pressed'],'true');
+ k.$('cancelLyricSync').onclick();
+ assert.equal(k.active(),now);
+ assert(k.$('alignLyrics').hidden);
+ first.onclick();
+ k.$('lyricDock').onkeydown({key:'Escape',preventDefault(){},stopPropagation(){}});
+ assert(k.$('alignLyrics').hidden);
+ first.onclick();
+ k.player.videoId='otherId1234';
+ k.seek(5);k.$('alignLyrics').onclick();
+ assert.equal(k.active(),now);
+ assert.equal(storage.size,0);
+});
+
+test('El verso sincronizado sigue el reloj desde la confirmación y se conserva al reabrir la misma grabación',async()=>{
+ const options={videoId:'abcdefghijk',storage:new Map()};
+ const k=await karaoke(options);
+ k.running(true);k.lines.children[0].onclick();
+ k.seek(7.5);
+ assert.equal(k.active().textContent,'Cuatro');
+ k.$('alignLyrics').onclick();
+ assert.equal(k.active(),k.lines.children[0]);
+ k.seek(9.5);assert(!k.active());
+ k.$('closeLyrics').onclick();
+ const reopened=await karaoke(options);
+ reopened.seek(7.5);assert.equal(reopened.active(),reopened.lines.children[0]);
+ reopened.provider({lyricId:'apple:123'});reopened.seek(7.5);
+ assert.equal(reopened.active().textContent,'Cuatro');
+ reopened.lines.children[2].onclick();reopened.$('alignLyrics').onclick();
+ assert.equal(reopened.active().textContent,'Dos tres');
+ const again=await karaoke(options);
+ again.seek(7.5);assert.equal(again.active(),again.lines.children[0]);
+ again.provider({lyricId:'apple:123'});again.seek(7.5);
+ assert.equal(again.active().textContent,'Dos tres');
+});
 
 test('El reloj del reproductor resalta línea y palabra, se congela en pausa y permite rebobinar',async()=>{
  const k=await karaoke(),[first,,line,last]=k.lines.children;

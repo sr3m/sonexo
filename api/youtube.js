@@ -12,8 +12,9 @@ function query(raw) {
   if (typeof raw !== 'string' || raw.length > 3200) return;
   const params = new URL(raw, 'http://localhost').searchParams;
   for (const [k,v] of params) {
-    if (!['artist','title','artistId','mbid','details','exclude','more','search'].includes(k) || params.getAll(k).length !== 1 ||
+    if (!['artist','title','artistId','mbid','details','exclude','more','search','duration'].includes(k) || params.getAll(k).length !== 1 ||
         (k==='artistId' && !/^[1-9]\d{0,14}$/.test(v)) ||
+        (k==='duration' && (!/^[1-9]\d{0,4}$/.test(v)||Number(v)>86400)) ||
         ((k==='details'||k==='more'||k==='search') && v!=='1') ||
         v.length > 200 || /[\x00-\x1f\x7f\ufffd]/.test(v)) return;
   }
@@ -23,7 +24,7 @@ function query(raw) {
   const mbid=params.get('mbid')?.toLowerCase() ?? null;
   if (song.artist && song.title && (mbid === null || recordingId.test(mbid))) {
     const terms=params.has('search')?[params.get('title'),params.get('artist')].join(' ').replace(/["“”]/g,' ').replace(/\s+/g,' ').trim():'';
-    return {terms,song:{...song,mbid,artistId:params.get('artistId')},displayTitle:params.get('title'),details:params.has('details'),more:params.has('more'),exclude:new Set(excluded)};
+    return {terms,song:{...song,mbid,artistId:params.get('artistId')},duration:Number(params.get('duration')),displayTitle:params.get('title'),details:params.has('details'),more:params.has('more'),exclude:new Set(excluded)};
   }
 }
 
@@ -319,6 +320,19 @@ function videoMatches(title,channelTitle,song) {
   return sameGuest(song,match)&&(similarTitle(match.title,song.title)||owned&&similarTitle(raw,song.title));
 }
 
+// Ambas búsquedas ya traen metadatos del video. No cargar el reproductor
+// para medir cada opción ni interpretar un directo como una pista de 0 s.
+function videoSeconds(value){
+  if(typeof value!=='string')return;
+  const iso=/^PT(?:(\d{1,2})H)?(?:(\d{1,2})M)?(?:(\d{1,2})S)?$/.exec(value);
+  const parts=iso||/^(?:(\d{1,2}):)?(\d{1,2}):([0-5]\d)$/.exec(value);
+  if(!parts)return;
+  const [,h=0,m=0,s=0]=parts;
+  if(Number(m)>59||Number(s)>59)return;
+  const seconds=h*3600+m*60+Number(s);
+  if(seconds>0&&seconds<=86400)return seconds;
+}
+
 // Leer únicamente resultados de video de la columna principal, sin ejecutar
 // scripts ni incluir anuncios, carruseles, playlists o recomendaciones laterales.
 async function publicVideos(terms,deadline){
@@ -332,7 +346,8 @@ async function publicVideos(terms,deadline){
     for(const {videoRenderer:v} of section.itemSectionRenderer?.contents??[]){
       const id=v?.videoId;
       if(typeof id!=='string'||!videoId.test(id)||results.has(id)||v.upcomingEventData||v.isPlayable===false)continue;
-      results.set(id,{id,title:text(v.title),channel:text(v.ownerText??v.shortBylineText)});
+      results.set(id,{id,title:text(v.title),channel:text(v.ownerText??v.shortBylineText),
+        duration:videoSeconds(text(v.lengthText))});
       if(results.size>=maxVideos*2)return [...results.values()];
     }
   }
@@ -366,7 +381,7 @@ async function fromYouTube(song,key,deadline,entry,terms) {
     try{
       rows=await request('videos',{
         part:'status,contentDetails,snippet',id:[...results.keys()].join(','),
-        fields:'items(id,status(privacyStatus,embeddable,uploadStatus),contentDetails(contentRating/ytRating),snippet(title,channelTitle,liveBroadcastContent))'
+        fields:'items(id,status(privacyStatus,embeddable,uploadStatus),contentDetails(duration,contentRating/ytRating),snippet(title,channelTitle,liveBroadcastContent))'
       },1600);
     }catch{
       // La búsqueda ya se limitó a videos insertables. Si la comprobación
@@ -376,13 +391,14 @@ async function fromYouTube(song,key,deadline,entry,terms) {
     const usable=new Map((rows.items||[]).filter(r=>r?.status?.privacyStatus==='public'&&
       r.status.embeddable===true&&r.status.uploadStatus==='processed'&&
       r.contentDetails?.contentRating?.ytRating!=='ytAgeRestricted'&&
-      r.snippet?.liveBroadcastContent!=='upcoming').map(r=>[r.id,r.snippet]));
+      r.snippet?.liveBroadcastContent!=='upcoming').map(r=>[r.id,r]));
     entry.rejected=new Set();
     const ordered=[];
     for(const [id,row] of results){
       if(!usable.has(id)){entry.rejected.add(id);continue}
-      const info=usable.get(id);
-      ordered.push({id,title:label(info?.title)||row.title,channel:label(info?.channelTitle)||row.channel});
+      const {snippet:info,contentDetails}=usable.get(id);
+      ordered.push({id,title:label(info?.title)||row.title,channel:label(info?.channelTitle)||row.channel,
+        duration:videoSeconds(contentDetails?.duration)});
     }
     return ordered.slice(0,maxVideos*2);
   }catch{retryYT=Date.now()+60000;return []}
@@ -467,7 +483,9 @@ export default async function handler(req,res) {
       res.setHeader('Vercel-CDN-Cache-Control','public, s-maxage=900');
     }
     // Comparar antes de recortar la lista, incluso si el original llegó al final.
-    return send(200,orderVideoCandidates(song,candidates).slice(0,limit),details);
+    // La duración pertenece a la edición solicitada, no a la clave de caché
+    // de YouTube. Dos ediciones pueden reordenar los mismos resultados.
+    return send(200,orderVideoCandidates(song,candidates,candidates.length,input.duration).slice(0,limit),details);
   }
   // Las listas con dos referencias locales ya pueden empezar. Con un
   // MBID o tras un error se consultan las demás grabaciones disponibles.

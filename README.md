@@ -41,6 +41,12 @@ Built by [sr3m](https://github.com/sr3m) with assistance from **Codex GPT 6.3-As
 | Find out why I hear a preview | [Playback and accounts](#playback-and-accounts) · [Configuration](#project-configuration) |
 | Modify or deploy Sonexo | [Project layout](#project-layout) · [API](#server-api) · [Tests](#tests-and-troubleshooting) |
 
+## What's new in 1.2.3
+
+Open **Lyrics** and select the line you are about to hear. Press **Sync** as it starts. Sonexo remembers that timing when you return to the same recording and lyrics on this device. For songs with long music videos, automatic playback now favors versions close to the album length. You can still choose the video you want.
+
+[My Orbit](#my-orbit) prepares artwork and connections in batches during entry. Secondary moons fade out during zoom while the planets keep turning. **Compare** loads when you open it. [See all changes](CHANGELOG.md).
+
 ## What's new in 1.2.2
 
 Start **Affinity Loop** in [My Orbit](#my-orbit), then select **Explore** on the song playing. The music keeps its place and the loop follows the gold line on that song’s map. **Up next** shows the same recording. Pressing **Next** or letting the song finish takes you there, even after using **Previous**.
@@ -355,6 +361,7 @@ Create an account under **More → My profile**. Store the password securely bec
 | Local | `chart`, `chartRotation`, `harmony` | Latest chart, round history and composition edits |
 | Local | `mapDimension`, `mapDrag`, `youtubeAutoplay`, `youtubeContinuous` | Camera and video preferences |
 | Local | `playService`, `applePlayback`, `youtubeVideos` | Service, Apple session recovery and up to 200 manual video associations |
+| Local | `lyricOffsets` | Timing adjustments for each YouTube video or Apple Music track and LRCLIB source, stored per profile |
 | Tab | `sonexo.playback.pkce` | Pending selection and OAuth state. Browser-only deployments also store the verifier and use `sonexo.playback.session` for playback tokens. |
 | Private profile | Spotify link | Display name and encrypted playback credentials. The browser holds short-lived access in memory. |
 | Tab | `sonexo.spotify.pending.v1` | Pending Spotify export and redirect state |
@@ -471,11 +478,15 @@ Open **Lyrics** while listening on YouTube or Apple Music. The words appear dire
 
 When [LRCLIB](https://lrclib.net/) provides timestamps, the current line appears 25% larger than the surrounding lines and starts in a light tint. A soft highlight follows the words. In Classic, the sung text turns red and keeps a faint glow until the line changes. The sung text turns blue in Neon, orange in Carina and pink in Trifid. Surrounding lines soften with distance. The highlight follows word timings when available. With line timings alone, the color moves across the text at an estimated pace based on the time until the next line. Pause to hold your place or seek to jump to another verse. Scroll to bring all lines into focus, then select **Follow** to return to the current line.
 
+Some YouTube videos start with an extra scene. Sonexo accounts for the introduction in the official video for *Mannequin* by Jutes when the lyrics use the album timestamps.
+
+To adjust timed lyrics during YouTube or full Apple Music playback, tap the line you want to follow. Press **Sync** as the singer starts it. Playback continues and the highlight follows the next lines automatically. **Cancel** leaves the previous timing in place. The reader saves the adjustment on this device for your profile, recording and lyrics source. Use the **Reset timing** arrow to restore the default.
+
 On phones and tablets, tap the **Lyrics** icon next to Affinity Loop to open or close the reader. The iPhone and iPad app and mobile browsers use the same reader. In portrait it fits three or five short lines above the compact player. If a verse takes more space than the reader has, it scrolls to keep the highlighted words visible. Swipe to read ahead and tap **Follow** to resume.
 
 Open **More options** while listening and the lyrics stay above the player. On a phone in portrait, the menu scrolls above the lyrics. On wider screens it opens beside them. YouTube keeps playing in the same viewer. Closing the menu restores the previous layout.
 
-On desktop, lyrics open just above the player and match its width. With or without a docked video, the reader opens with room for three short lines and keeps the current one in the middle. **Volume** opens in front of the lyrics so you can adjust the level without moving the reader. If you pop out the video, the lyrics appear below it. Clicks leave the reader in place. Drag the title bar to move it or a lower corner to resize it. You can also focus a handle and use the arrow keys. Closing and reopening the reader restores its default size and position. Double-click either lower corner to reset it while it stays open.
+On desktop, lyrics normally open just above the player and match its width. With or without a docked video, the reader opens with room for three short lines and keeps the current one in the middle. In a short desktop window, the reader sits beside the compact video player to keep both controls accessible. **Volume** opens in front of the lyrics so you can adjust the level without moving the reader. If you pop out the video, the lyrics appear below it. Clicks leave the reader in place. Drag the title bar to move it or a lower corner to resize it. You can also focus a handle and use the arrow keys. Closing and reopening the reader restores its default size and position. Double-click either lower corner to reset it while it stays open.
 
 The [server](api/lyrics.js) checks title, artist and album, preferring exact matches and rejecting incompatible editions. Lyrics without timestamps and Apple previews with an unknown starting point stay readable as plain text. The reader distinguishes instrumental recordings, missing text and service errors.
 
@@ -646,7 +657,9 @@ With Apple Music or a linked Spotify account, the cover spans the full height of
 
 Playback starts in the bar. On desktop the video replaces the left cover. Detach it to move the same viewer within the page or dock it again without losing position. The [embedded player](https://developers.google.com/youtube/iframe_api_reference#Requirements) retains its minimum dimensions. **Change video** lists alternatives or accepts a link. External account links are grouped separately.
 
-Manual links take priority. The resolver favors exact titles and official videos on the artist’s channel, followed by lyric videos and other credited recordings. Videos labeled “No Lyrics,” “No Voice” or “No Vocals” rank below these matches. If no clear match exists, Sonexo keeps the provider’s order. With a server key it searches embeddable videos and checks availability in batches. Without one it can use public results, bundled links, MusicBrainz and [TheAudioDB](https://www.theaudiodb.com/free_music_api). Channel restrictions or provider changes can prevent a match.
+Manual links and explicit playlist selections take priority. For automatic playback, Sonexo checks the title, artist and edition. It compares video lengths with the album track when those times are available. A recording close to the album length can take priority over a music video with a long introduction or extra scenes. You can still pick the clip under **Change video**. The player starts at the beginning of the selected recording.
+
+If timing information is incomplete, Sonexo can favor the artist’s studio recording, an official audio upload or a lyric video from the artist. Videos labeled “No Lyrics,” “No Voice” or “No Vocals” rank below clear matches. If no clear match exists, Sonexo keeps the provider’s order. With a server key it searches embeddable videos and checks availability in batches. Without one it can use public results, bundled links, MusicBrainz and [TheAudioDB](https://www.theaudiodb.com/free_music_api). Channel restrictions or provider changes can prevent a match.
 
 Affinity Loop, albums and ordered playlists prepare the next YouTube video ID at 40% progress or within 35 seconds of the end. Sonexo skips speculative requests when offline, hidden or saving data. When possible it switches tracks in the same visible player. A missed end event can be recovered when the player reports that the current video has ended.
 
@@ -745,7 +758,7 @@ Node listens on `127.0.0.1` and serves compiled resources and the same handlers 
 | [Profile](api/profile.js) | Same-origin JSON POST | Registration, sessions, preferences and activity with revision checks |
 | [Auth](api/auth.js) | Identity callback | Sign-in or account linking |
 | [Galaxy](api/galaxy.js) | POST a selection or GET with id | Public map code or saved orbit. Short links serve [HTML](server/galaxy-page.js) and a [JPEG preview](server/galaxy-image.js). POST with `tv=1` handles encrypted pairing and compatibility state. |
-| [YouTube](api/youtube.js) | GET with artist and title, optional artistId, mbid, details=1 and exclude | Preferred ID and up to five detailed alternatives. Exclude accepts up to five comma-separated IDs. Identical in-flight requests are shared. |
+| [YouTube](api/youtube.js) | GET with artist and title, optional artistId, mbid, duration in seconds, details=1, search=1, more=1 and exclude | Preferred ID and alternatives. Details include video lengths when available. Up to five candidates by default or ten for search and expanded results. Identical in-flight requests are shared. |
 | [Playlist import](api/youtube.js) | GET with playlist and optional Mix seed | Videos and partial status. [Limits and errors](docs/README.md#from-playlist-to-galaxy) |
 
 ### Deploy on Vercel

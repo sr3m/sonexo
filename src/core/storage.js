@@ -1,5 +1,5 @@
 function profileStorage(key){
- return ['lastVideo','volumeMode','volumeTrims','youtubeFades'].includes(key)?localStorage:sessionStorage;
+ return ['lastVideo','volumeMode','volumeTrims','youtubeFades','lyricOffsets'].includes(key)?localStorage:sessionStorage;
 }
 function read(key,def=[]){
  try{

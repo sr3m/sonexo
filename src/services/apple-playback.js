@@ -260,6 +260,7 @@ const applePlayback=(()=>{
    if(!connected())throw Error(denied());
    if(music.isPreviewOnly===true)throw Error(preview());
    run.duration=Number(song.attributes.durationInMillis)/1000;
+   run.lyricId='apple:'+song.id;
    run.url=song.attributes.url;
    try{
     // MusicKit comparte una única cola. Un salto rápido no debe dejar que
@@ -325,5 +326,5 @@ const applePlayback=(()=>{
   });
  }
  return {connect:()=>open(true),resume,play,pause,resumeAudio,seek,stop,disconnect,setLoopGain,getVolume,setVolume,
-  allowPreviewFallback:false,get url(){return current?.url},get region(){return session?.region},get connected(){return connected()}};
+  allowPreviewFallback:false,get lyricId(){return current?.lyricId},get url(){return current?.url},get region(){return session?.region},get connected(){return connected()}};
 })();
