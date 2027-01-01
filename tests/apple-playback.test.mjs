@@ -45,6 +45,7 @@ function setup(refresh){
  assert(api.connected);
  assert.equal(await api.play(track,callbacks),true);
  assert.deepEqual(calls.at(-1),{song:'2'});
+ assert.equal(api.lyricId,'apple:2');
  assert.equal(calls[3][1].ids,'11');
  listeners.get('playbackTimeDidChange')({currentPlaybackTime:60});
  await api.seek(.5);

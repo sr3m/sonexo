@@ -48,6 +48,49 @@ test('El canal del artista tiene prioridad y, entre terceros, las letras precede
   }
 });
 
+test('Una grabación de duración compatible desplaza al videoclip largo sin incluir otras versiones',()=>{
+  const song=videoIdentity('Banda','Señales');
+  const clip={title:'Banda - Señales (Official Music Video)',channel:'Banda',duration:241};
+  const lyric={title:'Banda - Señales (Lyrics)',channel:'Canal de letras',duration:175};
+  const other=[{title:'Señales (Lyrics)',channel:'Otro grupo',duration:174},
+    ...['Remix','Cover','Live','No Lyrics','Instrumental','Sped Up'].map(tag=>
+      ({title:'Banda - Señales ('+tag+')',channel:'Banda',duration:174}))];
+  const rows=[clip,...other,lyric];
+  const ordered=orderVideoCandidates(song,rows,rows.length,174);
+  assert.equal(ordered[0],lyric);
+  assert.deepEqual(new Set(ordered),new Set(rows));
+  assert.equal(orderVideoCandidates(song,[clip,...other],1,174)[0],clip);
+  assert.equal(orderVideoCandidates(song,rows,rows.length,241)[0],clip);
+  assert.equal(rows[0],clip);
+  // No confundir unos segundos de silencio con una edición distinta.
+  assert.equal(orderVideoCandidates(song,[{...clip,duration:179},lyric],2,174)[0].title,clip.title);
+  assert.equal(orderVideoCandidates(song,[clip,{...lyric,duration:180}],2,174)[0],clip);
+  const audio={title:'Banda - Señales (Official Audio)',channel:'Banda',duration:178};
+  assert.equal(orderVideoCandidates(song,[clip,lyric,audio],3,174)[0],audio);
+});
+
+test('Sin duración de álbum se exige acuerdo entre canales para dar prioridad a una letra de terceros',()=>{
+  const song=videoIdentity('Banda','Señales');
+  const clip={title:'Banda - Señales (Video oficial)',channel:'Banda',duration:260};
+  const lyric={title:'Banda - Señales (Letra)',channel:'Canal Uno',duration:198};
+  const other={...lyric,channel:'Canal Dos',duration:200};
+  assert.equal(orderVideoCandidates(song,[clip,lyric])[0],clip);
+  assert.equal(orderVideoCandidates(song,[clip,lyric,{...other,channel:'CANAL UNO'}])[0],clip);
+  assert.equal(orderVideoCandidates(song,[clip,lyric,other])[0],lyric);
+  assert.equal(orderVideoCandidates(song,[clip,lyric,other,{...lyric,duration:219},{...other,duration:220}])[0],clip);
+  const audio={title:'Banda - Señales (Audio oficial)',channel:'Sello'};
+  assert.equal(orderVideoCandidates(song,[clip,audio],1)[0],audio);
+});
+
+test('La duración también distingue el videoclip con invitado y respeta la edición pedida',()=>{
+  const song=videoIdentity('Banda','Señales (feat. Artista)');
+  const clip={title:'Banda - Señales (Official Music Video) ft. Artista',channel:'Banda',duration:250};
+  const audio={title:'Banda - Señales (feat. Artista) [Official Audio]',channel:'Sello',duration:200};
+  const different={title:'Banda - Señales (feat. Otro) [Official Audio]',channel:'Banda',duration:200};
+  assert.equal(orderVideoCandidates(song,[clip,different,audio],2,200)[0],audio);
+  assert.equal(orderVideoCandidates(song,[clip,different],2,200)[0],clip);
+});
+
 test('Un video oficial del sello o una letra desplazan covers y demostraciones instrumentales',()=>{
   const song=videoIdentity('Mi Banda','Señales');
   const variants=['Guitar Playthrough','Drum Cam','Cover','Instrumental'].map(tag=>({

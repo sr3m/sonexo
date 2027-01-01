@@ -781,7 +781,7 @@ function videoIdentity(artist, title) {
 
 // Separar la canción y su crédito antes de buscar etiquetas. «Live» o
 // «Lyrics» pueden formar parte del nombre solicitado.
-function orderVideoCandidates(song,rows,searchCount=rows.length) {
+function orderVideoCandidates(song,rows,searchCount=rows.length,duration=0) {
   if(rows.length<2||!song.artist||!song.title)return rows;
   const artist=song.artist.replaceAll(' ','');
   const track=' '+song.title+' ',credit=' '+song.artist+' ';
@@ -792,45 +792,74 @@ function orderVideoCandidates(song,rows,searchCount=rows.length) {
     const channel=videoText(row.channel).replaceAll(' ','');
     const owned=channel===artist||channel.replace(/(?:vevo|topic|official|oficial|music)$/,'')===artist;
     const credited=extra.includes(credit);
-    const tags=extra.replace(credit,' ').trim();
     // Las fuentes sin metadatos pueden usar el título solicitado como
     // texto de relleno. No tratar ese valor como un título verificado.
     if(!channel&&!credited&&title===track)return {row,group:5};
     const identity=videoIdentity('',row.title);
     if(song.guest&&identity.guest&&song.guest!==identity.guest)return {row,group:4};
+    let tags=extra.replace(credit,' ').trim();
+    if(identity.guest&&identity.guest===song.guest)
+      tags=tags.replace(new RegExp('\\b(?:ft|feat|featuring|with|con) '+song.guest+'\\b'),'').trim();
     if(/\b(?:sped up|speed up|slowed|reverb|nightcore|remix|covers?|play through|playthrough|play along|playalong|guitar tabs?|drum cam|karaoke|instrumental|intro|(?:no|non) (?:lyrics?|voices?|vocals?)|loop|\d+ ?(?:h|hours?|horas?)|live|en vivo|en directo|acoustic|acustic[oa]|reaction|reaccion|tutorial|lesson|how to play)\b/.test(tags))return {row,group:4};
     const length=row.title.trim().length;
     // Labels often publish the original on a different channel.
-    const official=/^(?:official (?:music video|video|audio|visuali[sz]er)|(?:video musical|video|audio|videoclip) oficial)$/;
-    if(owned&&(title===track||tags==='remastered'||official.test(tags)))
-      return {row,group:0,length,owned};
+    const official=/^(?:official (?:music video|video|audio|visuali[sz]er)|(?:video musical|video|audio|videoclip) oficial)$/.test(tags);
+    const clip=/^(?:official (?:music )?video|(?:video musical|video|videoclip) oficial|music video|videoclip)$/.test(tags);
+    const audio=/^(?:official audio|audio oficial|audio)$/.test(tags);
+    const lyricLabel=/^(?:official )?(?:lyrics?|letras?)(?: video)?$/;
+    // Para comparar tiempos, exigir también el crédito o el canal. Un título
+    // compartido por varios artistas no basta para sustituir la grabación.
+    const trusted=(owned||credited)&&(!tags||audio||clip||official||lyricLabel.test(tags));
+    const studio=trusted&&(audio||owned&&(!tags||lyricLabel.test(tags)));
+    const match=group=>({row,group,length,owned,trusted,studio,clip});
+    if(owned&&(title===track||tags==='remastered'||official))
+      return match(0);
     // Un canal de letras puede acreditar al artista en el propio título.
     const lyrics=/\b(?:lyrics?|letras?)\b/;
-    if(lyrics.test(tags)&&(owned||credited||/^(?:official )?(?:lyrics?|letras?)(?: video)?$/.test(tags)))
-      return {row,group:1,length,owned};
+    if(lyrics.test(tags)&&(owned||credited||lyricLabel.test(tags)))return match(1);
     // Títulos simples con el intérprete o una etiqueta estándar de YouTube.
     const name=' '+identity.title+' ';
     const rest=name.replace(track,' ').replace(credit,' ').trim();
-    if((owned||credited)&&(!rest||rest==='remastered'||official.test(tags)))
-      return {row,group:2,length,owned};
+    if((owned||credited)&&(!rest||rest==='remastered'||official||audio))
+      return match(2);
     return {row,group:3,owned};
   }
+  const scored=rows.map(rank);
+  if(!scored.some(item=>item.group<3))return rows;
+  const trusted=scored.filter(item=>item.trusted);
+  const measured=({row})=>Number.isInteger(row.duration)&&row.duration>0&&row.duration<=86400;
+  const timed=trusted.filter(measured);
+  // Si falta la duración del álbum, dos canales independientes con tiempos
+  // similares pueden corroborar que el videoclip tiene metraje adicional.
+  if(!duration&&timed.some(item=>item.clip)){
+    const tracks=timed.filter(item=>!item.clip&&item.row.channel);
+    const pairs=tracks.filter(a=>tracks.some(b=>Math.abs(a.row.duration-b.row.duration)<=2&&
+      videoText(a.row.channel)!==videoText(b.row.channel)));
+    // Dos grupos que apuntan a ediciones distintas no ofrecen una referencia.
+    const times=pairs.map(item=>item.row.duration);
+    const longest=Math.max(...times);
+    if(times.length&&longest-Math.min(...times)<=3&&timed.some(item=>item.clip&&item.row.duration>longest+5))
+      duration=longest;
+  }
+  // Admitir redondeos y silencios breves. La duración solo cambia la prioridad
+  // si hay una alternativa cercana y una diferencia clara en otra grabación.
+  const gap=item=>Math.abs(item.row.duration-duration);
+  const compareTime=duration&&timed.some(item=>gap(item)<=3)&&timed.some(item=>gap(item)>5);
+  const preferStudio=trusted.some(item=>item.clip&&(!duration||!measured(item)||gap(item)>5));
+  for(const item of scored){
+    const prefer=compareTime?item.trusted&&measured(item)&&gap(item)<=5:
+      preferStudio&&item.studio&&(!duration||!measured(item)||gap(item)<=5);
+    item.priority=prefer?0:1;
+  }
+  const compare=(a,b)=>a.priority-b.priority||a.group-b.group||(a.group<3?Number(b.owned)-Number(a.owned):0);
   // Keep the two source lists stable except for the automatic first pick.
   // Artist ownership breaks ties within a tier, never across versions.
   function ordered(items){
-    const scored=items.map(rank);
-    if(!scored.some(item=>item.group<3))return scored;
-    return scored.sort((a,b)=>a.group-b.group||
-      (a.group<3?Number(b.owned)-Number(a.owned)||a.length-b.length:0));
+    if(!items.some(item=>item.group<3))return items;
+    return items.sort((a,b)=>compare(a,b)||(a.group<3?a.length-b.length:0));
   }
-  const ranked=ordered(rows.slice(0,searchCount)).concat(ordered(rows.slice(searchCount)));
-  // No sustituir una coincidencia del proveedor por una versión alternativa
-  // cuando ni la búsqueda ni el catálogo identifican una grabación preferida.
-  if(!ranked.some(item=>item.group<3))return rows;
-  const best=ranked.reduce((pick,item,i)=>{
-    const diff=item.group-ranked[pick].group;
-    return (diff<0||(diff===0&&item.owned&&!ranked[pick].owned))?i:pick;
-  },0);
+  const ranked=ordered(scored.slice(0,searchCount)).concat(ordered(scored.slice(searchCount)));
+  const best=ranked.reduce((pick,item,i)=>compare(item,ranked[pick])<0?i:pick,0);
   if(best>0)ranked.unshift(...ranked.splice(best,1));
   return ranked.map(item=>item.row);
 }

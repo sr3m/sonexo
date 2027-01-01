@@ -4,6 +4,8 @@
 
 ## Pending changes
 
+## 1.2.3 · 2027-01-01
+
 - **Minor** Draw planets inward one after another during an Affinity Loop merge. Expand the new songs with their links and guide particles along the curves back to orbit.
 - **Minor** Target more than 55 FPS by adapting map detail and effects, reusing the sky and avoiding repeated layout work.
 - **Minor** Load the catalog in parallel, defer TV receiver styles and keep the player steady when both audio sources fail.
@@ -11,6 +13,9 @@
 - **Minor** Load Compare when opened and keep the menu in place if the listener goes back during the download.
 - **Minor** Smooth the flight into My Orbit by pacing the camera and preparing connections and artwork in batches.
 - **Minor** Keep planets rotating through My Orbit zoom changes and temporarily hide secondary moons while preserving the active route.
+- **Minor** Align the album timestamps for Mannequin by Jutes with the introduction in its official video.
+- **Minor** Prefer YouTube recordings close to the album length when a music video adds extra scenes, while keeping the video available as an alternative.
+- **Minor** Select a line and press Sync to save its timing for that recording on YouTube and Apple Music.
 
 ## 1.2.2 · 2026-12-31
 

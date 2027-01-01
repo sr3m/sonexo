@@ -37,6 +37,12 @@ const youtubePlayback=(()=>{
   const row=recent.get(key(v));
   if(row&&row.expires>Date.now())return row;
  }
+ function trackSeconds(v){
+  const a=v.a,index=a?.tracks?.indexOf(v.t);
+  const parts=/^(\d{1,4}):([0-5]\d)$/.exec(a?.durations?.[index]);
+  const seconds=parts&&Number(parts[1])*60+Number(parts[2]);
+  return seconds>0&&seconds<=86400?seconds:0;
+ }
  // El selector y el inicio automático comparten el orden, incluso cuando
  // se combinan resultados de búsqueda con referencias del catálogo local.
  function ranked(v){
@@ -44,11 +50,11 @@ const youtubePlayback=(()=>{
   const ids=new Set((row?.ids||[]).filter(valid));
   function describe(id){
    const info=row?.details.get(id),fallback=catalogVideoInfo.get(id);
-   return {id,title:info?.title||fallback?.title||'',channel:info?.channel||fallback?.channel||''};
+   return {id,title:info?.title||fallback?.title||'',channel:info?.channel||fallback?.channel||'',duration:info?.duration};
   }
   ids.delete(saved);
   const fallback=catalogVideos(song).filter(id=>valid(id)&&id!==saved&&!ids.has(id));
-  const rows=orderVideoCandidates(song,[...ids,...fallback].map(describe),ids.size);
+  const rows=orderVideoCandidates(song,[...ids,...fallback].map(describe),ids.size,trackSeconds(v));
   if(saved)rows.unshift(describe(saved));
   return rows;
  }
@@ -85,6 +91,8 @@ const youtubePlayback=(()=>{
   const signal=job.abort.signal;
   const field=text=>String(text).replace(/[\x00-\x1f\x7f]/g,' ').trim().slice(0,200);
   const params=new URLSearchParams({artist:field(v.artist),title:field(v.title),details:'1',search:'1'});
+  const seconds=trackSeconds(v);
+  if(seconds)params.set('duration',seconds);
   const artistId=v.a?.storeArtists?.[clean(v.t)]??(clean(v.a?.artist||'')===clean(v.artist)?v.a?.storeArtist:null);
   if(Number.isSafeInteger(artistId)&&artistId>0&&artistId<1e15)params.set('artistId',artistId);
   if(job.more)params.set('more','1');
@@ -94,7 +102,14 @@ const youtubePlayback=(()=>{
   const endpoint=location.hostname?.endsWith('.chatgpt.site')?'https://sonexo-music.vercel.app/api/youtube':'/api/youtube';
   job.timer=setTimeout(()=>job.abort.abort(),6800);
   try{
-   const r=await fetch(endpoint+'?'+params,{signal,credentials:'omit',redirect:'error'});
+   const lookup=()=>fetch(endpoint+'?'+params,{signal,credentials:'omit',redirect:'error'});
+   let r=await lookup();
+   // Un servidor anterior puede seguir activo durante una actualización.
+   // Si desconoce duration, recuperar su lista sin descartar la canción.
+   if(r.status===400&&seconds&&!signal.aborted){
+    params.delete('duration');
+    r=await lookup();
+   }
    if(!r.ok||signal.aborted)return 'lookup';
    const row=await r.json();
    if(signal.aborted)return;
@@ -104,14 +119,16 @@ const youtubePlayback=(()=>{
    const prior=cached(v);
    const details=new Map(prior?.details);
    const label=s=>typeof s==='string'?s.trim().slice(0,160):'';
+   const describe=item=>({title:label(item.title),channel:label(item.channel),
+    duration:Number.isInteger(item.duration)&&item.duration>0&&item.duration<=86400?item.duration:undefined});
    if(Array.isArray(row?.candidates))for(const item of row.candidates.slice(0,10)){
-    if(ids.includes(item?.id))details.set(item.id,{title:label(item.title),channel:label(item.channel)});
+    if(ids.includes(item?.id))details.set(item.id,describe(item));
    }
    const suggestions=new Set();
    if(Array.isArray(row?.suggestions))for(const item of row.suggestions.slice(0,10)){
     if(!valid(item?.id)||ids.includes(item.id)||suggestions.has(item.id))continue;
     suggestions.add(item.id);
-    details.set(item.id,{title:label(item.title),channel:label(item.channel)});
+    details.set(item.id,describe(item));
    }
    ids.push(...suggestions);
    if(recent.size>=100)recent.delete(recent.keys().next().value);
@@ -1453,6 +1470,7 @@ const youtubePlayback=(()=>{
    return !!(current?.started&&!current.ended&&(current.resumeOnReturn||!current.paused&&!current.blocked));
   },
   get buffering(){return current?.stall!=null},
+  get videoId(){return current?.id||''},
   get playbackRate(){
    const player=pip?.started?pip.player:current?.player;
    try{return player?.getPlaybackRate?.()||1}catch{return 1}
